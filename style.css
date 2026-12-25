@@ -16,6 +16,8 @@ svg { width:1.9rem; height:1.7rem; flex:none; fill:var(--paper); stroke:currentC
 .window { background:var(--paper); border:var(--line); border-radius:18px; box-shadow:18px 18px 0 var(--ink); overflow:hidden; animation:pop .16s steps(4) }
 @keyframes pop { from { scale:.8; opacity:0 } }
 @media (prefers-reduced-motion:reduce) { .window { animation:none } }
+/* Wallpaper logo: white block with ink letters, so it reads on any color. */
+.logo { position:absolute; width:min(48rem,100% - 15rem); height:auto; left:calc(50% - 5rem); top:50%; translate:-50% -50%; pointer-events:none }
 .app { --w:min(68rem,100% - 13.5rem); --h:min(46rem,100% - 6rem); position:absolute; width:var(--w); height:var(--h); left:calc((100% - 10rem - var(--w))/2); top:calc((100% - var(--h))/2 - .5rem); display:grid; grid-template:auto minmax(0,1fr)/17rem minmax(0,1fr) }
 .full { width:calc(100% - 2.6rem); height:calc(100% - 2.6rem); left:.8rem; top:.8rem; translate:none !important; box-shadow:10px 10px 0 var(--ink) }
 .app:not(.full) .titlebar, .palette .titlebar { cursor:grab; touch-action:none }
@@ -158,7 +160,9 @@ input:disabled { border-style:dashed; color:var(--soft) }
 
 @media (max-width:62rem) {
   .desk { height:auto; min-height:100dvh; overflow:visible; padding:1.25rem 1.6rem 1.6rem 1rem; display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; align-content:start }
-  .app, .full { position:static; width:auto; height:auto; grid-template:auto auto auto/minmax(0,1fr); overflow:visible; translate:none !important; box-shadow:8px 8px 0 var(--ink) }
+  .logo { position:fixed; width:min(34rem,82vw); left:50% }
+  .app, .shortcuts { z-index:1 }
+  .app, .full { position:relative; left:auto; top:auto; width:auto; height:auto; grid-template:auto auto auto/minmax(0,1fr); overflow:visible; translate:none !important; box-shadow:8px 8px 0 var(--ink) }
   .app .titlebar { cursor:default !important; touch-action:auto !important }
   .d-max { display:none !important }
   .palette { position:fixed; right:auto; left:calc(50% - 8.75rem); top:5rem }
@@ -172,7 +176,7 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .private { margin:0; padding:0; align-items:center }
   .body { overflow:visible; padding:1.25rem 1rem }
   .foot { position:sticky; bottom:0; padding:.6rem .75rem .8rem 1rem; border-radius:0 0 15px 15px }
-  .shortcuts { position:static; grid-template-columns:repeat(4,minmax(0,6rem)); gap:.2rem }
+  .shortcuts { position:relative; right:auto; top:auto; grid-template-columns:repeat(4,minmax(0,6rem)); gap:.2rem }
   .shortcuts > * { width:auto; font-size:.8rem; align-content:start }
   .shortcuts span { padding:.1rem .25rem }
   .shortcuts svg { width:3.6rem; height:3.2rem }
