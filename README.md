@@ -1,0 +1,20 @@
+# Local PDF & image tools
+
+Static site. All processing happens in the browser.
+
+## Run on your computer
+    python3 -m http.server 8000
+Open http://localhost:8000 (opening index.html by double click will not work).
+
+## Deploy to Cloudflare
+    npx wrangler pages deploy . --project-name my-pdf-tools
+`_headers` blocks the page from connecting to any other site.
+
+## Licenses
+Ghostscript WASM (@okathira/ghostpdl-wasm 1.1.0): AGPL-3.0, source at
+https://github.com/okathira/ghostpdl-wasm. If you share the site publicly,
+publish this app's source too. pdf.js: Apache-2.0. pdf-lib, fflate and SortableJS: MIT.
+
+## Deploy to Vercel
+    npx vercel --prod
+`vercel.json` sets the same security headers there.
