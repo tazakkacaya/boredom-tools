@@ -110,6 +110,7 @@ function draggable(win) {
   bar.addEventListener('pointerdown', e => {
     if (e.button || e.target.closest('button') || win.classList.contains('full')) return;
     if (win === app && !floating.matches) return;
+    e.preventDefault(); // otherwise the drag also selects text
     const sx = e.clientX - x, sy = e.clientY - y;
     bar.setPointerCapture(e.pointerId);
     win.classList.add('moving');
@@ -142,22 +143,37 @@ function updateMini() {
 const progress = new MutationObserver(updateMini);
 document.querySelectorAll('.out').forEach(out => progress.observe(out, { childList: true }));
 
+// The window visibly shrinks into the corner box, and grows back out of it.
+let flight;
+function fly(toBox) {
+  flight?.cancel();
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return Promise.resolve();
+  const from = app.getBoundingClientRect(), to = mini.getBoundingClientRect();
+  const small = { transformOrigin: '0 0', transform: `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(${to.width / from.width}, ${to.height / from.height})` };
+  const full = { transformOrigin: '0 0', transform: 'none' };
+  flight = app.animate(toBox ? [full, small] : [small, full], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)' });
+  return flight.finished;
+}
+
 function openApp() {
-  mini.hidden = true;
+  const wasMinimized = !mini.hidden;
   appIcon.classList.remove('minimized');
   if (location.hash === '#desktop') history.replaceState(null, '', location.pathname);
   show(app, appIcon, true);
+  if (wasMinimized) fly(false).catch(() => {});
+  mini.hidden = true;
   tabs.find(t => t.getAttribute('aria-selected') === 'true').focus({ preventScroll: true });
   if (!floating.matches) scrollTo(0, 0);
 }
 appIcon.onclick = openApp;
 mini.onclick = openApp;
 $('#win-min').onclick = () => {
-  show(app, appIcon, false);
   appIcon.classList.add('minimized');
   updateMini();
   mini.hidden = false;
   mini.focus();
+  // A cancelled flight means the window was reopened midway, so it stays visible.
+  fly(true).then(() => show(app, appIcon, false), () => {});
 };
 // Reloading is the surest way to drop private files and stop running work.
 function closeApp() {
@@ -186,6 +202,66 @@ const closeColors = () => { show(colors, colorsIcon, false); colorsIcon.focus();
 $('#colors-close').onclick = closeColors;
 colors.onkeydown = e => { if (e.key === 'Escape') closeColors(); };
 
+/* ---------- dropdowns ---------- */
+// Browsers draw the open list of a <select> in the system style, so this shows a matching one.
+// The real <select> stays as the source of the value.
+document.querySelectorAll('select').forEach(select => {
+  const button = document.createElement('button'), list = document.createElement('ul');
+  const label = document.querySelector(`label[for=${select.id}]`);
+  button.type = 'button'; button.className = 'pick'; button.id = `${select.id}-pick`;
+  button.setAttribute('aria-haspopup', 'listbox');
+  list.className = 'options-list'; list.id = `${select.id}-list`; list.popover = 'auto';
+  list.setAttribute('role', 'listbox');
+  if (label) {
+    label.htmlFor = button.id; label.id = `${select.id}-label`;
+    button.setAttribute('aria-labelledby', `${label.id} ${button.id}`);
+    list.setAttribute('aria-labelledby', label.id);
+  } else list.setAttribute('aria-label', select.getAttribute('aria-label'));
+
+  const items = [...select.options].map((option, i) => {
+    const li = document.createElement('li');
+    li.role = 'option'; li.tabIndex = -1; li.textContent = option.text;
+    li.onclick = () => { select.selectedIndex = i; select.dispatchEvent(new Event('change')); list.hidePopover(); button.focus(); };
+    li.onpointermove = () => li.focus({ preventScroll: true });
+    return li;
+  });
+  list.append(...items);
+  const sync = () => {
+    button.textContent = select.options[select.selectedIndex].text;
+    if (!label) button.setAttribute('aria-label', `${select.getAttribute('aria-label')}: ${button.textContent}`);
+    items.forEach((li, i) => li.setAttribute('aria-selected', i === select.selectedIndex));
+  };
+  select.addEventListener('change', sync);
+  select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); select.classList.add('sr');
+
+  button.popoverTargetElement = list;
+  button.onkeydown = e => { if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); list.showPopover(); } };
+  const place = () => {
+    const at = button.getBoundingClientRect(), h = list.offsetHeight, below = at.bottom + 8;
+    list.style.minWidth = `${at.width}px`;
+    list.style.left = `${Math.max(8, Math.min(at.left, innerWidth - list.offsetWidth - 14))}px`;
+    list.style.top = `${below + h > innerHeight - 8 && at.top - h - 8 > 0 ? at.top - h - 8 : below}px`;
+  };
+  const close = e => { if (e.target !== list) list.hidePopover(); };
+  list.addEventListener('toggle', e => {
+    const open = e.newState === 'open';
+    button.classList.toggle('open', open);
+    const listen = open ? addEventListener : removeEventListener;
+    listen('scroll', close, true); listen('resize', close);
+    if (open) { place(); items[select.selectedIndex].focus({ preventScroll: true }); }
+  });
+  list.onkeydown = e => {
+    const i = items.indexOf(document.activeElement), last = items.length - 1;
+    const go = { ArrowDown: Math.min(last, i + 1), ArrowUp: Math.max(0, i - 1), Home: 0, End: last }[e.key]
+      ?? (e.key.length === 1 && e.key !== ' ' ? items.findIndex(li => li.textContent.toLowerCase().startsWith(e.key.toLowerCase())) : -1);
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); items[i]?.click(); }
+    else if (e.key === 'Tab') { list.hidePopover(); button.focus(); }
+    else if (go >= 0) { e.preventDefault(); items[go].focus(); }
+  };
+  select.after(button, list);
+  sync();
+});
+
 /* ---------- wallpaper ---------- */
 const swatches = [...document.querySelectorAll('.swatches button')];
 function paint(color, save = true) {
@@ -201,22 +277,9 @@ let saved;
 try { saved = localStorage.getItem('wallpaper'); } catch { /* storage blocked: use blue */ }
 paint(/^#[0-9a-f]{6}$/.test(saved) ? saved : '#7fb2ff', false);
 
-/* ---------- 1-bit preview ---------- */
-// Atkinson dithering: spreads only 6/8 of the error, which keeps paper areas clean.
-function dither(g, w, h) {
-  const img = g.getImageData(0, 0, w, h), d = img.data, lum = new Float32Array(w * h);
-  for (let i = 0; i < lum.length; i++) lum[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, light = lum[i] > 127, spread = (lum[i] - (light ? 255 : 0)) / 8;
-    for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]])
-      if (x + dx >= 0 && x + dx < w && y + dy < h) lum[i + dy * w + dx] += spread;
-    d.set(light ? [251, 244, 230, 255] : [47, 47, 42, 255], i * 4);
-  }
-  g.putImageData(img, 0, 0);
-}
-
+/* ---------- preview ---------- */
 async function showPreview(file) {
-  const canvas = $('#dither'), g = canvas.getContext('2d', { willReadFrequently: true });
+  const canvas = $('#picture'), g = canvas.getContext('2d');
   $('#preview').hidden = false;
   canvas.hidden = true;
   try {
@@ -229,13 +292,11 @@ async function showPreview(file) {
       await page.render({ canvas: source, canvasContext: source.getContext('2d'), viewport: view }).promise;
     } else source = await createImageBitmap(file);
     if (file === current) {
-      const scale = Math.min(1, 280 / source.width, 280 / source.height);
+      const scale = Math.min(1, 900 / source.width, 900 / source.height);
       canvas.width = Math.max(1, Math.round(source.width * scale));
       canvas.height = Math.max(1, Math.round(source.height * scale));
-      g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
       g.imageSmoothingQuality = 'high';
       g.drawImage(source, 0, 0, canvas.width, canvas.height);
-      dither(g, canvas.width, canvas.height);
       canvas.hidden = false;
     }
     await task?.destroy();

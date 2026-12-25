@@ -53,19 +53,26 @@ dialog::backdrop { background:var(--dots) }
 h1 { font-size:1.45rem; font-weight:900; padding:.7rem 0 }
 .dots { display:flex }
 .dots button { width:2rem; height:2.75rem; padding:0; border:0; background:none; display:grid; place-items:center }
-.dots button::before { content:""; width:1.4rem; height:1.4rem; border:var(--line); border-radius:50%; background:var(--paper); box-shadow:2px 2px 0 var(--ink); font-size:1.1rem; font-weight:900; line-height:1rem; text-align:center }
+.dots button::before { content:""; width:1.4rem; height:1.4rem; border:var(--line); border-radius:50%; background:var(--paper); box-shadow:2px 2px 0 var(--ink) }
 .dots .d-close::before { background:var(--ink); color:var(--paper); box-shadow:none }
-.dots:hover .d-close::before, .dots:focus-within .d-close::before { content:"\00d7" }
-.dots:hover .d-min::before, .dots:focus-within .d-min::before { content:"\2212" }
-.dots:hover .d-max::before, .dots:focus-within .d-max::before { content:"+" }
-.dots button:hover::before { background:var(--ink); color:var(--paper) }
-.dots .d-close:hover::before { background:var(--paper); color:var(--ink) }
+.d-close { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.400' stroke-linecap='round' d='M1.8 1.8l6.4 6.4M8.2 1.8L1.8 8.2'/%3E%3C/svg%3E") }
+.d-min { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.400' stroke-linecap='round' d='M1.5 5h7'/%3E%3C/svg%3E") }
+/* Two corner triangles, pointing out to expand and in to shrink back. */
+.d-max, .expand { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0 0h7L0 7zM10 10H3l7-7z'/%3E%3C/svg%3E") }
+.d-max[aria-pressed=true] { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M4.5 4.5V0L0 4.5zM5.5 5.5V10L10 5.5z'/%3E%3C/svg%3E") }
+.dots button::after, .expand::after { content:""; width:.65rem; height:.65rem; background:currentColor; -webkit-mask:var(--glyph) center/contain no-repeat; mask:var(--glyph) center/contain no-repeat }
+.dots button::before, .dots button::after { grid-area:1/1 }
+.dots button::after { z-index:1; opacity:0 }
+.dots:hover button::after, .dots:focus-within button::after { opacity:1 }
+.dots .d-close::after, .dots button:hover::after { color:var(--paper) }
+.dots .d-close:hover::after { color:var(--ink) }
+.dots button:hover::before { background:var(--ink) }
+.dots .d-close:hover::before { background:var(--paper) }
 .dots button:active::before { translate:2px 2px; box-shadow:none }
+.dots button:active::after { translate:2px 2px }
 @media (hover:none) {
   .dots button { width:2.75rem }
-  .dots .d-close::before { content:"\00d7" }
-  .dots .d-min::before { content:"\2212" }
-  .dots .d-max::before { content:"+" }
+  .dots button::after { opacity:1 }
 }
 
 .side { border-right:var(--line); padding:1.25rem 1rem; display:flex; flex-direction:column; overflow:auto }
@@ -112,8 +119,7 @@ a.button:hover { background:var(--paper); color:var(--ink) }
 .preview { width:min(100%,26rem); display:grid; gap:.6rem }
 .preview figcaption { display:flex; align-items:center; gap:.6rem }
 .preview figcaption strong { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:900 }
-.preview canvas { width:calc(100% - 6px); height:auto; max-height:21rem; object-fit:contain; background:var(--paper); image-rendering:pixelated; border:var(--line); border-radius:8px; box-shadow:6px 6px 0 var(--ink) }
-.preview small { margin-top:.3rem; color:var(--soft); font-size:.9rem }
+.preview canvas { width:calc(100% - 6px); height:auto; max-height:21rem; object-fit:contain; background:var(--paper); border:var(--line); border-radius:8px; box-shadow:6px 6px 0 var(--ink) }
 
 /* Once a file is in, the drop zone shrinks so the work comes first. */
 .drop:has(~ .preview:not([hidden])), .drop:has(~ ol > li) { display:flex; justify-content:center; gap:.5rem; padding:.55rem 1rem }
@@ -133,9 +139,15 @@ legend { padding:0; font-weight:900 }
 [type=radio] { border-radius:50% }
 [type=checkbox]:hover,[type=radio]:hover { background:var(--dots) }
 [type=checkbox]:checked,[type=radio]:checked { background:var(--ink); box-shadow:inset 0 0 0 3px var(--paper) }
-select,[type=number],[type=text] { min-height:2.75rem; padding:.3rem .8rem; background:var(--paper); border:var(--line); border-radius:6px; max-width:100% }
-select { appearance:none; padding-right:3.2rem; box-shadow:4px 4px 0 var(--ink); margin-right:4px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='4' fill='%232f2f2a'/%3E%3Cpath d='M9 12h12l-6 7z' fill='%23fbf4e6'/%3E%3C/svg%3E") right 5px center/28px no-repeat var(--paper) }
-select:hover { background-color:#fff }
+[type=number],[type=text],.pick { min-height:2.75rem; padding:.3rem .8rem; background:var(--paper); border:var(--line); border-radius:6px; max-width:100% }
+.pick { position:relative; padding-right:3.4rem; text-align:left; box-shadow:4px 4px 0 var(--ink); margin-right:4px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='4' fill='%232f2f2a'/%3E%3Cpath d='M9 12h12l-6 7z' fill='%23fbf4e6'/%3E%3C/svg%3E") right 5px center/28px no-repeat var(--paper) }
+.pick:hover { background-color:#fff }
+.pick.open { translate:4px 4px; box-shadow:none }
+.options-list { position:fixed; inset:auto; margin:0; padding:.35rem; list-style:none; color:var(--ink); background:var(--paper); border:var(--line); border-radius:8px; box-shadow:6px 6px 0 var(--ink); overflow:visible; user-select:none; -webkit-user-select:none }
+.options-list li { display:flex; align-items:center; min-height:2.5rem; padding:.2rem 1rem .2rem .5rem; border-radius:4px; white-space:nowrap; cursor:pointer; outline-offset:-3px }
+.options-list li::before { content:""; width:1.5rem; font-weight:900 }
+.options-list [aria-selected=true]::before { content:"\2713" }
+.options-list li:focus { background:var(--ink); color:var(--paper); outline:none }
 [type=number] { width:7rem }
 [type=text] { width:12rem }
 input:disabled { border-style:dashed; color:var(--soft) }

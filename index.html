@@ -51,8 +51,7 @@
         </label>
         <figure id="preview" class="preview" hidden>
           <figcaption><strong id="picked" aria-live="polite"></strong><span id="picked-size"></span><svg aria-hidden="true"><use href="#i-disk"/></svg></figcaption>
-          <canvas id="dither" width="280" height="180" role="img" aria-label="Black and white preview of your file"></canvas>
-          <small>Preview only. Your file keeps its colors.</small>
+          <canvas id="picture" width="280" height="180" role="img" aria-label="Preview of your file"></canvas>
         </figure>
         <div class="options">
         <fieldset>
@@ -186,7 +185,7 @@
   <button type="button" class="mini" id="mini" hidden>
     <svg viewBox="0 0 32 28" aria-hidden="true"><path d="M7 2h12l6 6v18H7Z"/><path d="M19 2v6h6M12 14h8M12 19h8"/></svg>
     <span><strong>Boredom Tools</strong><small id="mini-status" aria-live="polite"></small></span>
-    <b aria-hidden="true">+</b>
+    <b class="expand" aria-hidden="true"></b>
     <span class="sr">Reopen window</span>
   </button>
 
