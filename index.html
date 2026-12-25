@@ -182,6 +182,22 @@
     <a href="https://github.com/tazakkacaya/boredom-tools"><svg aria-hidden="true"><use href="#i-folder"/></svg><span>Source code</span></a>
     <a href="LICENSE"><svg aria-hidden="true"><use href="#i-page"/></svg><span>License</span></a>
   </nav>
+
+  <button type="button" class="mini" id="mini" hidden>
+    <svg viewBox="0 0 32 28" aria-hidden="true"><path d="M7 2h12l6 6v18H7Z"/><path d="M19 2v6h6M12 14h8M12 19h8"/></svg>
+    <span><strong>Boredom Tools</strong><small id="mini-status" aria-live="polite"></small></span>
+    <b aria-hidden="true">+</b>
+    <span class="sr">Reopen window</span>
+  </button>
+
+  <dialog class="window" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <h2 id="confirm-title">Close and clear your files?</h2>
+    <p id="confirm-text">Anything you haven't downloaded will be lost. Your original files are safe.</p>
+    <div class="row">
+      <button type="button" class="button" id="confirm-no">Keep open</button>
+      <button type="button" class="button solid" id="confirm-yes">Close and clear</button>
+    </div>
+  </dialog>
 </main>
 <script type="module" src="app.js"></script>
 </body>

@@ -132,7 +132,18 @@ function show(win, icon, on) {
   icon.setAttribute('aria-expanded', on);
   if (on) raise(win);
 }
+const mini = $('#mini');
+function updateMini() {
+  const tab = tabs.find(t => t.getAttribute('aria-selected') === 'true');
+  const out = document.getElementById(tab.getAttribute('aria-controls')).querySelector('.out');
+  $('#mini-status').textContent = out.querySelector('p')?.textContent || out.textContent || tab.textContent;
+}
+// Work keeps running while minimized, so the box follows its progress.
+const progress = new MutationObserver(updateMini);
+document.querySelectorAll('.out').forEach(out => progress.observe(out, { childList: true }));
+
 function openApp() {
+  mini.hidden = true;
   appIcon.classList.remove('minimized');
   if (location.hash === '#desktop') history.replaceState(null, '', location.pathname);
   show(app, appIcon, true);
@@ -140,16 +151,23 @@ function openApp() {
   if (!floating.matches) scrollTo(0, 0);
 }
 appIcon.onclick = openApp;
+mini.onclick = openApp;
 $('#win-min').onclick = () => {
   show(app, appIcon, false);
   appIcon.classList.add('minimized');
-  appIcon.focus();
+  updateMini();
+  mini.hidden = false;
+  mini.focus();
 };
 // Reloading is the surest way to drop private files and stop running work.
-$('#win-close').onclick = () => {
+function closeApp() {
   history.replaceState(null, '', '#desktop');
   location.reload();
-};
+}
+const hasFiles = () => Boolean(current || org || splitFile || merge.files.length || images.files.length);
+$('#win-close').onclick = () => hasFiles() ? $('#confirm').showModal() : closeApp();
+$('#confirm-no').onclick = () => $('#confirm').close();
+$('#confirm-yes').onclick = closeApp;
 function toggleFull() {
   if (!floating.matches) return;
   const on = app.classList.toggle('full');

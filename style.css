@@ -16,7 +16,7 @@ svg { width:1.9rem; height:1.7rem; flex:none; fill:var(--paper); stroke:currentC
 .desk { user-select:none; -webkit-user-select:none; position:relative; height:100dvh; min-height:34rem; overflow:hidden }
 .window { background:var(--paper); border:var(--line); border-radius:18px; box-shadow:18px 18px 0 var(--ink); overflow:hidden; animation:pop .16s steps(4) }
 @keyframes pop { from { scale:.8; opacity:0 } }
-@media (prefers-reduced-motion:reduce) { .window { animation:none } }
+@media (prefers-reduced-motion:reduce) { .window, .mini { animation:none } }
 /* Wallpaper logo: ink block with white letters and a thin white edge, so it reads on any color. */
 .logo { position:absolute; width:min(48rem,100% - 15rem); height:auto; left:calc(50% - 5rem); top:50%; translate:-50% -50%; pointer-events:none }
 .app { --w:min(68rem,100% - 13.5rem); --h:min(46rem,100% - 6rem); position:absolute; width:var(--w); height:var(--h); left:calc((100% - 10rem - var(--w))/2); top:calc((100% - var(--h))/2 - .5rem); display:grid; grid-template:auto minmax(0,1fr)/17rem minmax(0,1fr) }
@@ -24,6 +24,20 @@ svg { width:1.9rem; height:1.7rem; flex:none; fill:var(--paper); stroke:currentC
 .app:not(.full) .titlebar, .palette .titlebar { cursor:grab; touch-action:none }
 .moving .titlebar { cursor:grabbing !important }
 .palette { position:absolute; right:12rem; top:9rem; width:17.5rem; border-radius:14px; box-shadow:8px 8px 0 var(--ink) }
+.mini { position:fixed; right:1.4rem; bottom:1.4rem; z-index:9999; width:min(20rem,100vw - 2.4rem); padding:.6rem .7rem; display:flex; align-items:center; gap:.7rem; text-align:left; background:var(--paper); border:var(--line); border-radius:12px; box-shadow:6px 6px 0 var(--ink); animation:pop .16s steps(4) }
+.mini span:not(.sr) { flex:1; min-width:0; display:grid }
+.mini strong { font-weight:900 }
+.mini small { font-size:.9rem; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.mini b { width:1.6rem; height:1.6rem; display:grid; place-items:center; border:var(--line); border-radius:50%; font-weight:900; line-height:1 }
+.mini:hover b { background:var(--ink); color:var(--paper) }
+.mini:active { translate:4px 4px; box-shadow:2px 2px 0 var(--ink) }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+dialog { width:min(27rem,100vw - 2.4rem); padding:1.4rem; color:var(--ink) }
+dialog.window { box-shadow:10px 10px 0 var(--ink) }
+dialog h2 { white-space:normal; font-size:1.3rem }
+dialog p { margin:.5rem 0 1.3rem }
+dialog .row { justify-content:flex-end }
+dialog::backdrop { background:var(--dots) }
 .swatches { display:grid; grid-template-columns:repeat(4,1fr); gap:.7rem; padding:1.2rem 1.2rem .6rem 1.1rem }
 .swatches button { aspect-ratio:1; min-height:2.75rem; padding:0; border:var(--line); border-radius:8px; box-shadow:4px 4px 0 var(--ink) }
 .swatches button:hover { translate:-1px -1px; box-shadow:5px 5px 0 var(--ink) }
@@ -84,6 +98,8 @@ h2 { font-size:1.15rem; font-weight:900; white-space:nowrap }
 .button:hover:not(:disabled), a.button { background:var(--ink); color:var(--paper) }
 a.button { box-shadow:0 0 0 2px var(--paper),5px 5px 0 1px var(--ink) }
 a.button:hover { background:var(--paper); color:var(--ink) }
+.solid { background:var(--ink); color:var(--paper) }
+.solid:hover:not(:disabled) { background:var(--paper); color:var(--ink) }
 .button:active:not(:disabled) { transform:translate(4px,4px); box-shadow:none }
 .button:disabled { color:var(--soft); border-style:dashed; box-shadow:none }
 
