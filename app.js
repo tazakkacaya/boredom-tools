@@ -56,10 +56,29 @@ function result(el, blob, name, message) {
   p.textContent = message;
   const a = document.createElement('a');
   a.className = 'button';
-  a.href = url; a.download = name;
+  a.href = url;
   a.textContent = 'Download';
-  a.title = name;
-  el.replaceChildren(p, a);
+
+  const ext = name.match(/\.[^.]+$/)?.[0] ?? '', original = name.slice(0, name.length - ext.length);
+  const field = document.createElement('label'), input = document.createElement('input'), box = document.createElement('span'), end = document.createElement('span');
+  field.className = 'save-as'; box.className = 'name-box';
+  input.type = 'text'; input.value = original; input.spellcheck = false; input.autocomplete = 'off'; input.maxLength = 120;
+  end.textContent = ext;
+  box.append(input, end);
+  field.append('Save as', box);
+  const rename = () => { a.download = cleanName(input.value, ext) || original; a.download += ext; };
+  input.oninput = rename;
+  input.onblur = () => { input.value = a.download.slice(0, a.download.length - ext.length); };
+  input.onkeydown = e => { if (e.key === 'Enter') a.click(); };
+  rename();
+  el.replaceChildren(p, field, a);
+}
+
+// Drops characters that Windows or macOS refuse, and an ending the person typed themselves.
+function cleanName(text, ext) {
+  let clean = text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim();
+  if (ext && clean.toLowerCase().endsWith(ext.toLowerCase())) clean = clean.slice(0, -ext.length);
+  return clean.replace(/^\.+|[. ]+$/g, '');
 }
 
 async function busy(button, out, job) {

@@ -121,6 +121,13 @@ a.button:hover { background:var(--paper); color:var(--ink) }
 .preview figcaption strong { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:900 }
 .preview canvas { width:calc(100% - 6px); height:auto; max-height:21rem; object-fit:contain; background:var(--paper); border:var(--line); border-radius:8px; box-shadow:6px 6px 0 var(--ink) }
 
+.out:has(.save-as) p { flex-basis:100% }
+.save-as { flex:0 1 19rem; min-width:0; display:flex; align-items:center; gap:.6rem; white-space:nowrap }
+.name-box { flex:1; min-width:0; display:flex; align-items:center; padding-right:.7rem; background:var(--paper); border:var(--line); border-radius:6px }
+.name-box:focus-within { background:#fff; outline:3px solid var(--ink); outline-offset:2px }
+.name-box input { flex:1; width:100%; min-width:0; min-height:2.4rem; padding:.2rem 0 .2rem .7rem; border:0; background:none; outline:none; text-overflow:ellipsis }
+.name-box span { color:var(--soft) }
+
 /* Once a file is in, the drop zone shrinks so the work comes first. */
 .drop:has(~ .preview:not([hidden])), .drop:has(~ ol > li) { display:flex; justify-content:center; gap:.5rem; padding:.55rem 1rem }
 .drop:has(~ .preview:not([hidden])) strong, .drop:has(~ ol > li) strong { font-size:1.05rem }
@@ -218,6 +225,8 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .preview canvas { max-height:15rem }
   .foot { flex-wrap:wrap; justify-content:flex-end; gap:.5rem }
   .out { flex:1 0 100% }
+  .save-as { flex:1 0 100% }
+  .out a.button { flex:1 }
   .pages li { padding:.5rem 0 }
   .pages button { width:2.6rem }
 }
