@@ -1,0 +1,11 @@
+// Runs before the first paint so a reload never flashes the default color or the open window.
+{
+  const root = document.documentElement;
+  let color;
+  try { color = localStorage.getItem('wallpaper'); } catch { /* storage blocked: use the default */ }
+  if (/^#[0-9a-f]{6}$/.test(color)) {
+    root.style.setProperty('--desk', color);
+    document.querySelector('meta[name=theme-color]').content = color;
+  }
+  if (location.hash === '#desktop') root.classList.add('closed');
+}

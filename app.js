@@ -158,6 +158,7 @@ function toggleFull() {
 $('#win-max').onclick = toggleFull;
 app.querySelector('.titlebar').ondblclick = e => { if (!e.target.closest('button')) toggleFull(); };
 if (location.hash === '#desktop') show(app, appIcon, false);
+document.documentElement.classList.remove('closed');
 
 colorsIcon.onclick = () => {
   show(colors, colorsIcon, true);
