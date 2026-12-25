@@ -4,116 +4,167 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Local PDF &amp; image tools</title>
+<meta name="theme-color" content="#5cd160">
+<title>Boredom Tools: private PDF and image tools</title>
+<link rel="preload" href="vendor/nunito/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <h1>Local PDF &amp; image tools</h1>
-  <p class="lede">Your files are processed in this browser and are never uploaded.</p>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="i-folder" viewBox="0 0 32 28"><path d="M3 8V5a2 2 0 0 1 2-2h7l3 4h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-page" viewBox="0 0 32 28"><path d="M8 2h11l6 6v18H8Z"/><path d="M19 2v6h6M12 14h9M12 19h9"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 28 28"><path d="M4 4h16l4 4v16H4Z"/><path d="M9 4v5h8V4"/><circle cx="14" cy="17" r="3.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 28 28"><path d="M5 12h18v12H5Z"/><path d="M9 12V8a5 5 0 0 1 10 0v4M14 17v3"/></symbol>
+</svg>
 
-  <div role="tablist" aria-label="Tools">
-    <button role="tab" id="t1" aria-controls="p-compress" aria-selected="true">Compress</button>
-    <button role="tab" id="t5" aria-controls="p-organize" aria-selected="false" tabindex="-1">Organize</button>
-    <button role="tab" id="t2" aria-controls="p-merge" aria-selected="false" tabindex="-1">Merge</button>
-    <button role="tab" id="t3" aria-controls="p-split" aria-selected="false" tabindex="-1">Split</button>
-    <button role="tab" id="t4" aria-controls="p-images" aria-selected="false" tabindex="-1">Images to PDF</button>
-  </div>
+<div class="desk">
+  <main class="window">
+    <header class="titlebar">
+      <div class="dots" role="group" aria-label="Wallpaper color">
+        <button type="button" data-desk="green" aria-pressed="true" aria-label="Green wallpaper" title="Green wallpaper"></button>
+        <button type="button" data-desk="blue" aria-pressed="false" aria-label="Blue wallpaper" title="Blue wallpaper"></button>
+        <button type="button" data-desk="yellow" aria-pressed="false" aria-label="Yellow wallpaper" title="Yellow wallpaper"></button>
+      </div>
+      <h1>Boredom Tools</h1>
+    </header>
 
-  <section id="p-compress" role="tabpanel" aria-labelledby="t1">
-    <label class="drop" id="drop-compress">
-      <strong>Choose a PDF or image</strong><span>or drop it here</span>
-      <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp">
-    </label>
-    <p id="picked" class="picked" aria-live="polite"></p>
-    <fieldset>
-      <legend>How to compress</legend>
-      <label><input type="radio" name="mode" value="level" checked> By quality level</label>
-      <label><input type="radio" name="mode" value="target"> To a target size</label>
-    </fieldset>
-    <div id="level-box" class="row">
-      <label for="level">Level</label>
-      <select id="level">
-        <option value="light">Light, best quality</option>
-        <option value="balanced" selected>Balanced</option>
-        <option value="strong">Strong, smallest file</option>
-      </select>
+    <div class="side">
+      <p class="branch"><svg aria-hidden="true"><use href="#i-folder"/></svg>Tools</p>
+      <div role="tablist" aria-label="Tools">
+        <button role="tab" id="t1" aria-controls="p-compress" aria-selected="true">Compress</button>
+        <button role="tab" id="t5" aria-controls="p-organize" aria-selected="false" tabindex="-1">Organize pages</button>
+        <button role="tab" id="t2" aria-controls="p-merge" aria-selected="false" tabindex="-1">Merge PDFs</button>
+        <button role="tab" id="t3" aria-controls="p-split" aria-selected="false" tabindex="-1">Split PDF</button>
+        <button role="tab" id="t4" aria-controls="p-images" aria-selected="false" tabindex="-1">Images to PDF</button>
+      </div>
+      <p class="private"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Your files stay in this browser. Nothing is uploaded.</span></p>
     </div>
-    <div id="target-box" class="row" hidden>
-      <label for="target">Maximum size</label>
-      <input id="target" type="number" min="1" step="any" value="1">
-      <select id="unit" aria-label="Unit"><option value="1024">KB</option><option value="1048576" selected>MB</option></select>
-    </div>
-    <label id="raster-box" class="check" hidden><input id="raster" type="checkbox"> If still too big, turn pages into images (text will no longer be selectable)</label>
-    <div id="format-box" class="row" hidden>
-      <label for="format">Save image as</label>
-      <select id="format">
-        <option value="auto">Automatic</option>
-        <option value="image/jpeg">JPG</option>
-        <option value="image/webp">WebP</option>
-        <option value="image/png">PNG</option>
-      </select>
-    </div>
-    <button id="go-compress" class="button" disabled>Compress</button>
-    <div id="out-compress" class="out" aria-live="polite"></div>
-  </section>
 
-  <section id="p-organize" role="tabpanel" aria-labelledby="t5" hidden>
-    <label class="drop" id="drop-organize">
-      <strong>Choose a PDF</strong><span>or drop it here</span>
-      <input type="file" accept="application/pdf">
-    </label>
-    <p id="picked-organize" class="picked" aria-live="polite"></p>
-    <p class="hint">Drag pages to reorder them (on a phone, hold first). Use ✕ to delete.</p>
-    <ol id="pages" class="pages"></ol>
-    <div class="row">
-      <button id="go-organize" class="button" disabled>Save PDF</button>
-      <button id="reset-organize" class="plain" type="button" hidden>Start over</button>
-    </div>
-    <div id="out-organize" class="out" aria-live="polite"></div>
-  </section>
+    <section id="p-compress" role="tabpanel" aria-labelledby="t1">
+      <div class="head"><h2>Compress</h2><span>PDF, JPG, PNG, WebP</span></div>
+      <div class="body">
+        <label class="drop" id="drop-compress">
+          <strong>Choose a PDF or image</strong><span>or drop it here</span>
+          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp">
+        </label>
+        <figure id="preview" class="preview" hidden>
+          <figcaption><strong id="picked" aria-live="polite"></strong><span id="picked-size"></span><svg aria-hidden="true"><use href="#i-disk"/></svg></figcaption>
+          <canvas id="dither" width="280" height="180" role="img" aria-label="Black and white preview of your file"></canvas>
+          <small>Preview only. Your file keeps its colors.</small>
+        </figure>
+        <div class="options">
+        <fieldset>
+          <legend>How to compress</legend>
+          <label class="check"><input type="radio" name="mode" value="level" checked> By quality level</label>
+          <label class="check"><input type="radio" name="mode" value="target"> To a target size</label>
+        </fieldset>
+        <div id="level-box" class="row">
+          <label for="level">Level</label>
+          <select id="level">
+            <option value="light">Light, best quality</option>
+            <option value="balanced" selected>Balanced</option>
+            <option value="strong">Strong, smallest file</option>
+          </select>
+        </div>
+        <div id="target-box" class="row" hidden>
+          <label for="target">Maximum size</label>
+          <input id="target" type="number" min="1" step="any" value="1">
+          <select id="unit" aria-label="Unit"><option value="1024">KB</option><option value="1048576" selected>MB</option></select>
+        </div>
+        <label id="raster-box" class="check" hidden><input id="raster" type="checkbox"> If still too big, turn pages into images (text will no longer be selectable)</label>
+        <div id="format-box" class="row" hidden>
+          <label for="format">Save image as</label>
+          <select id="format">
+            <option value="auto">Automatic</option>
+            <option value="image/jpeg">JPG</option>
+            <option value="image/webp">WebP</option>
+            <option value="image/png">PNG</option>
+          </select>
+        </div>
+        </div>
+      </div>
+      <div class="foot">
+        <div id="out-compress" class="out" aria-live="polite" data-idle="Choose a file, then press Compress"></div>
+        <button id="go-compress" class="button" disabled>Compress</button>
+      </div>
+    </section>
 
-  <section id="p-merge" role="tabpanel" aria-labelledby="t2" hidden>
-    <label class="drop" id="drop-merge">
-      <strong>Add two or more PDFs</strong><span>or drop them here</span>
-      <input type="file" accept="application/pdf" multiple>
-    </label>
-    <ol id="list-merge" class="files"></ol>
-    <button id="go-merge" class="button" disabled>Merge</button>
-    <div id="out-merge" class="out" aria-live="polite"></div>
-  </section>
+    <section id="p-organize" role="tabpanel" aria-labelledby="t5" hidden>
+      <div class="head"><h2>Organize pages</h2><span id="picked-organize" aria-live="polite">PDF</span></div>
+      <div class="body">
+        <label class="drop" id="drop-organize">
+          <strong>Choose a PDF</strong><span>or drop it here</span>
+          <input type="file" accept="application/pdf">
+        </label>
+        <p class="hint">Drag pages to reorder them (on a phone, hold first). Use ✕ to delete.</p>
+        <ol id="pages" class="pages"></ol>
+      </div>
+      <div class="foot">
+        <div id="out-organize" class="out" aria-live="polite" data-idle="Arrange the pages, then save"></div>
+        <button id="reset-organize" class="button" type="button" hidden>Start over</button>
+        <button id="go-organize" class="button" disabled>Save PDF</button>
+      </div>
+    </section>
 
-  <section id="p-split" role="tabpanel" aria-labelledby="t3" hidden>
-    <label class="drop" id="drop-split">
-      <strong>Choose a PDF</strong><span>or drop it here</span>
-      <input type="file" accept="application/pdf">
-    </label>
-    <p id="picked-split" class="picked" aria-live="polite"></p>
-    <div class="row">
-      <label for="ranges">Pages to extract</label>
-      <input id="ranges" type="text" placeholder="1-3, 5">
-    </div>
-    <label class="check"><input id="each" type="checkbox"> Save every page as its own PDF (ZIP)</label>
-    <button id="go-split" class="button" disabled>Split</button>
-    <div id="out-split" class="out" aria-live="polite"></div>
-  </section>
+    <section id="p-merge" role="tabpanel" aria-labelledby="t2" hidden>
+      <div class="head"><h2>Merge PDFs</h2><span>PDF</span></div>
+      <div class="body">
+        <label class="drop" id="drop-merge">
+          <strong>Add two or more PDFs</strong><span>or drop them here</span>
+          <input type="file" accept="application/pdf" multiple>
+        </label>
+        <ol id="list-merge" class="files"></ol>
+      </div>
+      <div class="foot">
+        <div id="out-merge" class="out" aria-live="polite" data-idle="Files are joined from top to bottom"></div>
+        <button id="go-merge" class="button" disabled>Merge</button>
+      </div>
+    </section>
 
-  <section id="p-images" role="tabpanel" aria-labelledby="t4" hidden>
-    <label class="drop" id="drop-images">
-      <strong>Add images</strong><span>JPG, PNG or WebP, or drop them here</span>
-      <input type="file" accept="image/jpeg,image/png,image/webp" multiple>
-    </label>
-    <ol id="list-images" class="files"></ol>
-    <div class="row">
-      <label for="paper">Page size</label>
-      <select id="paper"><option value="a4">A4</option><option value="fit">Same as image</option></select>
-    </div>
-    <button id="go-images" class="button" disabled>Create PDF</button>
-    <div id="out-images" class="out" aria-live="polite"></div>
-  </section>
+    <section id="p-split" role="tabpanel" aria-labelledby="t3" hidden>
+      <div class="head"><h2>Split PDF</h2><span id="picked-split" aria-live="polite">PDF</span></div>
+      <div class="body">
+        <label class="drop" id="drop-split">
+          <strong>Choose a PDF</strong><span>or drop it here</span>
+          <input type="file" accept="application/pdf">
+        </label>
+        <div class="row">
+          <label for="ranges">Pages to extract</label>
+          <input id="ranges" type="text" placeholder="1-3, 5">
+        </div>
+        <label class="check"><input id="each" type="checkbox"> Save every page as its own PDF (ZIP)</label>
+      </div>
+      <div class="foot">
+        <div id="out-split" class="out" aria-live="polite" data-idle="Choose a PDF, then pick pages"></div>
+        <button id="go-split" class="button" disabled>Split</button>
+      </div>
+    </section>
 
-  <footer>PDF compression by Ghostscript (AGPL-3.0). <a href="LICENSE">License</a> · <a href="https://github.com/tazakkacaya/boredom-tools">Source code</a></footer>
-</main>
+    <section id="p-images" role="tabpanel" aria-labelledby="t4" hidden>
+      <div class="head"><h2>Images to PDF</h2><span>JPG, PNG, WebP</span></div>
+      <div class="body">
+        <label class="drop" id="drop-images">
+          <strong>Add images</strong><span>or drop them here</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple>
+        </label>
+        <ol id="list-images" class="files"></ol>
+        <div class="row">
+          <label for="paper">Page size</label>
+          <select id="paper"><option value="a4">A4</option><option value="fit">Same as image</option></select>
+        </div>
+      </div>
+      <div class="foot">
+        <div id="out-images" class="out" aria-live="polite" data-idle="One page per image, in list order"></div>
+        <button id="go-images" class="button" disabled>Create PDF</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shortcuts">
+    <a href="https://github.com/tazakkacaya/boredom-tools"><svg aria-hidden="true"><use href="#i-folder"/></svg>Source code</a>
+    <a href="LICENSE"><svg aria-hidden="true"><use href="#i-page"/></svg>License (AGPL)</a>
+  </footer>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

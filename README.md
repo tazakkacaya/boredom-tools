@@ -1,4 +1,4 @@
-# Local PDF & image tools
+# Boredom Tools
 
 Static site. All processing happens in the browser.
 
@@ -13,7 +13,7 @@ Open http://localhost:8000 (opening index.html by double click will not work).
 ## Licenses
 Ghostscript WASM (@okathira/ghostpdl-wasm 1.1.0): AGPL-3.0, source at
 https://github.com/okathira/ghostpdl-wasm. If you share the site publicly,
-publish this app's source too. pdf.js: Apache-2.0. pdf-lib, fflate and SortableJS: MIT.
+publish this app's source too. pdf.js: Apache-2.0. pdf-lib, fflate and SortableJS: MIT. Nunito font: OFL-1.1.
 
 ## Deploy to Vercel
     npx vercel --prod

@@ -21,8 +21,9 @@ function select(tab) {
 tabs.forEach((t, i) => {
   t.onclick = () => select(t);
   t.onkeydown = e => {
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!d) return;
+    e.preventDefault();
     const next = tabs[(i + d + tabs.length) % tabs.length];
     select(next); next.focus();
   };
@@ -56,7 +57,8 @@ function result(el, blob, name, message) {
   const a = document.createElement('a');
   a.className = 'button';
   a.href = url; a.download = name;
-  a.textContent = `Download ${name}`;
+  a.textContent = 'Download';
+  a.title = name;
   el.replaceChildren(p, a);
 }
 
@@ -80,6 +82,70 @@ function ghost(input, options) {
   });
 }
 
+async function loadPdfjs() {
+  const pdfjs = await import('./vendor/pdf.min.js');
+  pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js';
+  return pdfjs;
+}
+const openForDrawing = (pdfjs, data) => pdfjs.getDocument({ data, standardFontDataUrl: './vendor/standard_fonts/', cMapUrl: './vendor/cmaps/', cMapPacked: true, wasmUrl: './vendor/pdfjs-wasm/' });
+
+/* ---------- wallpaper ---------- */
+const swatches = [...document.querySelectorAll('.dots button')];
+function paint(name) {
+  document.documentElement.dataset.desk = name;
+  swatches.forEach(b => b.setAttribute('aria-pressed', b.dataset.desk === name));
+  $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--desk').trim();
+}
+swatches.forEach(b => b.onclick = () => {
+  paint(b.dataset.desk);
+  try { localStorage.setItem('desk', b.dataset.desk); } catch { /* storage blocked: the choice lasts for this visit */ }
+});
+try {
+  const saved = localStorage.getItem('desk');
+  if (swatches.some(b => b.dataset.desk === saved)) paint(saved);
+} catch { /* storage blocked: keep green */ }
+
+/* ---------- 1-bit preview ---------- */
+// Atkinson dithering: spreads only 6/8 of the error, which keeps paper areas clean.
+function dither(g, w, h) {
+  const img = g.getImageData(0, 0, w, h), d = img.data, lum = new Float32Array(w * h);
+  for (let i = 0; i < lum.length; i++) lum[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, light = lum[i] > 127, spread = (lum[i] - (light ? 255 : 0)) / 8;
+    for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]])
+      if (x + dx >= 0 && x + dx < w && y + dy < h) lum[i + dy * w + dx] += spread;
+    d.set(light ? [251, 244, 230, 255] : [47, 47, 42, 255], i * 4);
+  }
+  g.putImageData(img, 0, 0);
+}
+
+async function showPreview(file) {
+  const canvas = $('#dither'), g = canvas.getContext('2d', { willReadFrequently: true });
+  $('#preview').hidden = false;
+  canvas.hidden = true;
+  try {
+    let source, task;
+    if (isPdf(file)) {
+      task = openForDrawing(await loadPdfjs(), new Uint8Array(await file.arrayBuffer()));
+      const page = await (await task.promise).getPage(1), view = page.getViewport({ scale: 1.5 });
+      source = document.createElement('canvas');
+      source.width = Math.ceil(view.width); source.height = Math.ceil(view.height);
+      await page.render({ canvas: source, canvasContext: source.getContext('2d'), viewport: view }).promise;
+    } else source = await createImageBitmap(file);
+    if (file === current) {
+      const scale = Math.min(1, 280 / source.width, 280 / source.height);
+      canvas.width = Math.max(1, Math.round(source.width * scale));
+      canvas.height = Math.max(1, Math.round(source.height * scale));
+      g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(source, 0, 0, canvas.width, canvas.height);
+      dither(g, canvas.width, canvas.height);
+      canvas.hidden = false;
+    }
+    await task?.destroy();
+  } catch { /* no picture: name and size still show, and Compress reports unreadable files */ }
+}
+
 /* ---------- compress ---------- */
 const LEVELS = { light: { dpi: 200, q: 0.4 }, balanced: { dpi: 150, q: 0.76 }, strong: { dpi: 96, q: 1.3 } };
 const LADDER = [LEVELS.light, LEVELS.balanced, { dpi: 120, q: 1 }, LEVELS.strong, { dpi: 72, q: 1.5 }, { dpi: 50, q: 2.4 }];
@@ -101,16 +167,18 @@ dropzone('drop-compress', ([file]) => {
   if (!file) return;
   if (!isPdf(file) && !isImage(file)) return status($('#out-compress'), 'Use a PDF, JPG, PNG or WebP file.', true);
   current = file;
-  $('#picked').textContent = `${file.name} (${size(file.size)})`;
+  $('#picked').textContent = file.name;
+  $('#picked-size').textContent = size(file.size);
+  showPreview(file);
   $('#go-compress').disabled = false;
+  $('#out-compress').dataset.idle = 'Ready to compress';
   status($('#out-compress'), '');
   syncOptions();
 });
 
 async function flatten(bytes, { dpi, quality }) {
-  const pdfjs = await import('./vendor/pdf.min.js');
-  pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js';
-  const task = pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: './vendor/standard_fonts/', cMapUrl: './vendor/cmaps/', cMapPacked: true, wasmUrl: './vendor/pdfjs-wasm/' });
+  const pdfjs = await loadPdfjs();
+  const task = openForDrawing(pdfjs, bytes.slice());
   const src = await task.promise, doc = await PDFDocument.create();
   for (let n = 1; n <= src.numPages; n++) {
     const page = await src.getPage(n), view = page.getViewport({ scale: dpi / 72 });
@@ -273,13 +341,14 @@ dropzone('drop-split', async ([file]) => {
   if (!file) return;
   const out = $('#out-split');
   $('#go-split').disabled = true;
-  $('#picked-split').textContent = '';
+  $('#picked-split').textContent = 'PDF';
   try {
     if (!isPdf(file)) throw new Error('Use a PDF file.');
     pageCount = (await openPdf(file)).getPageCount();
     splitFile = file;
     $('#picked-split').textContent = `${file.name}: ${pageCount} pages`;
     $('#go-split').disabled = false;
+    out.dataset.idle = 'Ready to split';
     status(out, '');
   } catch (e) { status(out, e.message, true); }
 });
@@ -392,9 +461,8 @@ function pageCard(index) {
 }
 
 async function thumbnails(bytes, cards, load) {
-  const pdfjs = await import('./vendor/pdf.min.js');
-  pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js';
-  const task = pdfjs.getDocument({ data: bytes, standardFontDataUrl: './vendor/standard_fonts/', cMapUrl: './vendor/cmaps/', cMapPacked: true, wasmUrl: './vendor/pdfjs-wasm/' });
+  const pdfjs = await loadPdfjs();
+  const task = openForDrawing(pdfjs, bytes);
   const src = await task.promise;
   for (const [i, card] of cards.entries()) {
     if (load !== loads) break;
