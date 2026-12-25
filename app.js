@@ -89,21 +89,98 @@ async function loadPdfjs() {
 }
 const openForDrawing = (pdfjs, data) => pdfjs.getDocument({ data, standardFontDataUrl: './vendor/standard_fonts/', cMapUrl: './vendor/cmaps/', cMapPacked: true, wasmUrl: './vendor/pdfjs-wasm/' });
 
-/* ---------- wallpaper ---------- */
-const swatches = [...document.querySelectorAll('.dots button')];
-function paint(name) {
-  document.documentElement.dataset.desk = name;
-  swatches.forEach(b => b.setAttribute('aria-pressed', b.dataset.desk === name));
-  $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--desk').trim();
+/* ---------- windows ---------- */
+const desk = $('.desk'), app = $('#app'), colors = $('#colors'), appIcon = $('#open-app'), colorsIcon = $('#open-colors');
+const floating = matchMedia('(min-width:62.01rem)');
+let top = 1;
+const raise = win => { win.style.zIndex = ++top; };
+
+function draggable(win) {
+  const bar = win.querySelector('.titlebar');
+  let x = 0, y = 0;
+  const move = (nx, ny) => {
+    // Keep the title bar reachable: never above the desktop, never fully off a side.
+    const area = desk.getBoundingClientRect(), box = win.getBoundingClientRect();
+    const left = box.left - x - area.left, up = box.top - y - area.top, keep = 140;
+    x = Math.min(area.width - keep - left, Math.max(keep - box.width - left, nx));
+    y = Math.max(-up, Math.min(area.height - bar.offsetHeight - up, ny));
+    win.style.translate = `${x}px ${y}px`;
+  };
+  win.addEventListener('pointerdown', () => raise(win));
+  bar.addEventListener('pointerdown', e => {
+    if (e.button || e.target.closest('button') || win.classList.contains('full')) return;
+    if (win === app && !floating.matches) return;
+    const sx = e.clientX - x, sy = e.clientY - y;
+    bar.setPointerCapture(e.pointerId);
+    win.classList.add('moving');
+    const onMove = m => move(m.clientX - sx, m.clientY - sy);
+    const stop = () => {
+      win.classList.remove('moving');
+      bar.removeEventListener('pointermove', onMove);
+      bar.removeEventListener('lostpointercapture', stop);
+    };
+    bar.addEventListener('pointermove', onMove);
+    bar.addEventListener('lostpointercapture', stop);
+  });
+  addEventListener('resize', () => { if (!win.hidden && (x || y)) move(x, y); });
 }
-swatches.forEach(b => b.onclick = () => {
-  paint(b.dataset.desk);
-  try { localStorage.setItem('desk', b.dataset.desk); } catch { /* storage blocked: the choice lasts for this visit */ }
-});
-try {
-  const saved = localStorage.getItem('desk');
-  if (swatches.some(b => b.dataset.desk === saved)) paint(saved);
-} catch { /* storage blocked: keep green */ }
+draggable(app);
+draggable(colors);
+
+function show(win, icon, on) {
+  win.hidden = !on;
+  icon.setAttribute('aria-expanded', on);
+  if (on) raise(win);
+}
+function openApp() {
+  appIcon.classList.remove('minimized');
+  if (location.hash === '#desktop') history.replaceState(null, '', location.pathname);
+  show(app, appIcon, true);
+  tabs.find(t => t.getAttribute('aria-selected') === 'true').focus({ preventScroll: true });
+  if (!floating.matches) scrollTo(0, 0);
+}
+appIcon.onclick = openApp;
+$('#win-min').onclick = () => {
+  show(app, appIcon, false);
+  appIcon.classList.add('minimized');
+  appIcon.focus();
+};
+// Reloading is the surest way to drop private files and stop running work.
+$('#win-close').onclick = () => {
+  history.replaceState(null, '', '#desktop');
+  location.reload();
+};
+function toggleFull() {
+  if (!floating.matches) return;
+  const on = app.classList.toggle('full');
+  $('#win-max').setAttribute('aria-pressed', on);
+}
+$('#win-max').onclick = toggleFull;
+app.querySelector('.titlebar').ondblclick = e => { if (!e.target.closest('button')) toggleFull(); };
+if (location.hash === '#desktop') show(app, appIcon, false);
+
+colorsIcon.onclick = () => {
+  show(colors, colorsIcon, true);
+  (colors.querySelector('[aria-pressed=true]') ?? $('#own-color')).focus();
+};
+const closeColors = () => { show(colors, colorsIcon, false); colorsIcon.focus(); };
+$('#colors-close').onclick = closeColors;
+colors.onkeydown = e => { if (e.key === 'Escape') closeColors(); };
+
+/* ---------- wallpaper ---------- */
+const swatches = [...document.querySelectorAll('.swatches button')];
+function paint(color, save = true) {
+  document.documentElement.style.setProperty('--desk', color);
+  $('meta[name=theme-color]').content = color;
+  $('#own-color').value = color;
+  swatches.forEach(b => b.setAttribute('aria-pressed', b.dataset.color === color));
+  try { if (save) localStorage.setItem('wallpaper', color); } catch { /* storage blocked: the choice lasts for this visit */ }
+}
+swatches.forEach(b => b.onclick = () => paint(b.dataset.color));
+$('#own-color').oninput = e => paint(e.target.value);
+let saved;
+try { saved = localStorage.getItem('wallpaper'); } catch { /* storage blocked: use blue */ }
+paint(/^#[0-9a-f]{6}$/.test(saved) ? saved : '#7fb2ff', false);
 
 /* ---------- 1-bit preview ---------- */
 // Atkinson dithering: spreads only 6/8 of the error, which keeps paper areas clean.
@@ -162,6 +239,7 @@ function syncOptions() {
   $('#raster-box').hidden = !target || !current || !isPdf(current);
 }
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = syncOptions);
+syncOptions();
 
 dropzone('drop-compress', ([file]) => {
   if (!file) return;
@@ -388,6 +466,7 @@ $('#go-split').onclick = e => busy(e.currentTarget, $('#out-split'), async () =>
   }
 });
 $('#each').onchange = e => $('#ranges').disabled = e.target.checked;
+$('#ranges').disabled = $('#each').checked;
 
 /* ---------- images to PDF ---------- */
 const images = fileList('list-images', $('#go-images'), isImage, 1, $('#out-images'));

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
-<meta name="theme-color" content="#5cd160">
+<meta name="theme-color" content="#7fb2ff">
 <title>Boredom Tools: private PDF and image tools</title>
 <link rel="preload" href="vendor/nunito/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -17,15 +17,15 @@
   <symbol id="i-lock" viewBox="0 0 28 28"><path d="M5 12h18v12H5Z"/><path d="M9 12V8a5 5 0 0 1 10 0v4M14 17v3"/></symbol>
 </svg>
 
-<div class="desk">
-  <main class="window">
+<main class="desk">
+  <div class="window app" id="app" role="region" aria-labelledby="app-title">
     <header class="titlebar">
-      <div class="dots" role="group" aria-label="Wallpaper color">
-        <button type="button" data-desk="green" aria-pressed="true" aria-label="Green wallpaper" title="Green wallpaper"></button>
-        <button type="button" data-desk="blue" aria-pressed="false" aria-label="Blue wallpaper" title="Blue wallpaper"></button>
-        <button type="button" data-desk="yellow" aria-pressed="false" aria-label="Yellow wallpaper" title="Yellow wallpaper"></button>
+      <div class="dots">
+        <button type="button" id="win-close" class="d-close" aria-label="Close and clear files" title="Close and clear files"></button>
+        <button type="button" id="win-min" class="d-min" aria-label="Minimize, keep files" title="Minimize, keep files"></button>
+        <button type="button" id="win-max" class="d-max" aria-pressed="false" aria-label="Full size" title="Full size"></button>
       </div>
-      <h1>Boredom Tools</h1>
+      <h1 id="app-title">Boredom Tools</h1>
     </header>
 
     <div class="side">
@@ -158,13 +158,29 @@
         <button id="go-images" class="button" disabled>Create PDF</button>
       </div>
     </section>
-  </main>
+  </div>
 
-  <footer class="shortcuts">
-    <a href="https://github.com/tazakkacaya/boredom-tools"><svg aria-hidden="true"><use href="#i-folder"/></svg>Source code</a>
-    <a href="LICENSE"><svg aria-hidden="true"><use href="#i-page"/></svg>License (AGPL)</a>
-  </footer>
-</div>
+  <div class="window palette" id="colors" role="dialog" aria-labelledby="colors-title" hidden>
+    <header class="titlebar">
+      <div class="dots"><button type="button" id="colors-close" class="d-close" aria-label="Close colors" title="Close colors"></button></div>
+      <h2 id="colors-title">Colors</h2>
+    </header>
+    <div class="swatches" role="group" aria-label="Wallpaper color">
+      <button type="button" class="s-blue" data-color="#7fb2ff" aria-label="Blue"></button>
+      <button type="button" class="s-green" data-color="#5cd160" aria-label="Green"></button>
+      <button type="button" class="s-yellow" data-color="#ffd042" aria-label="Yellow"></button>
+      <button type="button" class="s-pink" data-color="#ff9fc6" aria-label="Pink"></button>
+    </div>
+    <label class="custom">Your own color <input type="color" id="own-color" value="#7fb2ff"></label>
+  </div>
+
+  <nav class="shortcuts" aria-label="Desktop">
+    <button type="button" id="open-app" aria-expanded="true" aria-controls="app"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M7 2h12l6 6v18H7Z"/><path d="M19 2v6h6"/><path class="ink" d="M3 13h26v9H3Z"/><text x="16" y="20.2">PDF</text></svg><span>boredom-pdf</span></button>
+    <button type="button" id="open-colors" aria-expanded="false" aria-controls="colors"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M16 3C8 3 3 8 3 14s5 11 12 11c3 0 3-2 2-4s0-4 3-4h5c3 0 4-2 4-4 0-6-6-10-13-10Z"/><path class="ink" d="M9 13h.1M13 8.500h.1M19 8.500h.1M23.500 12h.1"/></svg><span>Colors</span></button>
+    <a href="https://github.com/tazakkacaya/boredom-tools"><svg aria-hidden="true"><use href="#i-folder"/></svg><span>Source code</span></a>
+    <a href="LICENSE"><svg aria-hidden="true"><use href="#i-page"/></svg><span>License</span></a>
+  </nav>
+</main>
 <script type="module" src="app.js"></script>
 </body>
 </html>
