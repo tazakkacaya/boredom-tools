@@ -128,7 +128,7 @@ h2 { font-size:1.15rem; font-weight:900; white-space:nowrap }
 .button { flex:none; min-height:2.75rem; padding:.35rem 1.4rem; display:inline-flex; align-items:center; justify-content:center; font-weight:900; color:var(--ink); background:var(--paper); border:var(--line); border-radius:4px; box-shadow:3px 3px 0 var(--ink); text-decoration:none; margin:0 3px 3px 0 }
 a.button { background:var(--ink); color:var(--paper); box-shadow:0 0 0 2px var(--paper),5px 5px 0 1px var(--ink) }
 /* The main button is solid once it can be pressed, until a Download link takes over that role. */
-.solid, .out:not(:has(a)) ~ .button:last-child:enabled { background:var(--ink); color:var(--paper) }
+.solid:enabled, .out:not(:has(a)) ~ .button:last-child:enabled { background:var(--ink); color:var(--paper) }
 /* Only for a real pointer: on touch, hover would stick after a tap. */
 @media (hover:hover) {
   .button:hover:not(:disabled) { background:var(--ink); color:var(--paper) }
