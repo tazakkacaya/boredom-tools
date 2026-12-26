@@ -3,6 +3,8 @@
 Compress, organize, merge, split, watermark and sign PDFs, and convert between PDF and images. Make QR codes for links, Wi-Fi and WhatsApp.
 Static site. All processing happens in the browser.
 
+Changing the interface? Read [DESIGN.md](DESIGN.md) first.
+
 ## Run on your computer
     python3 -m http.server 8000
 Open http://localhost:8000 (opening index.html by double click will not work).

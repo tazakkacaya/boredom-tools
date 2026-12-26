@@ -31,24 +31,58 @@ tabs.forEach((t, i) => {
 });
 
 /* ---------- shared ---------- */
+// Hands over the chosen files, plus a check that nothing newer was chosen since.
 function dropzone(id, onFiles) {
-  const zone = document.getElementById(id), input = zone.querySelector('input');
-  input.onchange = () => { onFiles([...input.files]); input.value = ''; };
+  const zone = document.getElementById(id), input = zone.querySelector('input'), out = zone.closest('[role=tabpanel]').querySelector('.out');
+  let picks = 0;
+  const pick = files => {
+    if (!files.length) return;
+    const mine = ++picks;
+    outdated(out);
+    onFiles(files, () => mine === picks);
+  };
+  input.onchange = () => { pick([...input.files]); input.value = ''; };
   zone.ondragover = e => { e.preventDefault(); zone.classList.add('over'); };
   zone.ondragleave = () => zone.classList.remove('over');
-  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('over'); onFiles([...e.dataTransfer.files]); };
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('over'); pick([...e.dataTransfer.files]); };
 }
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => e.preventDefault());
 
+const urls = new WeakMap();
 function status(el, text, error = false) {
+  const focused = el.contains(document.activeElement);
+  URL.revokeObjectURL(urls.get(el));
+  urls.delete(el);
   el.replaceChildren();
   el.classList.toggle('error', error);
   el.textContent = text;
+  if (focused) keepFocus(el);
+}
+// Focus that would fall back to the page goes to the download link, else the action button, else the message.
+function keepFocus(out) {
+  let next = out.querySelector('a') ?? out.parentElement.querySelector('[id^=go-]');
+  if (next.disabled) { out.tabIndex = -1; next = out; }
+  next.focus({ preventScroll: true });
 }
 
-const urls = new WeakMap();
+// A job belongs to the files and settings it started with. Changing those stops it and drops its result.
+const runs = new WeakMap();
+const check = out => runs.get(out)?.signal.throwIfAborted();
+const step = (out, text) => { check(out); status(out, text); };
+function outdated(out) {
+  runs.get(out)?.abort();
+  status(out, '');
+}
+document.querySelectorAll('[role=tabpanel]').forEach(panel => {
+  const out = panel.querySelector('.out');
+  // Files report through their dropzone, the name field in .out changes nothing, and placed signatures keep their ink.
+  const changed = ({ target: t }) => { if (t.type !== 'file' && t.id !== 'pen' && !out.contains(t)) outdated(out); };
+  for (const type of ['input', 'change']) panel.addEventListener(type, changed, true);
+});
+
 function result(el, blob, name, message) {
+  check(el);
   URL.revokeObjectURL(urls.get(el));
   const url = URL.createObjectURL(blob);
   urls.set(el, url);
@@ -82,17 +116,30 @@ function cleanName(text, ext) {
   return clean.replace(/^\.+|[. ]+$/g, '');
 }
 
+const working = new Map(); // button of a running job → whether it can be pressed once the job ends
+function enable(button, on) {
+  if (working.has(button)) working.set(button, on); else button.disabled = !on;
+}
 async function busy(button, out, job) {
+  const focused = document.activeElement === button, run = new AbortController();
+  runs.set(out, run);
+  working.set(button, true);
   button.disabled = true;
   try { await job(); }
-  catch (e) { status(out, e.message || 'Something went wrong with this file.', true); }
-  finally { button.disabled = false; }
+  catch (e) { if (!run.signal.aborted) status(out, e.message || 'Something went wrong with this file.', true); }
+  finally {
+    button.disabled = !working.get(button);
+    working.delete(button);
+    // Disabling the button dropped its focus. Someone who moved on meanwhile is left alone.
+    if (focused && [button, document.body].includes(document.activeElement)) keepFocus(out);
+  }
 }
 
-function ghost(input, options) {
+function ghost(input, options, signal) {
   return new Promise((resolve, reject) => {
     const w = new Worker('./gs-worker.js', { type: 'module' });
     const fail = msg => { w.terminate(); reject(new Error(msg)); };
+    signal.addEventListener('abort', () => fail('Stopped'));
     w.onmessage = ({ data }) => {
       if (!data.ok) return fail(data.error);
       w.terminate(); resolve(data.result);
@@ -108,6 +155,21 @@ async function loadPdfjs() {
   return pdfjs;
 }
 const openForDrawing = (pdfjs, data) => pdfjs.getDocument({ data, standardFontDataUrl: './vendor/standard_fonts/', cMapUrl: './vendor/cmaps/', cMapPacked: true, wasmUrl: './vendor/pdfjs-wasm/' });
+
+// The file itself is at fault, unlike a preview that fails for another reason.
+class Unreadable extends Error {}
+async function openDrawing(file) {
+  const task = openForDrawing(await loadPdfjs(), new Uint8Array(await file.arrayBuffer()));
+  try { return { task, doc: await task.promise }; }
+  catch (e) {
+    task.destroy();
+    throw /^(InvalidPDF|Password)Exception$/.test(e.name) ? new Unreadable('This file could not be opened. It may be damaged or password protected.') : e;
+  }
+}
+async function openImage(file, name = 'This image') {
+  try { return await createImageBitmap(file); }
+  catch { throw new Unreadable(`${name} could not be opened. It may be damaged or too large for this browser.`); }
+}
 
 /* ---------- windows ---------- */
 const desk = $('.desk'), app = $('#app'), colors = $('#colors'), appIcon = $('#open-app'), colorsIcon = $('#open-colors');
@@ -240,6 +302,10 @@ function minimizeQr() {
 qrIcon.onclick = qrMini.onclick = openQr;
 $('#qr-min').onclick = minimizeQr;
 $('#qr-close').onclick = () => { show(qrWin, qrIcon, false); qr.clear(); qrIcon.focus(); };
+// Escape first closes an open list, and holding the key down does not go on to the window.
+// It minimizes instead of closing, so a stray press never wipes what was typed.
+qrWin.tabIndex = -1; // clicking an empty part keeps the keyboard in this window
+qrWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat && !e.isComposing && !document.querySelector(':popover-open')) minimizeQr(); };
 
 colorsIcon.onclick = () => {
   show(colors, colorsIcon, true);
@@ -306,7 +372,10 @@ document.querySelectorAll('select').forEach(select => {
   const items = [...select.options].map((option, i) => {
     const li = document.createElement('li');
     li.role = 'option'; li.tabIndex = -1; li.textContent = option.text;
-    li.onclick = () => { select.selectedIndex = i; select.dispatchEvent(new Event('change')); list.hidePopover(); button.focus(); };
+    li.onclick = () => {
+      if (select.selectedIndex !== i) { select.selectedIndex = i; select.dispatchEvent(new Event('change')); }
+      list.hidePopover(); button.focus();
+    };
     li.onpointermove = () => li.focus({ preventScroll: true });
     return li;
   });
@@ -373,11 +442,11 @@ try { saved = localStorage.getItem('wallpaper'); } catch { /* storage blocked: u
 paint(/^#[0-9a-f]{6}$/.test(saved) ? saved : '#aedaf3', false);
 
 /* ---------- preview ---------- */
-// The first page of a PDF, or the image itself, ready to draw.
-async function firstPicture(file) {
-  if (!isPdf(file)) return createImageBitmap(file);
-  const task = openForDrawing(await loadPdfjs(), new Uint8Array(await file.arrayBuffer()));
-  try { return await drawPage(await (await task.promise).getPage(1), 108); }
+// The first page of a PDF, or the image itself, ready to draw. `opened` runs once the file proves readable.
+async function firstPicture(file, opened) {
+  if (!isPdf(file)) { const image = await openImage(file); opened(); return image; }
+  const { task, doc } = await openDrawing(file);
+  try { opened(); return await drawPage(await doc.getPage(1), 108); }
   finally { await task.destroy(); }
 }
 // Browsers refuse very large canvases, so huge pages are drawn at a lower resolution.
@@ -399,13 +468,28 @@ function fitInto(canvas, source) {
 }
 
 async function showPreview(file) {
-  const canvas = $('#picture');
+  const canvas = $('#picture'), out = $('#out-compress'), button = $('#go-compress');
+  const opened = () => {
+    if (file !== current) return;
+    out.dataset.idle = 'Ready to compress';
+    enable(button, true);
+  };
   $('#preview').hidden = false;
   canvas.hidden = true;
+  out.dataset.idle = 'Opening the file…';
+  enable(button, false);
   try {
-    const source = await firstPicture(file);
+    const source = await firstPicture(file, opened);
     if (file === current) { fitInto(canvas, source); canvas.hidden = false; }
-  } catch { /* no picture: name and size still show, and Compress reports unreadable files */ }
+  } catch (e) {
+    if (file !== current) return;
+    if (!(e instanceof Unreadable)) return opened(); // no picture, but the file may well compress
+    current = undefined;
+    $('#preview').hidden = true;
+    out.dataset.idle = 'Choose a file, then press Compress';
+    syncOptions();
+    status(out, e.message, true);
+  }
 }
 
 /* ---------- compress ---------- */
@@ -427,49 +511,47 @@ document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = syncOpti
 syncOptions();
 
 dropzone('drop-compress', ([file]) => {
-  if (!file) return;
   if (!isPdf(file) && !isImage(file)) return status($('#out-compress'), 'Use a PDF, JPG, PNG or WebP file.', true);
   current = file;
   $('#picked').textContent = file.name;
   $('#picked-size').textContent = size(file.size);
   showPreview(file);
-  $('#go-compress').disabled = false;
-  $('#out-compress').dataset.idle = 'Ready to compress';
-  status($('#out-compress'), '');
   syncOptions();
 });
 
-async function flatten(bytes, { dpi, quality }, paint) {
+async function flatten(bytes, { dpi, quality }, out, paint) {
   const pdfjs = await loadPdfjs();
   const task = openForDrawing(pdfjs, bytes.slice());
-  const src = await task.promise, doc = await PDFDocument.create();
-  for (let n = 1; n <= src.numPages; n++) {
-    const page = await src.getPage(n), { width: w, height: h } = page.getViewport({ scale: 1 });
-    const canvas = await drawPage(page, dpi);
-    paint?.(canvas.getContext('2d'), canvas.width, canvas.height);
-    const jpg = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', quality / 100));
-    const img = await doc.embedJpg(await jpg.arrayBuffer());
-    doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
-  }
-  await task.destroy();
-  return doc.save();
+  try {
+    const src = await task.promise, doc = await PDFDocument.create();
+    for (let n = 1; n <= src.numPages; n++) {
+      check(out);
+      const page = await src.getPage(n), { width: w, height: h } = page.getViewport({ scale: 1 });
+      const canvas = await drawPage(page, dpi);
+      paint?.(canvas.getContext('2d'), canvas.width, canvas.height);
+      const jpg = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', quality / 100));
+      const img = await doc.embedJpg(await jpg.arrayBuffer());
+      doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
+    }
+    return await doc.save();
+  } finally { await task.destroy(); }
 }
 
 async function compressPdf(file, target, out) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const steps = target ? LADDER : [LEVELS[$('#level').value]];
   let best;
-  for (const [i, step] of steps.entries()) {
-    status(out, 'In progress…');
-    const made = await ghost(bytes, step);
+  for (const level of steps) {
+    step(out, 'In progress…');
+    const made = await ghost(bytes, level, runs.get(out).signal);
     if (!best || made.length < best.length) best = made;
     if (target && made.length <= target) break;
   }
   let flattened = false;
   if (target && best.length > target && file.size > target && $('#raster').checked) {
-    for (const [i, step] of RASTER.entries()) {
-      status(out, 'In progress…');
-      const made = await flatten(bytes, step);
+    for (const level of RASTER) {
+      step(out, 'In progress…');
+      const made = await flatten(bytes, level, out);
       if (made.length < best.length) { best = made; flattened = true; }
       if (made.length <= target) break;
     }
@@ -497,8 +579,8 @@ function hasAlpha(bitmap) {
 }
 
 async function compressImage(file, target, out) {
-  status(out, 'In progress…');
-  const bitmap = await createImageBitmap(file);
+  step(out, 'In progress…');
+  const bitmap = await openImage(file);
   let type = $('#format').value;
   if (type === 'auto') type = file.type === 'image/jpeg' || !hasAlpha(bitmap) ? 'image/jpeg' : 'image/webp';
   let blob;
@@ -510,6 +592,7 @@ async function compressImage(file, target, out) {
     for (let scale = 1; scale > 0.05; scale *= 0.8) {
       let lo = 0.4, hi = 0.95, fit;
       for (let i = 0; i < (type === 'image/png' ? 1 : 6); i++) {
+        check(out);
         const mid = (lo + hi) / 2;
         const b = await encode(bitmap, scale, type, mid);
         if (b.size <= target) { fit = b; lo = mid; } else hi = mid;
@@ -532,7 +615,7 @@ $('#go-compress').onclick = e => {
       if (file.size <= target) return result(out, file, file.name, `Already under the target at ${size(file.size)}.`);
     }
     const made = await (isPdf(file) ? compressPdf : compressImage)(file, target, out);
-    if (made.blob.size >= file.size) return status(out, 'This file is already well compressed. These settings would not make it smaller, so keep the original.');
+    if (made.blob.size >= file.size) return step(out, 'This file is already well compressed. These settings would not make it smaller, so keep the original.');
     const saved = Math.round((1 - made.blob.size / file.size) * 100);
     const missed = target && made.blob.size > target ? ' Could not reach the target; this is the smallest result.' : '';
     result(out, made.blob, `${base(file.name)}-compressed.${made.ext}`, `${size(file.size)} → ${size(made.blob.size)} (${saved}% smaller).${missed} ${made.note}`.trim());
@@ -556,12 +639,17 @@ function fileList(listId, button, accept, min, out) {
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = label; b.disabled = off;
         b.setAttribute('aria-label', `${title} ${f.name}`);
-        b.onclick = () => { act(); render(); };
+        b.onclick = e => {
+          act(); render(); outdated(out);
+          if (e.detail) return; // a mouse or finger; a key press gets its place back in the redrawn list
+          const row = el.children[files.indexOf(f)] ?? el.children[i] ?? el.lastElementChild;
+          (row?.querySelector(`button[aria-label^="${title}"]:enabled`) ?? row?.querySelector('button:enabled') ?? el.closest('[role=tabpanel]').querySelector('.drop input')).focus();
+        };
         li.append(b);
       }
       return li;
     }));
-    button.disabled = files.length < min;
+    enable(button, files.length >= min);
   };
   return {
     files,
@@ -575,8 +663,11 @@ function fileList(listId, button, accept, min, out) {
 }
 
 async function openPdf(file) {
-  try { return await PDFDocument.load(await file.arrayBuffer()); }
-  catch (e) {
+  try {
+    const doc = await PDFDocument.load(await file.arrayBuffer());
+    doc.getPageCount(); // damaged files can load and only fail here
+    return doc;
+  } catch (e) {
     throw new Error(/encrypt/i.test(e.message) ? `${file.name} is password protected or restricted. Remove that first.` : `${file.name} is not a readable PDF.`);
   }
 }
@@ -586,9 +677,9 @@ const pdfBlob = bytes => new Blob([bytes], { type: 'application/pdf' });
 const merge = fileList('list-merge', $('#go-merge'), isPdf, 2, $('#out-merge'));
 dropzone('drop-merge', merge.add);
 $('#go-merge').onclick = e => busy(e.currentTarget, $('#out-merge'), async () => {
-  status($('#out-merge'), 'Merging…');
   const doc = await PDFDocument.create();
   for (const f of merge.files) {
+    step($('#out-merge'), 'Merging…');
     const src = await openPdf(f);
     (await doc.copyPages(src, src.getPageIndices())).forEach(p => doc.addPage(p));
   }
@@ -598,20 +689,22 @@ $('#go-merge').onclick = e => busy(e.currentTarget, $('#out-merge'), async () =>
 
 /* ---------- split ---------- */
 let splitFile, pageCount;
-dropzone('drop-split', async ([file]) => {
-  if (!file) return;
+dropzone('drop-split', async ([file], latest) => {
   const out = $('#out-split');
-  $('#go-split').disabled = true;
+  enable($('#go-split'), false);
+  splitFile = undefined;
   $('#picked-split').textContent = 'PDF';
+  out.dataset.idle = 'Choose a PDF, then pick pages';
   try {
     if (!isPdf(file)) throw new Error('Use a PDF file.');
-    pageCount = (await openPdf(file)).getPageCount();
-    splitFile = file;
+    const count = (await openPdf(file)).getPageCount();
+    if (!latest()) return;
+    pageCount = count; splitFile = file;
     $('#picked-split').textContent = `${file.name}: ${pageCount} pages`;
-    $('#go-split').disabled = false;
+    enable($('#go-split'), true);
     out.dataset.idle = 'Ready to split';
     status(out, '');
-  } catch (e) { status(out, e.message, true); }
+  } catch (e) { if (latest()) status(out, e.message, true); }
 });
 
 function parseRanges(text, max) {
@@ -640,7 +733,7 @@ $('#go-split').onclick = e => busy(e.currentTarget, $('#out-split'), async () =>
     const entries = {};
     const pad = String(pageCount).length;
     for (let i = 0; i < pageCount; i++) {
-      status(out, `Splitting page ${i + 1} of ${pageCount}…`);
+      step(out, `Splitting page ${i + 1} of ${pageCount}…`);
       entries[`${name}-page-${String(i + 1).padStart(pad, '0')}.pdf`] = await extract(src, [i]);
     }
     const blob = new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' });
@@ -661,9 +754,9 @@ $('#go-images').onclick = e => busy(e.currentTarget, $('#out-images'), async () 
   const out = $('#out-images'), paper = $('#paper').value;
   const doc = await PDFDocument.create();
   for (const [i, f] of images.files.entries()) {
-    status(out, `Adding image ${i + 1} of ${images.files.length}…`);
+    step(out, `Adding image ${i + 1} of ${images.files.length}…`);
     // Redrawing applies the photo's rotation and drops its location metadata.
-    const bitmap = await createImageBitmap(f);
+    const bitmap = await openImage(f, f.name);
     const png = f.type === 'image/png';
     const data = await (await encode(bitmap, 1, png ? 'image/png' : 'image/jpeg', 0.92)).arrayBuffer();
     const img = png ? await doc.embedPng(data) : await doc.embedJpg(data);
@@ -685,7 +778,7 @@ $('#go-images').onclick = e => busy(e.currentTarget, $('#out-images'), async () 
 const grid = $('#pages'), orgOut = $('#out-organize'), saveOrg = $('#go-organize'), resetOrg = $('#reset-organize');
 let org, loads = 0;
 
-Sortable.create(grid, { animation: 150, delay: 200, delayOnTouchOnly: true, filter: 'button', preventOnFilter: false, onEnd: () => refresh() });
+Sortable.create(grid, { animation: 150, delay: 200, delayOnTouchOnly: true, filter: 'button', preventOnFilter: false, onUpdate: () => refresh() });
 
 function refresh() {
   const cards = [...grid.children];
@@ -700,8 +793,10 @@ function refresh() {
     turn.setAttribute('aria-label', `Rotate page ${page}`);
     remove.setAttribute('aria-label', `Delete page ${page}`);
   });
-  saveOrg.disabled = $('#turn-all').disabled = !cards.length;
-  status(orgOut, org && !cards.length ? 'All pages are deleted. Use Start over to bring them back.' : '');
+  enable(saveOrg, cards.length > 0);
+  $('#turn-all').disabled = !cards.length;
+  outdated(orgOut);
+  if (!cards.length) status(orgOut, 'All pages are deleted. Use Start over to bring them back.');
 }
 
 function turnCard(card) {
@@ -737,7 +832,12 @@ function pageCard(index) {
   ]) {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label;
-    b.onclick = () => { act(); refresh(); if (b.isConnected && !b.disabled) b.focus(); };
+    b.onclick = e => {
+      const near = card.nextElementSibling ?? card.previousElementSibling;
+      act(); refresh();
+      if (b.isConnected) (b.disabled ? bar.querySelector('button:enabled') : b).focus();
+      else if (!e.detail) (near?.querySelector('button:last-child') ?? resetOrg).focus();
+    };
     bar.append(b);
   }
   card.append(figure, bar);
@@ -765,18 +865,18 @@ function showPages() {
   grid.replaceChildren(...cards);
   resetOrg.hidden = $('#turn-all').hidden = false;
   refresh();
-  thumbnails(org.bytes.slice(), cards, load).catch(() => status(orgOut, 'Some page previews could not be drawn. You can still arrange and save.', true));
+  thumbnails(org.bytes.slice(), cards, load).catch(() => load === loads && !working.has(saveOrg) && !urls.has(orgOut) && status(orgOut, 'Some page previews could not be drawn. You can still arrange and save.', true));
 }
 
-dropzone('drop-organize', async ([file]) => {
-  if (!file) return;
+dropzone('drop-organize', async ([file], latest) => {
   try {
     if (!isPdf(file)) throw new Error('Use a PDF file.');
-    const doc = await openPdf(file);
-    org = { file, doc, bytes: new Uint8Array(await file.arrayBuffer()) };
+    const doc = await openPdf(file), bytes = new Uint8Array(await file.arrayBuffer());
+    if (!latest()) return;
+    org = { file, doc, bytes };
     $('#picked-organize').textContent = `${file.name}: ${doc.getPageCount()} pages`;
     showPages();
-  } catch (e) { status(orgOut, e.message, true); }
+  } catch (e) { if (latest()) status(orgOut, e.message, true); }
 });
 resetOrg.onclick = showPages;
 $('#turn-all').onclick = () => { [...grid.children].forEach(turnCard); refresh(); };
@@ -808,7 +908,7 @@ function overlay(page, img, x, y, w, h) {
 const toPng = canvas => new Promise((ok, no) => canvas.toBlob(async b => b ? ok(await b.arrayBuffer()) : no(new Error('This page is too large for the browser.')), 'image/png'));
 
 /* ---------- watermark ---------- */
-let markFile, markSource;
+let markFile, markSource, markOpened = false;
 const markOut = $('#out-mark'), markText = () => $('#mark-text').value.trim();
 
 function drawMark(g, w, h) {
@@ -835,42 +935,47 @@ function drawMark(g, w, h) {
 }
 
 function previewMark() {
-  status(markOut, '');
-  $('#go-mark').disabled = !markFile || !markText();
-  markOut.dataset.idle = !markFile ? 'Choose a file and type the text' : markText() ? 'Ready to add' : 'Type the watermark text';
+  enable($('#go-mark'), markOpened && Boolean(markText()));
+  markOut.dataset.idle = !markFile ? 'Choose a file and type the text' : !markOpened ? 'Opening the file…' : markText() ? 'Ready to add' : 'Type the watermark text';
   if (!markSource) return;
   const canvas = $('#mark-picture');
   drawMark(fitInto(canvas, markSource), canvas.width, canvas.height);
 }
 $('#mark-text').oninput = previewMark;
 for (const id of ['layout', 'strength', 'color']) $(`#mark-${id}`).addEventListener('change', previewMark);
-$('#burn').onchange = previewMark;
 
 dropzone('drop-mark', async ([file]) => {
-  if (!file) return;
   if (!isPdf(file) && !isImage(file)) return status(markOut, 'Use a PDF, JPG, PNG or WebP file.', true);
-  markFile = file; markSource = undefined;
+  markFile = file; markSource = undefined; markOpened = false;
   $('#picked-mark').textContent = file.name;
   $('#picked-mark-size').textContent = size(file.size);
   $('#burn-box').hidden = !isPdf(file);
   $('#mark-preview').hidden = false;
   $('#mark-picture').hidden = true;
   previewMark();
+  const opened = () => { if (file === markFile) { markOpened = true; previewMark(); } };
   try {
-    await document.fonts.load('800 20px Nunito');
-    const source = await firstPicture(file);
+    await document.fonts.load('800 20px Nunito').catch(() => {}); // the browser's own font still works
+    const source = await firstPicture(file, opened);
     if (file !== markFile) return;
     markSource = source;
     $('#mark-picture').hidden = false;
     previewMark();
-  } catch { status(markOut, 'This file could not be opened. It may be damaged or password protected.', true); $('#go-mark').disabled = true; }
+  } catch (e) {
+    if (file !== markFile) return;
+    if (!(e instanceof Unreadable)) return opened(); // no picture, but the watermark may well work
+    markFile = undefined;
+    $('#mark-preview').hidden = $('#burn-box').hidden = true;
+    previewMark();
+    status(markOut, e.message, true);
+  }
 });
 
 $('#go-mark').onclick = e => busy(e.currentTarget, markOut, async () => {
   const file = markFile, name = base(file.name);
   status(markOut, 'In progress…');
   if (!isPdf(file)) {
-    const type = /png|webp/.test(file.type) ? file.type : 'image/jpeg', bitmap = await createImageBitmap(file);
+    const type = /png|webp/.test(file.type) ? file.type : 'image/jpeg', bitmap = await openImage(file);
     const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
     canvas.width = bitmap.width; canvas.height = bitmap.height;
     g.drawImage(bitmap, 0, 0);
@@ -881,10 +986,11 @@ $('#go-mark').onclick = e => busy(e.currentTarget, markOut, async () => {
   let bytes, pages;
   const doc = await openPdf(file);
   pages = doc.getPageCount();
-  if ($('#burn').checked) bytes = await flatten(new Uint8Array(await file.arrayBuffer()), { dpi: 150, quality: 85 }, drawMark);
+  if ($('#burn').checked) bytes = await flatten(new Uint8Array(await file.arrayBuffer()), { dpi: 150, quality: 85 }, markOut, drawMark);
   else {
     const made = new Map(); // pages of the same size share one watermark picture
     for (const page of doc.getPages()) {
+      check(markOut);
       const { w, h } = seenSize(page), key = `${Math.round(w)}x${Math.round(h)}`;
       if (!made.has(key)) {
         const canvas = document.createElement('canvas'), scale = Math.min(2, 2400 / Math.max(w, h));
@@ -945,7 +1051,7 @@ $('#pad-file').onchange = async e => {
   e.target.value = '';
   if (!file) return;
   try {
-    const bitmap = await createImageBitmap(file), c = document.createElement('canvas'), s = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    const bitmap = await openImage(file), c = document.createElement('canvas'), s = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
     c.width = Math.max(1, Math.round(bitmap.width * s)); c.height = Math.max(1, Math.round(bitmap.height * s));
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(bitmap, 0, 0, c.width, c.height);
@@ -962,7 +1068,7 @@ $('#pad-file').onchange = async e => {
     if (!cut) throw new Error();
     photo = cut; strokes = [];
     drawPad();
-  } catch { status(signOut, 'No signature was found in that picture. Try a clearer photo on plain paper.', true); }
+  } catch (e) { status(signOut, e instanceof Unreadable ? e.message : 'No signature was found in that picture. Try a clearer photo on plain paper.', true); }
 };
 
 function trim(canvas) {
@@ -988,9 +1094,9 @@ function moveStamp(s, x = s.x, y = s.y, w = s.w) {
   Object.assign(s.el.style, { left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%` });
 }
 function changed() {
-  $('#go-sign').disabled = !stamps.length;
+  enable($('#go-sign'), stamps.length > 0);
   signOut.dataset.idle = stamps.length ? `${stamps.length} ${stamps.length === 1 ? 'signature' : 'signatures'} placed` : 'Draw your signature, then add it to a page';
-  status(signOut, '');
+  outdated(signOut);
 }
 function removeStamp(s) { s.el.remove(); stamps = stamps.filter(o => o !== s); changed(); $('#place').focus(); }
 
@@ -1020,7 +1126,7 @@ $('#place').onclick = () => {
       const dx = (m.clientX - e.clientX) / r.width, dy = (m.clientY - e.clientY) / r.height;
       if (resize) moveStamp(s, from.x, from.y, Math.min(from.w + dx, 1 - from.x)); else moveStamp(s, from.x + dx, from.y + dy);
     };
-    el.onlostpointercapture = () => { el.onpointermove = null; changed(); };
+    el.onlostpointercapture = () => { el.onpointermove = null; if (s.x !== from.x || s.y !== from.y || s.w !== from.w) changed(); };
   };
   el.onkeydown = e => {
     if (e.target !== el) return;
@@ -1052,26 +1158,27 @@ const sheetError = () => status(signOut, 'This page could not be drawn.', true);
 $('#sheet-prev').onclick = () => showSheet(sheetPage - 1).catch(sheetError);
 $('#sheet-next').onclick = () => showSheet(sheetPage + 1).catch(sheetError);
 
-dropzone('drop-sign', async ([file]) => {
-  if (!file) return;
+dropzone('drop-sign', async ([file], latest) => {
   try {
     if (!isPdf(file)) throw new Error('Use a PDF file.');
     await openPdf(file); // reports locked or broken files in plain words
-    const task = openForDrawing(await loadPdfjs(), new Uint8Array(await file.arrayBuffer())), doc = await task.promise;
+    const { task, doc } = await openDrawing(file);
+    if (!latest()) return void task.destroy();
     signTask?.destroy();
     signFile = file; signTask = task; signDoc = doc;
     stamps.forEach(s => s.el.remove()); stamps = [];
     $('#picked-sign').textContent = `${file.name}: ${doc.numPages} ${doc.numPages === 1 ? 'page' : 'pages'}`;
     $('#sign').hidden = false;
     drawPad(); changed();
-    await showSheet(1);
-  } catch (e) { status(signOut, e.message, true); }
+    showSheet(1).catch(sheetError);
+  } catch (e) { if (latest()) status(signOut, e.message, true); }
 });
 
 $('#go-sign').onclick = e => busy(e.currentTarget, signOut, async () => {
   status(signOut, 'Saving…');
   const doc = await openPdf(signFile);
   for (const s of stamps) {
+    check(signOut);
     const page = doc.getPage(s.page - 1), { w, h } = seenSize(page), width = s.w * w;
     overlay(page, await doc.embedPng(await toPng(s.img)), s.x * w, s.y * h, width, width * s.img.height / s.img.width);
   }
@@ -1082,28 +1189,28 @@ $('#go-sign').onclick = e => busy(e.currentTarget, signOut, async () => {
 /* ---------- PDF to images ---------- */
 let exportFile, exportCount;
 const exportOut = $('#out-export');
-dropzone('drop-export', async ([file]) => {
-  if (!file) return;
+dropzone('drop-export', async ([file], latest) => {
   try {
     if (!isPdf(file)) throw new Error('Use a PDF file.');
-    exportCount = (await openPdf(file)).getPageCount();
-    exportFile = file;
+    const count = (await openPdf(file)).getPageCount();
+    if (!latest()) return;
+    exportCount = count; exportFile = file;
     $('#picked-export').textContent = `${file.name}: ${exportCount} ${exportCount === 1 ? 'page' : 'pages'}`;
-    $('#go-export').disabled = false;
-    status(exportOut, '');
+    enable($('#go-export'), true);
     exportOut.dataset.idle = 'Ready to create images';
-  } catch (e) { status(exportOut, e.message, true); }
+    outdated(exportOut);
+  } catch (e) { if (latest()) status(exportOut, e.message, true); }
 });
 $('#go-export').onclick = e => busy(e.currentTarget, exportOut, async () => {
   const type = $('#export-format').value, ext = type === 'image/png' ? 'png' : 'jpg', dpi = +$('#export-dpi').value, name = base(exportFile.name);
   const typed = $('#export-pages').value.trim();
   const pages = typed && !/^all$/i.test(typed) ? [...new Set(parseRanges(typed, exportCount))] : Array.from({ length: exportCount }, (_, i) => i);
-  const task = openForDrawing(await loadPdfjs(), new Uint8Array(await exportFile.arrayBuffer())), src = await task.promise;
+  const { task, doc: src } = await openDrawing(exportFile);
   const entries = {}, digits = String(exportCount).length;
   let single;
   try {
     for (const [i, p] of pages.entries()) {
-      status(exportOut, `Page ${i + 1} of ${pages.length}…`);
+      step(exportOut, `Page ${i + 1} of ${pages.length}…`);
       const canvas = await drawPage(await src.getPage(p + 1), dpi);
       single = await encode(canvas, 1, type, 0.9);
       canvas.width = 0; // frees the memory before the next page
