@@ -249,6 +249,44 @@ const closeColors = () => { show(colors, colorsIcon, false); colorsIcon.focus();
 $('#colors-close').onclick = closeColors;
 colors.onkeydown = e => { if (e.key === 'Escape') closeColors(); };
 
+/* ---------- menu bar ---------- */
+const pdfMenu = $('#pdf-menu');
+pdfMenu.append(...tabs.map(tab => {
+  const item = document.createElement('button');
+  item.type = 'button'; item.role = 'menuitem'; item.textContent = tab.textContent;
+  item.onclick = () => { pdfMenu.hidePopover(); select(tab); openApp(); };
+  return item;
+}));
+$('#menu-qr').onclick = openQr;
+$('#menu-colors').onclick = () => colorsIcon.click();
+document.querySelectorAll('.menu').forEach(menu => {
+  const button = document.querySelector(`[popovertarget=${menu.id}]`);
+  menu.addEventListener('toggle', e => {
+    const open = e.newState === 'open', at = button.getBoundingClientRect();
+    button.setAttribute('aria-expanded', open);
+    if (!open) return;
+    menu.style.top = `${at.bottom}px`;
+    menu.style.left = `${Math.max(6, Math.min(at.left, innerWidth - menu.offsetWidth - 10))}px`;
+    menu.querySelector('[role=menuitem]').focus();
+  });
+  menu.addEventListener('keydown', e => {
+    const items = [...menu.querySelectorAll('[role=menuitem]')], i = items.indexOf(document.activeElement);
+    const go = { ArrowDown: (i + 1) % items.length, ArrowUp: (i - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[e.key];
+    if (go === undefined) return;
+    e.preventDefault(); items[go].focus();
+  });
+});
+const clock = $('#clock');
+function tick() {
+  const now = new Date();
+  clock.dateTime = now.toISOString();
+  const day = document.createElement('span');
+  day.textContent = `${now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}  `;
+  clock.replaceChildren(day, now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+  setTimeout(tick, 60000 - now % 60000);
+}
+tick();
+
 /* ---------- dropdowns ---------- */
 // Browsers draw the open list of a <select> in the system style, so this shows a matching one.
 // The real <select> stays as the source of the value.
