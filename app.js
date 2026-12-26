@@ -376,7 +376,7 @@ async function compressPdf(file, target, out) {
   const steps = target ? LADDER : [LEVELS[$('#level').value]];
   let best;
   for (const [i, step] of steps.entries()) {
-    status(out, target ? `Trying setting ${i + 1} of ${steps.length}…` : 'Compressing…');
+    status(out, 'In progress…');
     const made = await ghost(bytes, step);
     if (!best || made.length < best.length) best = made;
     if (target && made.length <= target) break;
@@ -384,7 +384,7 @@ async function compressPdf(file, target, out) {
   let flattened = false;
   if (target && best.length > target && file.size > target && $('#raster').checked) {
     for (const [i, step] of RASTER.entries()) {
-      status(out, `Turning pages into images, attempt ${i + 1} of ${RASTER.length}…`);
+      status(out, 'In progress…');
       const made = await flatten(bytes, step);
       if (made.length < best.length) { best = made; flattened = true; }
       if (made.length <= target) break;
@@ -413,7 +413,7 @@ function hasAlpha(bitmap) {
 }
 
 async function compressImage(file, target, out) {
-  status(out, 'Compressing…');
+  status(out, 'In progress…');
   const bitmap = await createImageBitmap(file);
   let type = $('#format').value;
   if (type === 'auto') type = file.type === 'image/jpeg' || !hasAlpha(bitmap) ? 'image/jpeg' : 'image/webp';
