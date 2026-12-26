@@ -1,6 +1,6 @@
 /* One ink on warm paper, over a flat wallpaper. A hard shadow means "you can press or pick this up". */
 @font-face { font-family:Nunito; src:url(vendor/nunito/nunito.woff2) format("woff2"); font-weight:200 1000; font-display:swap }
-:root { --desk:#7fb2ff; --paper:#fbf4e6; --ink:#2f2f2a; --soft:#67635a; --line:3px solid var(--ink); --dots:radial-gradient(var(--ink) 27%,transparent 30%) 0 0/4px 4px,radial-gradient(var(--ink) 27%,transparent 30%) 2px 2px/4px 4px; color-scheme:light }
+:root { --desk:#aedaf3; --paper:#fbf4e6; --ink:#2f2f2a; --soft:#67635a; --line:3px solid var(--ink); --dots:radial-gradient(var(--ink) 27%,transparent 30%) 0 0/4px 4px,radial-gradient(var(--ink) 27%,transparent 30%) 2px 2px/4px 4px; color-scheme:light }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 .closed .app { display:none }
@@ -55,7 +55,7 @@ dialog::backdrop { background:var(--dots) }
 .swatches button { aspect-ratio:1; min-height:2.75rem; padding:0; border:var(--line); border-radius:8px; box-shadow:4px 4px 0 var(--ink) }
 .swatches button:hover { translate:-1px -1px; box-shadow:5px 5px 0 var(--ink) }
 .swatches button:active, .swatches [aria-pressed=true] { translate:4px 4px; box-shadow:inset 0 0 0 4px var(--paper) }
-.s-blue { background:#7fb2ff }
+.s-blue { background:#aedaf3 }
 .s-green { background:#5cd160 }
 .s-yellow { background:#ffd042 }
 .s-pink { background:#ff9fc6 }

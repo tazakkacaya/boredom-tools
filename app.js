@@ -332,7 +332,7 @@ swatches.forEach(b => b.onclick = () => paint(b.dataset.color));
 $('#own-color').oninput = e => paint(e.target.value);
 let saved;
 try { saved = localStorage.getItem('wallpaper'); } catch { /* storage blocked: use blue */ }
-paint(/^#[0-9a-f]{6}$/.test(saved) ? saved : '#7fb2ff', false);
+paint(/^#[0-9a-f]{6}$/.test(saved) ? saved : '#aedaf3', false);
 
 /* ---------- preview ---------- */
 // The first page of a PDF, or the image itself, ready to draw.
