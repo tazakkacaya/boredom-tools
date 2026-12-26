@@ -1,6 +1,7 @@
 import { PDFDocument, degrees } from './vendor/pdf-lib.esm.min.js';
 import { zipSync } from './vendor/fflate.js';
 import Sortable from './vendor/sortable.js';
+import { setupQr } from './qr.js';
 
 const $ = s => document.querySelector(s);
 const size = n => n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(2)} MB`;
@@ -128,7 +129,7 @@ function draggable(win) {
   win.addEventListener('pointerdown', () => raise(win));
   bar.addEventListener('pointerdown', e => {
     if (e.button || e.target.closest('button') || win.classList.contains('full')) return;
-    if (win === app && !floating.matches) return;
+    if (win !== colors && !floating.matches) return;
     e.preventDefault(); // otherwise the drag also selects text
     const sx = e.clientX - x, sy = e.clientY - y;
     bar.setPointerCapture(e.pointerId);
@@ -146,11 +147,14 @@ function draggable(win) {
 }
 draggable(app);
 draggable(colors);
+draggable($('#qr'));
 
 function show(win, icon, on) {
   win.hidden = !on;
   icon.setAttribute('aria-expanded', on);
-  if (on) raise(win);
+  if (!on) return;
+  raise(win);
+  win.style.order = -top; // on a phone windows stack, so the one just opened goes first
 }
 const mini = $('#mini');
 function updateMini() {
@@ -163,14 +167,15 @@ const progress = new MutationObserver(updateMini);
 document.querySelectorAll('.out').forEach(out => progress.observe(out, { childList: true }));
 
 // The window visibly shrinks into the corner box, and grows back out of it.
-let flight;
-function fly(toBox) {
-  flight?.cancel();
+const flights = new WeakMap();
+function fly(win, box, toBox) {
+  flights.get(win)?.cancel();
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return Promise.resolve();
-  const from = app.getBoundingClientRect(), to = mini.getBoundingClientRect();
+  const from = win.getBoundingClientRect(), to = box.getBoundingClientRect();
   const small = { transformOrigin: '0 0', transform: `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(${to.width / from.width}, ${to.height / from.height})` };
   const full = { transformOrigin: '0 0', transform: 'none' };
-  flight = app.animate(toBox ? [full, small] : [small, full], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)' });
+  const flight = win.animate(toBox ? [full, small] : [small, full], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)' });
+  flights.set(win, flight);
   return flight.finished;
 }
 
@@ -179,7 +184,7 @@ function openApp() {
   appIcon.classList.remove('minimized');
   if (location.hash === '#desktop') history.replaceState(null, '', location.pathname);
   show(app, appIcon, true);
-  if (wasMinimized) fly(false).catch(() => {});
+  if (wasMinimized) fly(app, mini, false).catch(() => {});
   mini.hidden = true;
   tabs.find(t => t.getAttribute('aria-selected') === 'true').focus({ preventScroll: true });
   if (!floating.matches) scrollTo(0, 0);
@@ -192,10 +197,12 @@ $('#win-min').onclick = () => {
   mini.hidden = false;
   mini.focus();
   // A cancelled flight means the window was reopened midway, so it stays visible.
-  fly(true).then(() => show(app, appIcon, false), () => {});
+  fly(app, mini, true).then(() => show(app, appIcon, false), () => {});
 };
 // Reloading is the surest way to drop private files and stop running work.
 function closeApp() {
+  // The reload would also wipe the QR window, so its content is carried over once.
+  if (!qrWin.hidden || !qrMini.hidden) try { sessionStorage.setItem('qr', JSON.stringify({ open: !qrWin.hidden, ...qr.state() })); } catch { /* storage blocked: the QR window starts empty */ }
   history.replaceState(null, '', '#desktop');
   location.reload();
 }
@@ -212,6 +219,27 @@ $('#win-max').onclick = toggleFull;
 app.querySelector('.titlebar').ondblclick = e => { if (!e.target.closest('button')) toggleFull(); };
 if (location.hash === '#desktop') show(app, appIcon, false);
 document.documentElement.classList.remove('closed');
+
+const qrWin = $('#qr'), qrMini = $('#qr-mini'), qrIcon = $('#open-qr');
+const qr = setupQr({ cleanName, onChange: text => { $('#qr-mini-status').textContent = text; } });
+function openQr() {
+  const wasMinimized = !qrMini.hidden;
+  qrIcon.classList.remove('minimized');
+  show(qrWin, qrIcon, true);
+  if (wasMinimized) fly(qrWin, qrMini, false).catch(() => {});
+  qrMini.hidden = true;
+  $('#qr-type-pick').focus({ preventScroll: true });
+  if (!floating.matches) scrollTo(0, 0);
+}
+function minimizeQr() {
+  qrIcon.classList.add('minimized');
+  qrMini.hidden = false;
+  qrMini.focus();
+  fly(qrWin, qrMini, true).then(() => show(qrWin, qrIcon, false), () => {});
+}
+qrIcon.onclick = qrMini.onclick = openQr;
+$('#qr-min').onclick = minimizeQr;
+$('#qr-close').onclick = () => { show(qrWin, qrIcon, false); qr.clear(); qrIcon.focus(); };
 
 colorsIcon.onclick = () => {
   show(colors, colorsIcon, true);
@@ -280,6 +308,16 @@ document.querySelectorAll('select').forEach(select => {
   select.after(button, list);
   sync();
 });
+
+try {
+  const kept = JSON.parse(sessionStorage.getItem('qr'));
+  sessionStorage.removeItem('qr');
+  if (kept) {
+    qr.restore(kept);
+    if (kept.open) show(qrWin, qrIcon, true);
+    else { qrMini.hidden = false; qrIcon.classList.add('minimized'); }
+  }
+} catch { /* storage blocked or empty: nothing to bring back */ }
 
 /* ---------- wallpaper ---------- */
 const swatches = [...document.querySelectorAll('.swatches button')];

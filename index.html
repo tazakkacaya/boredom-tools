@@ -267,6 +267,59 @@
     </section>
   </div>
 
+  <div class="window tool" id="qr" role="region" aria-labelledby="qr-title" hidden>
+    <header class="titlebar">
+      <div class="dots">
+        <button type="button" id="qr-close" class="d-close" aria-label="Close and clear" title="Close and clear"></button>
+        <button type="button" id="qr-min" class="d-min" aria-label="Minimize, keep your code" title="Minimize, keep your code"></button>
+      </div>
+      <h2 id="qr-title">QR Codes</h2>
+    </header>
+    <div class="body">
+      <div class="options">
+        <div class="row">
+          <label for="qr-type">Code for</label>
+          <select id="qr-type"><option value="text">Link or text</option><option value="wifi">Wi-Fi</option><option value="wa">WhatsApp chat</option></select>
+        </div>
+        <div id="qr-text-fields" class="field">
+          <label for="qr-text">Link or text</label>
+          <textarea id="qr-text" rows="4" placeholder="example.com" spellcheck="false"></textarea>
+        </div>
+        <div id="qr-wifi-fields" class="field" hidden>
+          <label for="qr-ssid">Network name</label>
+          <input id="qr-ssid" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
+          <label for="qr-pass">Password</label>
+          <input id="qr-pass" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Leave empty if there is none">
+        </div>
+        <div id="qr-wa-fields" class="field" hidden>
+          <label for="qr-phone">WhatsApp number</label>
+          <input id="qr-phone" type="text" inputmode="tel" autocomplete="off" placeholder="0812 3456 7890">
+          <label for="qr-message">First message (optional)</label>
+          <textarea id="qr-message" rows="3"></textarea>
+        </div>
+        <div class="row">
+          <label for="qr-color">Color</label>
+          <select id="qr-color"><option value="#111111">Black</option><option value="#17439b">Blue</option><option value="#0f5a34">Green</option><option value="#9c1c1c">Red</option></select>
+        </div>
+        <div class="row">
+          <label class="button upload">Add a logo<input id="qr-logo" class="sr" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+          <button id="qr-logo-clear" class="button" type="button" hidden>Remove logo</button>
+        </div>
+      </div>
+      <div class="qr-side">
+        <div id="qr-stage" class="stage empty"><canvas id="qr-picture" width="600" height="600" role="img" aria-label="No QR code yet"></canvas></div>
+        <p id="qr-label" aria-live="polite"></p>
+        <p id="qr-error" class="problem" role="alert"></p>
+        <button id="qr-copy" class="button" type="button" hidden>Copy chat link</button>
+      </div>
+    </div>
+    <div class="foot">
+      <label class="save-as">Save as<span class="name-box"><input id="qr-name" type="text" maxlength="120" autocomplete="off" spellcheck="false"></span></label>
+      <button id="qr-svg" class="button" type="button" disabled>SVG for print</button>
+      <button id="qr-png" class="button solid" type="button" disabled>Download PNG</button>
+    </div>
+  </div>
+
   <div class="window palette" id="colors" role="dialog" aria-labelledby="colors-title" hidden>
     <header class="titlebar">
       <div class="dots"><button type="button" id="colors-close" class="d-close" aria-label="Close colors" title="Close colors"></button></div>
@@ -283,17 +336,26 @@
 
   <nav class="shortcuts" aria-label="Desktop">
     <button type="button" id="open-app" aria-expanded="true" aria-controls="app"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M7 2h12l6 6v18H7Z"/><path d="M19 2v6h6"/><path class="ink" d="M3 13h26v9H3Z"/><text x="16" y="20.2">PDF</text></svg><span>boredom-pdf</span></button>
+    <button type="button" id="open-qr" aria-expanded="false" aria-controls="qr"><svg viewBox="0 0 32 29" aria-hidden="true"><path d="M3 3h9v9H3zM20 3h9v9h-9zM3 17h9v9H3z"/><path class="ink" d="M7 7h1v1H7zM24 7h1v1h-1zM7 21h1v1H7z"/><path d="M18.500 17.500v3M24 17.500h4.500M18.500 25.500h4M28.500 22.500v3"/></svg><span>boredom-qr</span></button>
     <button type="button" id="open-colors" aria-expanded="false" aria-controls="colors"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M16 3C8 3 3 8 3 14s5 11 12 11c3 0 3-2 2-4s0-4 3-4h5c3 0 4-2 4-4 0-6-6-10-13-10Z"/><path class="ink" d="M9 13h.1M13 8.500h.1M19 8.500h.1M23.500 12h.1"/></svg><span>Colors</span></button>
     <a href="https://github.com/tazakkacaya/boredom-tools"><svg aria-hidden="true"><use href="#i-folder"/></svg><span>Source code</span></a>
     <a href="LICENSE"><svg aria-hidden="true"><use href="#i-page"/></svg><span>License</span></a>
   </nav>
 
-  <button type="button" class="mini" id="mini" hidden>
-    <svg viewBox="0 0 32 28" aria-hidden="true"><path d="M7 2h12l6 6v18H7Z"/><path d="M19 2v6h6M12 14h8M12 19h8"/></svg>
-    <span><strong>Boredom Tools</strong><small id="mini-status" aria-live="polite"></small></span>
-    <b class="expand" aria-hidden="true"></b>
-    <span class="sr">Reopen window</span>
-  </button>
+  <div class="dock">
+    <button type="button" class="mini" id="qr-mini" hidden>
+      <svg viewBox="0 0 32 29" aria-hidden="true"><path d="M3 3h9v9H3zM20 3h9v9h-9zM3 17h9v9H3z"/><path class="ink" d="M7 7h1v1H7zM24 7h1v1h-1zM7 21h1v1H7z"/><path d="M18.500 17.500v3M24 17.500h4.500M18.500 25.500h4M28.500 22.500v3"/></svg>
+      <span><strong>QR Codes</strong><small id="qr-mini-status" aria-live="polite"></small></span>
+      <b class="expand" aria-hidden="true"></b>
+      <span class="sr">Reopen window</span>
+    </button>
+    <button type="button" class="mini" id="mini" hidden>
+      <svg viewBox="0 0 32 28" aria-hidden="true"><path d="M7 2h12l6 6v18H7Z"/><path d="M19 2v6h6M12 14h8M12 19h8"/></svg>
+      <span><strong>Boredom Tools</strong><small id="mini-status" aria-live="polite"></small></span>
+      <b class="expand" aria-hidden="true"></b>
+      <span class="sr">Reopen window</span>
+    </button>
+  </div>
 
   <dialog class="window" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
     <h2 id="confirm-title">Close and clear your files?</h2>

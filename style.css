@@ -21,10 +21,23 @@ svg { width:1.9rem; height:1.7rem; flex:none; fill:var(--paper); stroke:currentC
 .logo { position:absolute; left:1.5rem; bottom:.8rem; width:13.5rem; height:auto; pointer-events:none }
 .app { --w:min(68rem,100% - 13.5rem); --h:min(46rem,100% - 10.5rem); position:absolute; width:var(--w); height:var(--h); left:calc((100% - 10rem - var(--w))/2); top:1.5rem; display:grid; grid-template:auto minmax(0,1fr)/17rem minmax(0,1fr) }
 .full { width:calc(100% - 2.6rem); height:calc(100% - 2.6rem); left:.8rem; top:.8rem; translate:none !important; box-shadow:10px 10px 0 var(--ink) }
-.app:not(.full) .titlebar, .palette .titlebar { cursor:grab; touch-action:none }
+.app:not(.full) .titlebar, .palette .titlebar, .tool .titlebar { cursor:grab; touch-action:none }
 .moving .titlebar { cursor:grabbing !important }
 .palette { position:absolute; right:12rem; top:9rem; width:17.5rem; border-radius:14px; box-shadow:8px 8px 0 var(--ink) }
-.mini { position:fixed; right:1.4rem; bottom:1.4rem; z-index:9999; width:min(20rem,100vw - 2.4rem); padding:.6rem .7rem; display:flex; align-items:center; gap:.7rem; text-align:left; background:var(--paper); border:var(--line); border-radius:12px; box-shadow:6px 6px 0 var(--ink); animation:pop .16s steps(4) }
+.tool { position:absolute; left:10rem; top:6rem; width:min(47rem,100% - 13.5rem); max-height:calc(100% - 7.5rem); display:grid; grid-template-rows:auto minmax(0,1fr) auto; box-shadow:12px 12px 0 var(--ink) }
+.tool .body { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:1.5rem 2rem; align-items:start }
+.qr-side { display:grid; gap:.8rem; justify-items:center; text-align:center }
+.qr-side p { max-width:100%; overflow-wrap:anywhere }
+.problem:empty { display:none }
+.problem { padding:.4rem .8rem; background:var(--ink); color:var(--paper); border-radius:8px }
+.stage { width:calc(100% - 6px); max-width:19rem; aspect-ratio:1; margin-right:6px; background:#fff; border:var(--line); border-radius:8px; box-shadow:6px 6px 0 var(--ink); overflow:hidden }
+.stage canvas { display:block; width:100%; height:100%; image-rendering:pixelated }
+.stage.empty { background:var(--paper); border-style:dashed; box-shadow:none }
+.stage.empty canvas { visibility:hidden }
+.tool .foot .save-as { flex:1 }
+textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; color:inherit; background:var(--paper); border:var(--line); border-radius:6px; resize:vertical; user-select:text; -webkit-user-select:text }
+.dock { position:fixed; right:1.4rem; bottom:1.4rem; z-index:9999; display:grid; gap:.9rem }
+.mini { width:min(20rem,100vw - 2.4rem); padding:.6rem .7rem; display:flex; align-items:center; gap:.7rem; text-align:left; background:var(--paper); border:var(--line); border-radius:12px; box-shadow:6px 6px 0 var(--ink); animation:pop .16s steps(4) }
 .mini span:not(.sr) { flex:1; min-width:0; display:grid }
 .mini strong { font-weight:900 }
 .mini small { font-size:.9rem; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -209,7 +222,7 @@ input:disabled { border-style:dashed; color:var(--soft) }
 .shortcuts { position:absolute; right:1.8rem; top:2.2rem; display:grid; gap:1.2rem }
 .shortcuts > * { width:7.2rem; padding:.3rem 0; display:grid; justify-items:center; gap:.45rem; border:0; background:none; text-align:center; font-size:.95rem; font-weight:900; line-height:1.2; color:var(--ink); text-decoration:none }
 .shortcuts svg { width:4.4rem; height:3.9rem; stroke-width:1.8; filter:drop-shadow(4px 4px 0 var(--ink)) }
-.shortcuts .ink { fill:var(--ink) }
+.shortcuts .ink, .mini .ink { fill:var(--ink) }
 #open-colors .ink { stroke-width:3.4 }
 .shortcuts text { fill:var(--paper); stroke:none; font:900 7.500px Nunito,sans-serif; text-anchor:middle }
 /* Labels sit on paper so they stay readable on any wallpaper color. Inverted means minimized. */
@@ -226,6 +239,9 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .desk { height:auto; min-height:100dvh; overflow:visible; padding:1.25rem 1.6rem 1.6rem 1rem; display:flex; flex-direction:column; gap:2rem }
   .logo { position:static; order:9; width:12rem; margin-top:auto }
   .desk:has(.mini:not([hidden])) .logo { margin-bottom:5rem }
+  .desk:has(.mini:not([hidden]) ~ .mini:not([hidden])) .logo { margin-bottom:10.5rem }
+  .tool { position:relative; left:auto; top:auto; width:auto; max-height:none; overflow:visible; translate:none !important; box-shadow:8px 8px 0 var(--ink) }
+  .tool .titlebar { cursor:default !important; touch-action:auto !important }
   .app, .shortcuts { z-index:1 }
   .app, .full { position:relative; left:auto; top:auto; width:auto; height:auto; grid-template:auto auto auto/minmax(0,1fr); overflow:visible; translate:none !important; box-shadow:8px 8px 0 var(--ink) }
   .app .titlebar { cursor:default !important; touch-action:auto !important }
@@ -241,12 +257,19 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .private { margin:0; padding:0; align-items:center }
   .body { overflow:visible; padding:1.25rem 1rem }
   .foot { position:sticky; bottom:0; padding:.6rem .75rem .8rem 1rem; border-radius:0 0 15px 15px }
-  .shortcuts { position:relative; right:auto; top:auto; grid-template-columns:repeat(4,minmax(0,6rem)); gap:.2rem }
-  .shortcuts > * { width:auto; font-size:.8rem; align-content:start }
+  .shortcuts { position:relative; right:auto; top:auto; grid-template-columns:repeat(5,minmax(0,6rem)); gap:.2rem }
+  .shortcuts > * { width:auto; font-size:.74rem; align-content:start }
   .shortcuts span { padding:.1rem .25rem }
-  .shortcuts svg { width:3.6rem; height:3.2rem }
+  .shortcuts svg { width:3.2rem; height:2.8rem }
+}
+@media (min-width:62.01rem) and (max-height:46rem) {
+  .shortcuts { top:1.2rem; gap:.5rem }
+  .shortcuts svg { width:3.4rem; height:3rem }
 }
 @media (max-width:30rem) {
+  .tool .body { grid-template-columns:minmax(0,1fr) }
+  .tool .foot .save-as { flex:1 0 100% }
+  .tool .foot .button { flex:1; padding:.35rem .5rem }
   h1 { font-size:1.2rem }
   .titlebar { grid-template-columns:auto 1fr; gap:.6rem }
   .button { padding:.35rem .9rem }
