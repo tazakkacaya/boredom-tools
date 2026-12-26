@@ -129,17 +129,44 @@ a.button:hover { background:var(--paper); color:var(--ink) }
 .name-box span { color:var(--soft) }
 
 /* Once a file is in, the drop zone shrinks so the work comes first. */
-.drop:has(~ .preview:not([hidden])), .drop:has(~ ol > li) { display:flex; justify-content:center; gap:.5rem; padding:.55rem 1rem }
-.drop:has(~ .preview:not([hidden])) strong, .drop:has(~ ol > li) strong { font-size:1.05rem }
+.drop:has(~ .preview:not([hidden])), .drop:has(~ ol > li), .drop:has(~ .sign:not([hidden])) { display:flex; justify-content:center; gap:.5rem; padding:.55rem 1rem }
+.drop:has(~ .preview:not([hidden])) strong, .drop:has(~ ol > li) strong, .drop:has(~ .sign:not([hidden])) strong { font-size:1.05rem }
 .options { display:flex; flex-direction:column; gap:1rem; max-width:100% }
 @media (min-width:62.01rem) {
-  #p-compress .body { display:grid; grid-template-columns:minmax(0,1fr); align-content:start }
-  #p-compress .body:has(.preview:not([hidden])) { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); column-gap:2rem }
-  #p-compress .drop { grid-column:1/-1 }
+  :is(#p-compress,#p-mark) .body { display:grid; grid-template-columns:minmax(0,1fr); align-content:start }
+  :is(#p-compress,#p-mark) .body:has(.preview:not([hidden])) { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); column-gap:2rem }
+  :is(#p-compress,#p-mark) .drop { grid-column:1/-1 }
+  .sign { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) }
+  .sign .options { position:sticky; top:0; align-self:start }
 }
 
 fieldset { border:0; margin:0; padding:0; min-width:0; display:flex; flex-wrap:wrap; gap:0 1.5rem }
 legend { padding:0; font-weight:900 }
+.field { display:grid; gap:.35rem }
+.field [type=text] { width:100% }
+.hint { color:var(--soft) }
+h3 { margin:0; font-size:1.05rem; font-weight:900 }
+.sign { align-self:stretch; display:grid; gap:1.5rem 1.75rem }
+.sign .options { align-items:flex-start }
+#pad { width:calc(100% - 6px); height:auto; background:linear-gradient(var(--soft) 0 0) 50% 78%/86% 2px no-repeat #fff; border:var(--line); border-radius:8px; box-shadow:6px 6px 0 var(--ink); cursor:crosshair; touch-action:none }
+.upload:focus-within { outline:3px solid var(--ink); outline-offset:3px }
+.sheet-side { min-width:0; display:grid; gap:.7rem; align-content:start }
+.pager { display:flex; align-items:center; justify-content:center; gap:.9rem }
+.pager button { width:2.75rem; height:2.75rem; padding:0; font-weight:900; background:var(--paper); border:var(--line); border-radius:6px }
+.pager button:hover:not(:disabled) { background:var(--ink); color:var(--paper) }
+.pager button:active:not(:disabled) { translate:2px 2px }
+.pager button:disabled { color:#a59f92 }
+.sheet { position:relative; isolation:isolate; margin-right:6px; border:var(--line); box-shadow:6px 6px 0 var(--ink); background:#fff }
+.sheet > canvas { display:block; width:100%; height:auto }
+.stamp { position:absolute; cursor:grab; touch-action:none; outline:2px dashed var(--ink); outline-offset:3px }
+.stamp:active { cursor:grabbing }
+.stamp:focus-visible, .stamp:focus { outline:3px solid var(--ink); outline-offset:3px }
+.stamp canvas { display:block; width:100%; height:auto; pointer-events:none }
+.stamp button { position:absolute; right:-1.6rem; top:-1.9rem; width:2rem; height:2rem; padding:0; font-weight:900; line-height:1; background:var(--paper); border:var(--line); border-radius:50% }
+.stamp button::after { content:""; position:absolute; inset:-.5rem }
+.stamp button:hover { background:var(--ink); color:var(--paper) }
+.stamp i { position:absolute; right:-.9rem; bottom:-.9rem; width:1.4rem; height:1.4rem; background:var(--ink); border:3px solid var(--paper); border-radius:5px; cursor:nwse-resize }
+.stamp i::after { content:""; position:absolute; inset:-.7rem }
 .row { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem }
 .check { display:flex; align-items:center; gap:.6rem; min-height:2.75rem }
 [type=checkbox],[type=radio] { appearance:none; flex:none; width:1.45rem; height:1.45rem; margin:0; border:var(--line); border-radius:5px; background:var(--paper) }
@@ -171,11 +198,12 @@ input:disabled { border-style:dashed; color:var(--soft) }
 .files button:active:not(:disabled), .pages button:active:not(:disabled) { background:var(--dots); color:var(--ink) }
 .files button:disabled, .pages button:disabled { color:#a59f92 }
 
-.pages { align-self:stretch; list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(9.2rem,1fr)); gap:1.1rem }
+.pages { align-self:stretch; list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(10.8rem,1fr)); gap:1.1rem }
 .pages li { padding:.6rem .4rem; display:grid; gap:.5rem; align-content:space-between; justify-items:center; border:var(--line); border-radius:8px; box-shadow:4px 4px 0 var(--ink); background:var(--paper); cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
 .pages figure { text-align:center; font-size:.9rem }
 .pages canvas { display:block; margin:0 auto .4rem; max-width:100%; max-height:9.5rem; background:#fff; border:2px solid var(--ink) }
 .pages div { display:flex; padding-left:3px }
+.pages button { width:2.5rem }
 .sortable-ghost { opacity:.35 }
 
 .shortcuts { position:absolute; right:1.8rem; top:2.2rem; display:grid; gap:1.2rem }
@@ -228,5 +256,6 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .save-as { flex:1 0 100% }
   .out a.button { flex:1 }
   .pages li { padding:.5rem 0 }
-  .pages button { width:2.6rem }
+  .pages div { display:grid; grid-template-columns:repeat(2,2.75rem); padding:3px 0 0 3px }
+  .pages li button { width:2.75rem; margin:-3px 0 0 -3px; border-radius:0 }
 }

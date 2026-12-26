@@ -37,7 +37,10 @@
         <button role="tab" id="t5" aria-controls="p-organize" aria-selected="false" tabindex="-1">Organize pages</button>
         <button role="tab" id="t2" aria-controls="p-merge" aria-selected="false" tabindex="-1">Merge PDFs</button>
         <button role="tab" id="t3" aria-controls="p-split" aria-selected="false" tabindex="-1">Split PDF</button>
+        <button role="tab" id="t6" aria-controls="p-mark" aria-selected="false" tabindex="-1">Watermark</button>
+        <button role="tab" id="t7" aria-controls="p-sign" aria-selected="false" tabindex="-1">Sign PDF</button>
         <button role="tab" id="t4" aria-controls="p-images" aria-selected="false" tabindex="-1">Images to PDF</button>
+        <button role="tab" id="t8" aria-controls="p-export" aria-selected="false" tabindex="-1">PDF to images</button>
       </div>
       <p class="private"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Your files stay in this browser. Nothing is uploaded.</span></p>
     </div>
@@ -97,7 +100,10 @@
           <strong>Choose a PDF</strong><span>or drop it here</span>
           <input type="file" accept="application/pdf">
         </label>
-        <p class="hint">Drag pages to reorder them (on a phone, hold first). Use ✕ to delete.</p>
+        <div class="row">
+          <p class="hint">Drag pages to reorder them (on a phone, hold first). Use ↻ to rotate and ✕ to delete.</p>
+          <button id="turn-all" class="button" type="button" hidden>Rotate all</button>
+        </div>
         <ol id="pages" class="pages"></ol>
       </div>
       <div class="foot">
@@ -138,6 +144,106 @@
       <div class="foot">
         <div id="out-split" class="out" aria-live="polite" data-idle="Choose a PDF, then pick pages"></div>
         <button id="go-split" class="button" disabled>Split</button>
+      </div>
+    </section>
+
+    <section id="p-mark" role="tabpanel" aria-labelledby="t6" hidden>
+      <div class="head"><h2>Watermark</h2><span>PDF, JPG, PNG, WebP</span></div>
+      <div class="body">
+        <label class="drop" id="drop-mark">
+          <strong>Choose a PDF or image</strong><span>or drop it here</span>
+          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp">
+        </label>
+        <figure id="mark-preview" class="preview" hidden>
+          <figcaption><strong id="picked-mark" aria-live="polite"></strong><span id="picked-mark-size"></span><svg aria-hidden="true"><use href="#i-disk"/></svg></figcaption>
+          <canvas id="mark-picture" width="280" height="180" role="img" aria-label="Preview with your watermark"></canvas>
+        </figure>
+        <div class="options">
+          <div class="field">
+            <label for="mark-text">Watermark text</label>
+            <input id="mark-text" type="text" maxlength="80" placeholder="Only for rental application" autocomplete="off">
+          </div>
+          <div class="row">
+            <label for="mark-layout">Layout</label>
+            <select id="mark-layout"><option value="tile">Repeated</option><option value="once">Once, large</option></select>
+          </div>
+          <div class="row">
+            <label for="mark-strength">Strength</label>
+            <select id="mark-strength"><option value="0.18">Light</option><option value="0.32" selected>Medium</option><option value="0.55">Strong</option></select>
+          </div>
+          <div class="row">
+            <label for="mark-color">Color</label>
+            <select id="mark-color"><option value="#3a3a3a">Gray</option><option value="#c21f1f">Red</option><option value="#1d4fc4">Blue</option></select>
+          </div>
+          <label id="burn-box" class="check" hidden><input id="burn" type="checkbox" checked> Merge into the page (harder to remove, but text can no longer be selected)</label>
+        </div>
+      </div>
+      <div class="foot">
+        <div id="out-mark" class="out" aria-live="polite" data-idle="Choose a file and type the text"></div>
+        <button id="go-mark" class="button" disabled>Add watermark</button>
+      </div>
+    </section>
+
+    <section id="p-sign" role="tabpanel" aria-labelledby="t7" hidden>
+      <div class="head"><h2>Sign PDF</h2><span id="picked-sign" aria-live="polite">PDF</span></div>
+      <div class="body">
+        <label class="drop" id="drop-sign">
+          <strong>Choose a PDF</strong><span>or drop it here</span>
+          <input type="file" accept="application/pdf">
+        </label>
+        <div id="sign" class="sign" hidden>
+          <div class="options">
+            <h3 id="pad-title">1. Draw your signature</h3>
+            <canvas id="pad" width="960" height="400" role="img" aria-labelledby="pad-title"></canvas>
+            <div class="row">
+              <select id="pen" aria-label="Ink color"><option value="#1a1a1a">Black</option><option value="#1c3fa8">Blue</option></select>
+              <button id="pad-clear" class="button" type="button">Clear</button>
+              <label class="button upload">Use a photo<input id="pad-file" class="sr" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            </div>
+            <h3>2. Put it on the page</h3>
+            <button id="place" class="button" type="button" disabled>Add to this page</button>
+            <p class="hint">Drag it into place and pull the corner to resize. Add it to as many pages as you need.</p>
+            <p class="hint">This is a picture of your signature, not a certified digital signature.</p>
+          </div>
+          <div class="sheet-side">
+            <div class="pager">
+              <button id="sheet-prev" type="button" aria-label="Previous page">←</button>
+              <span id="sheet-page" aria-live="polite"></span>
+              <button id="sheet-next" type="button" aria-label="Next page">→</button>
+            </div>
+            <div id="sheet" class="sheet"><canvas width="595" height="842" role="img" aria-label="Page preview"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <div id="out-sign" class="out" aria-live="polite" data-idle="Choose a PDF, then add your signature"></div>
+        <button id="go-sign" class="button" disabled>Save signed PDF</button>
+      </div>
+    </section>
+
+    <section id="p-export" role="tabpanel" aria-labelledby="t8" hidden>
+      <div class="head"><h2>PDF to images</h2><span id="picked-export" aria-live="polite">PDF</span></div>
+      <div class="body">
+        <label class="drop" id="drop-export">
+          <strong>Choose a PDF</strong><span>or drop it here</span>
+          <input type="file" accept="application/pdf">
+        </label>
+        <div class="row">
+          <label for="export-format">Image format</label>
+          <select id="export-format"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select>
+        </div>
+        <div class="row">
+          <label for="export-dpi">Quality</label>
+          <select id="export-dpi"><option value="100">Screen, small files</option><option value="150" selected>Good</option><option value="300">Print, large files</option></select>
+        </div>
+        <div class="row">
+          <label for="export-pages">Pages</label>
+          <input id="export-pages" type="text" placeholder="All, or 1-3, 5">
+        </div>
+      </div>
+      <div class="foot">
+        <div id="out-export" class="out" aria-live="polite" data-idle="One image per page"></div>
+        <button id="go-export" class="button" disabled>Create images</button>
       </div>
     </section>
 

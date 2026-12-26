@@ -1,4 +1,4 @@
-import { PDFDocument } from './vendor/pdf-lib.esm.min.js';
+import { PDFDocument, degrees } from './vendor/pdf-lib.esm.min.js';
 import { zipSync } from './vendor/fflate.js';
 import Sortable from './vendor/sortable.js';
 
@@ -199,7 +199,7 @@ function closeApp() {
   history.replaceState(null, '', '#desktop');
   location.reload();
 }
-const hasFiles = () => Boolean(current || org || splitFile || merge.files.length || images.files.length);
+const hasFiles = () => Boolean(current || org || splitFile || merge.files.length || images.files.length || markFile || signFile || exportFile);
 $('#win-close').onclick = () => hasFiles() ? $('#confirm').showModal() : closeApp();
 $('#confirm-no').onclick = () => $('#confirm').close();
 $('#confirm-yes').onclick = closeApp;
@@ -297,28 +297,38 @@ try { saved = localStorage.getItem('wallpaper'); } catch { /* storage blocked: u
 paint(/^#[0-9a-f]{6}$/.test(saved) ? saved : '#7fb2ff', false);
 
 /* ---------- preview ---------- */
+// The first page of a PDF, or the image itself, ready to draw.
+async function firstPicture(file) {
+  if (!isPdf(file)) return createImageBitmap(file);
+  const task = openForDrawing(await loadPdfjs(), new Uint8Array(await file.arrayBuffer()));
+  try { return await drawPage(await (await task.promise).getPage(1), 108); }
+  finally { await task.destroy(); }
+}
+// Browsers refuse very large canvases, so huge pages are drawn at a lower resolution.
+async function drawPage(page, dpi) {
+  const plain = page.getViewport({ scale: 1 });
+  const scale = Math.min(dpi / 72, Math.sqrt(16e6 / (plain.width * plain.height)));
+  const view = page.getViewport({ scale }), canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
+  await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+  return canvas;
+}
+function fitInto(canvas, source) {
+  const scale = Math.min(1, 900 / source.width, 900 / source.height), g = canvas.getContext('2d');
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return g;
+}
+
 async function showPreview(file) {
-  const canvas = $('#picture'), g = canvas.getContext('2d');
+  const canvas = $('#picture');
   $('#preview').hidden = false;
   canvas.hidden = true;
   try {
-    let source, task;
-    if (isPdf(file)) {
-      task = openForDrawing(await loadPdfjs(), new Uint8Array(await file.arrayBuffer()));
-      const page = await (await task.promise).getPage(1), view = page.getViewport({ scale: 1.5 });
-      source = document.createElement('canvas');
-      source.width = Math.ceil(view.width); source.height = Math.ceil(view.height);
-      await page.render({ canvas: source, canvasContext: source.getContext('2d'), viewport: view }).promise;
-    } else source = await createImageBitmap(file);
-    if (file === current) {
-      const scale = Math.min(1, 900 / source.width, 900 / source.height);
-      canvas.width = Math.max(1, Math.round(source.width * scale));
-      canvas.height = Math.max(1, Math.round(source.height * scale));
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(source, 0, 0, canvas.width, canvas.height);
-      canvas.hidden = false;
-    }
-    await task?.destroy();
+    const source = await firstPicture(file);
+    if (file === current) { fitInto(canvas, source); canvas.hidden = false; }
   } catch { /* no picture: name and size still show, and Compress reports unreadable files */ }
 }
 
@@ -353,18 +363,16 @@ dropzone('drop-compress', ([file]) => {
   syncOptions();
 });
 
-async function flatten(bytes, { dpi, quality }) {
+async function flatten(bytes, { dpi, quality }, paint) {
   const pdfjs = await loadPdfjs();
   const task = openForDrawing(pdfjs, bytes.slice());
   const src = await task.promise, doc = await PDFDocument.create();
   for (let n = 1; n <= src.numPages; n++) {
-    const page = await src.getPage(n), view = page.getViewport({ scale: dpi / 72 });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
-    await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+    const page = await src.getPage(n), { width: w, height: h } = page.getViewport({ scale: 1 });
+    const canvas = await drawPage(page, dpi);
+    paint?.(canvas.getContext('2d'), canvas.width, canvas.height);
     const jpg = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', quality / 100));
     const img = await doc.embedJpg(await jpg.arrayBuffer());
-    const w = view.width * 72 / dpi, h = view.height * 72 / dpi;
     doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
   }
   await task.destroy();
@@ -541,9 +549,12 @@ function parseRanges(text, max) {
   if (!pages.length) throw new Error('Enter pages, for example 1-3, 5.');
   return pages;
 }
-async function extract(src, indices) {
+async function extract(src, indices, turns = []) {
   const doc = await PDFDocument.create();
-  (await doc.copyPages(src, indices)).forEach(p => doc.addPage(p));
+  (await doc.copyPages(src, indices)).forEach((p, i) => {
+    if (turns[i]) p.setRotation(degrees((p.getRotation().angle + turns[i]) % 360));
+    doc.addPage(p);
+  });
   return doc.save();
 }
 $('#go-split').onclick = e => busy(e.currentTarget, $('#out-split'), async () => {
@@ -605,15 +616,33 @@ function refresh() {
   cards.forEach((card, i) => {
     const page = +card.dataset.page + 1;
     card.querySelector('figcaption').textContent = page === i + 1 ? `Page ${page}` : `Page ${i + 1} (was ${page})`;
-    const [left, right, remove] = card.querySelectorAll('button');
+    const [left, right, turn, remove] = card.querySelectorAll('button');
     left.disabled = i === 0;
     right.disabled = i === cards.length - 1;
     left.setAttribute('aria-label', `Move page ${page} earlier`);
     right.setAttribute('aria-label', `Move page ${page} later`);
+    turn.setAttribute('aria-label', `Rotate page ${page}`);
     remove.setAttribute('aria-label', `Delete page ${page}`);
   });
-  saveOrg.disabled = !cards.length;
+  saveOrg.disabled = $('#turn-all').disabled = !cards.length;
   status(orgOut, org && !cards.length ? 'All pages are deleted. Use Start over to bring them back.' : '');
+}
+
+function turnCard(card) {
+  card.dataset.turn = (+(card.dataset.turn ?? 0) + 90) % 360;
+  drawThumb(card);
+}
+const thumbs = new WeakMap();
+function drawThumb(card) {
+  const source = thumbs.get(card), turn = +(card.dataset.turn ?? 0), canvas = card.querySelector('canvas');
+  if (!source) return; // still rendering: it is drawn with this rotation when it arrives
+  const side = turn % 180;
+  canvas.width = side ? source.height : source.width;
+  canvas.height = side ? source.width : source.height;
+  const g = canvas.getContext('2d');
+  g.translate(canvas.width / 2, canvas.height / 2);
+  g.rotate(turn * Math.PI / 180);
+  g.drawImage(source, -source.width / 2, -source.height / 2);
 }
 
 function pageCard(index) {
@@ -627,6 +656,7 @@ function pageCard(index) {
   for (const [label, act] of [
     ['←', () => card.previousElementSibling.before(card)],
     ['→', () => card.nextElementSibling.after(card)],
+    ['↻', () => turnCard(card)],
     ['✕', () => card.remove()],
   ]) {
     const b = document.createElement('button');
@@ -646,10 +676,8 @@ async function thumbnails(bytes, cards, load) {
     if (load !== loads) break;
     const page = await src.getPage(i + 1);
     const natural = page.getViewport({ scale: 1 });
-    const view = page.getViewport({ scale: 300 / Math.max(natural.width, natural.height) });
-    const canvas = card.querySelector('canvas');
-    canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
-    await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+    thumbs.set(card, await drawPage(page, 72 * 300 / Math.max(natural.width, natural.height)));
+    drawThumb(card);
     page.cleanup();
   }
   await task.destroy();
@@ -659,7 +687,7 @@ function showPages() {
   const load = ++loads;
   const cards = Array.from({ length: org.doc.getPageCount() }, (_, i) => pageCard(i));
   grid.replaceChildren(...cards);
-  resetOrg.hidden = false;
+  resetOrg.hidden = $('#turn-all').hidden = false;
   refresh();
   thumbnails(org.bytes.slice(), cards, load).catch(() => status(orgOut, 'Some page previews could not be drawn. You can still arrange and save.', true));
 }
@@ -675,10 +703,338 @@ dropzone('drop-organize', async ([file]) => {
   } catch (e) { status(orgOut, e.message, true); }
 });
 resetOrg.onclick = showPages;
+$('#turn-all').onclick = () => { [...grid.children].forEach(turnCard); refresh(); };
 
 saveOrg.onclick = e => busy(e.currentTarget, orgOut, async () => {
   status(orgOut, 'Saving…');
-  const order = [...grid.children].map(c => +c.dataset.page);
-  const blob = pdfBlob(await extract(org.doc, order));
+  const cards = [...grid.children], order = cards.map(c => +c.dataset.page);
+  const blob = pdfBlob(await extract(org.doc, order, cards.map(c => +(c.dataset.turn ?? 0))));
   result(orgOut, blob, `${base(org.file.name)}-organized.pdf`, `${order.length} pages, ${size(blob.size)}.`);
+});
+
+/* ---------- placing pictures on PDF pages ---------- */
+// Page size as people see it, with the page's own rotation applied.
+function seenSize(page) {
+  const { width, height } = page.getCropBox(), side = page.getRotation().angle % 180;
+  return side ? { w: height, h: width } : { w: width, h: height };
+}
+// Draws an image at x, y from the top left of the page as seen, whatever rotation the page has.
+function overlay(page, img, x, y, w, h) {
+  const box = page.getCropBox(), turn = ((page.getRotation().angle % 360) + 360) % 360, low = y + h;
+  const [px, py] = {
+    0: [x, box.height - low],
+    90: [low, x],
+    180: [box.width - x, low],
+    270: [box.width - low, box.height - x],
+  }[turn];
+  page.drawImage(img, { x: box.x + px, y: box.y + py, width: w, height: h, rotate: degrees(turn) });
+}
+const toPng = canvas => new Promise((ok, no) => canvas.toBlob(async b => b ? ok(await b.arrayBuffer()) : no(new Error('This page is too large for the browser.')), 'image/png'));
+
+/* ---------- watermark ---------- */
+let markFile, markSource;
+const markOut = $('#out-mark'), markText = () => $('#mark-text').value.trim();
+
+function drawMark(g, w, h) {
+  const text = markText();
+  if (!text) return;
+  g.save();
+  g.globalAlpha = +$('#mark-strength').value;
+  g.fillStyle = $('#mark-color').value;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.translate(w / 2, h / 2);
+  const font = px => { g.font = `800 ${px}px Nunito, sans-serif`; };
+  if ($('#mark-layout').value === 'once') {
+    font(100);
+    const angle = Math.atan2(h, w), px = Math.min(75 * Math.hypot(w, h) / g.measureText(text).width, Math.min(w, h) / 5);
+    font(px); g.rotate(-angle); g.fillText(text, 0, 0);
+  } else {
+    const px = Math.sqrt(w * h) / 24, reach = Math.hypot(w, h) / 2 + px;
+    font(px); g.rotate(-Math.PI / 6);
+    const step = g.measureText(text).width + px * 2.5, line = px * 3.6;
+    for (let row = 0, y = -Math.ceil(reach / line) * line; y <= reach; y += line, row++)
+      for (let x = -Math.ceil(reach / step) * step - (row % 2 ? step / 2 : 0); x <= reach + step; x += step) g.fillText(text, x, y);
+  }
+  g.restore();
+}
+
+function previewMark() {
+  status(markOut, '');
+  $('#go-mark').disabled = !markFile || !markText();
+  markOut.dataset.idle = !markFile ? 'Choose a file and type the text' : markText() ? 'Ready to add' : 'Type the watermark text';
+  if (!markSource) return;
+  const canvas = $('#mark-picture');
+  drawMark(fitInto(canvas, markSource), canvas.width, canvas.height);
+}
+$('#mark-text').oninput = previewMark;
+for (const id of ['layout', 'strength', 'color']) $(`#mark-${id}`).addEventListener('change', previewMark);
+$('#burn').onchange = previewMark;
+
+dropzone('drop-mark', async ([file]) => {
+  if (!file) return;
+  if (!isPdf(file) && !isImage(file)) return status(markOut, 'Use a PDF, JPG, PNG or WebP file.', true);
+  markFile = file; markSource = undefined;
+  $('#picked-mark').textContent = file.name;
+  $('#picked-mark-size').textContent = size(file.size);
+  $('#burn-box').hidden = !isPdf(file);
+  $('#mark-preview').hidden = false;
+  $('#mark-picture').hidden = true;
+  previewMark();
+  try {
+    await document.fonts.load('800 20px Nunito');
+    const source = await firstPicture(file);
+    if (file !== markFile) return;
+    markSource = source;
+    $('#mark-picture').hidden = false;
+    previewMark();
+  } catch { status(markOut, 'This file could not be opened. It may be damaged or password protected.', true); $('#go-mark').disabled = true; }
+});
+
+$('#go-mark').onclick = e => busy(e.currentTarget, markOut, async () => {
+  const file = markFile, name = base(file.name);
+  status(markOut, 'In progress…');
+  if (!isPdf(file)) {
+    const type = /png|webp/.test(file.type) ? file.type : 'image/jpeg', bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    g.drawImage(bitmap, 0, 0);
+    drawMark(g, canvas.width, canvas.height);
+    const blob = await encode(canvas, 1, type, 0.92);
+    return result(markOut, blob, `${name}-watermark.${{ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type]}`, `Watermark added, ${size(blob.size)}.`);
+  }
+  let bytes, pages;
+  const doc = await openPdf(file);
+  pages = doc.getPageCount();
+  if ($('#burn').checked) bytes = await flatten(new Uint8Array(await file.arrayBuffer()), { dpi: 150, quality: 85 }, drawMark);
+  else {
+    const made = new Map(); // pages of the same size share one watermark picture
+    for (const page of doc.getPages()) {
+      const { w, h } = seenSize(page), key = `${Math.round(w)}x${Math.round(h)}`;
+      if (!made.has(key)) {
+        const canvas = document.createElement('canvas'), scale = Math.min(2, 2400 / Math.max(w, h));
+        canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+        drawMark(canvas.getContext('2d'), canvas.width, canvas.height);
+        made.set(key, await doc.embedPng(await toPng(canvas)));
+      }
+      overlay(page, made.get(key), 0, 0, w, h);
+    }
+    bytes = await doc.save();
+  }
+  const blob = pdfBlob(bytes);
+  result(markOut, blob, `${name}-watermark.pdf`, `Watermark added to ${pages} ${pages === 1 ? 'page' : 'pages'}, ${size(blob.size)}.`);
+});
+
+/* ---------- sign ---------- */
+const pad = $('#pad'), ink = pad.getContext('2d', { willReadFrequently: true }), sheet = $('#sheet'), signOut = $('#out-sign');
+let signFile, signTask, signDoc, sheetPage = 1, sheetLoad = 0, strokes = [], photo, stamps = [];
+
+function drawPad() {
+  ink.clearRect(0, 0, pad.width, pad.height);
+  if (photo) {
+    const s = Math.min(pad.width / photo.width, pad.height / photo.height, 1) * 0.94;
+    ink.drawImage(photo, (pad.width - photo.width * s) / 2, (pad.height - photo.height * s) / 2, photo.width * s, photo.height * s);
+  }
+  ink.strokeStyle = ink.fillStyle = $('#pen').value;
+  ink.lineWidth = 9; ink.lineCap = ink.lineJoin = 'round';
+  for (const line of strokes) {
+    ink.beginPath();
+    if (line.length === 1) { ink.arc(...line[0], 5, 0, 7); ink.fill(); continue; }
+    ink.moveTo(...line[0]);
+    for (let i = 1; i < line.length - 1; i++) ink.quadraticCurveTo(...line[i], (line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2);
+    ink.lineTo(...line.at(-1));
+    ink.stroke();
+  }
+  $('#place').disabled = !strokes.length && !photo;
+}
+const padPoint = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left - pad.clientLeft) * pad.width / pad.clientWidth, (e.clientY - r.top - pad.clientTop) * pad.height / pad.clientHeight]; };
+pad.onpointerdown = e => {
+  if (e.button) return;
+  e.preventDefault();
+  pad.setPointerCapture(e.pointerId);
+  if (photo) { photo = undefined; strokes = []; }
+  strokes.push([padPoint(e)]);
+  drawPad();
+};
+pad.onpointermove = e => {
+  if (!pad.hasPointerCapture(e.pointerId)) return;
+  for (const p of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) strokes.at(-1).push(padPoint(p));
+  drawPad();
+};
+$('#pad-clear').onclick = () => { strokes = []; photo = undefined; drawPad(); };
+$('#pen').addEventListener('change', drawPad);
+
+// Turns a photo of a signature on paper into ink on a transparent background.
+$('#pad-file').onchange = async e => {
+  const [file] = e.target.files;
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const bitmap = await createImageBitmap(file), c = document.createElement('canvas'), s = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    c.width = Math.max(1, Math.round(bitmap.width * s)); c.height = Math.max(1, Math.round(bitmap.height * s));
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bitmap, 0, 0, c.width, c.height);
+    if (!hasAlpha(bitmap)) {
+      const img = g.getImageData(0, 0, c.width, c.height), d = img.data, count = new Uint32Array(256);
+      const light = i => Math.round(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]);
+      for (let i = 0; i < d.length; i += 4) count[light(i)]++;
+      let paper = 255, seen = 0;
+      while (paper > 1 && (seen += count[paper]) < d.length / 4 * 0.4) paper--;
+      for (let i = 0; i < d.length; i += 4) d[i + 3] = Math.max(0, Math.min(255, (paper * 0.82 - light(i)) / (paper * 0.3) * 255));
+      g.putImageData(img, 0, 0);
+    }
+    const cut = trim(c);
+    if (!cut) throw new Error();
+    photo = cut; strokes = [];
+    drawPad();
+  } catch { status(signOut, 'No signature was found in that picture. Try a clearer photo on plain paper.', true); }
+};
+
+function trim(canvas) {
+  const { width: w, height: h } = canvas, d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  let l = w, t = h, r = -1, b = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 24) {
+    if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+  }
+  if (r < 0) return;
+  const out = document.createElement('canvas');
+  out.width = r - l + 1; out.height = b - t + 1;
+  out.getContext('2d').drawImage(canvas, -l, -t);
+  return out;
+}
+
+const sheetCanvas = sheet.querySelector('canvas');
+const stampHeight = s => s.w * (s.img.height / s.img.width) * (sheetCanvas.width / sheetCanvas.height);
+function moveStamp(s, x = s.x, y = s.y, w = s.w) {
+  const ratio = (s.img.height / s.img.width) * (sheetCanvas.width / sheetCanvas.height);
+  s.w = Math.max(0.05, Math.min(w, 1, 1 / ratio));
+  s.x = Math.max(0, Math.min(1 - s.w, x));
+  s.y = Math.max(0, Math.min(1 - stampHeight(s), y));
+  Object.assign(s.el.style, { left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%` });
+}
+function changed() {
+  $('#go-sign').disabled = !stamps.length;
+  signOut.dataset.idle = stamps.length ? `${stamps.length} ${stamps.length === 1 ? 'signature' : 'signatures'} placed` : 'Draw your signature, then add it to a page';
+  status(signOut, '');
+}
+function removeStamp(s) { s.el.remove(); stamps = stamps.filter(o => o !== s); changed(); $('#place').focus(); }
+
+$('#place').onclick = () => {
+  const img = trim(pad);
+  if (!img) return;
+  const el = document.createElement('div'), shown = document.createElement('canvas'), x = document.createElement('button'), corner = document.createElement('i');
+  shown.width = img.width; shown.height = img.height;
+  shown.getContext('2d').drawImage(img, 0, 0);
+  el.className = 'stamp'; el.tabIndex = 0;
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', 'Signature. Arrow keys move it, plus and minus resize it, Delete removes it.');
+  x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove this signature');
+  el.append(shown, x, corner);
+  const s = { page: sheetPage, x: 0, y: 0, w: 0, img, el };
+  stamps.push(s);
+  sheet.append(el);
+  const w = Math.min(0.32, 0.25 * (img.width / img.height) * (sheetCanvas.height / sheetCanvas.width));
+  moveStamp(s, (1 - w) / 2, 0.42, w);
+  x.onclick = () => removeStamp(s);
+  el.onpointerdown = e => {
+    if (e.button || e.target === x) return;
+    e.preventDefault(); el.focus({ preventScroll: true });
+    el.setPointerCapture(e.pointerId);
+    const from = { x: s.x, y: s.y, w: s.w }, resize = e.target === corner, r = sheetCanvas.getBoundingClientRect();
+    el.onpointermove = m => {
+      const dx = (m.clientX - e.clientX) / r.width, dy = (m.clientY - e.clientY) / r.height;
+      if (resize) moveStamp(s, from.x, from.y, Math.min(from.w + dx, 1 - from.x)); else moveStamp(s, from.x + dx, from.y + dy);
+    };
+    el.onlostpointercapture = () => { el.onpointermove = null; changed(); };
+  };
+  el.onkeydown = e => {
+    if (e.target !== el) return;
+    const step = e.shiftKey ? 0.05 : 0.01;
+    const act = { ArrowLeft: () => moveStamp(s, s.x - step), ArrowRight: () => moveStamp(s, s.x + step), ArrowUp: () => moveStamp(s, s.x, s.y - step), ArrowDown: () => moveStamp(s, s.x, s.y + step),
+      '+': () => moveStamp(s, s.x, s.y, s.w + 0.02), '=': () => moveStamp(s, s.x, s.y, s.w + 0.02), '-': () => moveStamp(s, s.x, s.y, s.w - 0.02), Delete: () => removeStamp(s), Backspace: () => removeStamp(s) }[e.key];
+    if (!act) return;
+    e.preventDefault(); act();
+    if (stamps.includes(s)) changed();
+  };
+  changed();
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: floating.matches ? 'nearest' : 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+};
+
+async function showSheet(n) {
+  const load = ++sheetLoad;
+  sheetPage = n;
+  $('#sheet-page').textContent = `Page ${n} of ${signDoc.numPages}`;
+  $('#sheet-prev').disabled = n === 1;
+  $('#sheet-next').disabled = n === signDoc.numPages;
+  const page = await signDoc.getPage(n), picture = await drawPage(page, 72 * 1200 / page.getViewport({ scale: 1 }).width);
+  if (load !== sheetLoad) return;
+  sheetCanvas.width = picture.width; sheetCanvas.height = picture.height;
+  sheetCanvas.getContext('2d').drawImage(picture, 0, 0);
+  stamps.forEach(s => { s.el.hidden = s.page !== n; });
+}
+const sheetError = () => status(signOut, 'This page could not be drawn.', true);
+$('#sheet-prev').onclick = () => showSheet(sheetPage - 1).catch(sheetError);
+$('#sheet-next').onclick = () => showSheet(sheetPage + 1).catch(sheetError);
+
+dropzone('drop-sign', async ([file]) => {
+  if (!file) return;
+  try {
+    if (!isPdf(file)) throw new Error('Use a PDF file.');
+    await openPdf(file); // reports locked or broken files in plain words
+    const task = openForDrawing(await loadPdfjs(), new Uint8Array(await file.arrayBuffer())), doc = await task.promise;
+    signTask?.destroy();
+    signFile = file; signTask = task; signDoc = doc;
+    stamps.forEach(s => s.el.remove()); stamps = [];
+    $('#picked-sign').textContent = `${file.name}: ${doc.numPages} ${doc.numPages === 1 ? 'page' : 'pages'}`;
+    $('#sign').hidden = false;
+    drawPad(); changed();
+    await showSheet(1);
+  } catch (e) { status(signOut, e.message, true); }
+});
+
+$('#go-sign').onclick = e => busy(e.currentTarget, signOut, async () => {
+  status(signOut, 'Saving…');
+  const doc = await openPdf(signFile);
+  for (const s of stamps) {
+    const page = doc.getPage(s.page - 1), { w, h } = seenSize(page), width = s.w * w;
+    overlay(page, await doc.embedPng(await toPng(s.img)), s.x * w, s.y * h, width, width * s.img.height / s.img.width);
+  }
+  const blob = pdfBlob(await doc.save());
+  result(signOut, blob, `${base(signFile.name)}-signed.pdf`, `${stamps.length} ${stamps.length === 1 ? 'signature' : 'signatures'} added, ${size(blob.size)}.`);
+});
+
+/* ---------- PDF to images ---------- */
+let exportFile, exportCount;
+const exportOut = $('#out-export');
+dropzone('drop-export', async ([file]) => {
+  if (!file) return;
+  try {
+    if (!isPdf(file)) throw new Error('Use a PDF file.');
+    exportCount = (await openPdf(file)).getPageCount();
+    exportFile = file;
+    $('#picked-export').textContent = `${file.name}: ${exportCount} ${exportCount === 1 ? 'page' : 'pages'}`;
+    $('#go-export').disabled = false;
+    status(exportOut, '');
+    exportOut.dataset.idle = 'Ready to create images';
+  } catch (e) { status(exportOut, e.message, true); }
+});
+$('#go-export').onclick = e => busy(e.currentTarget, exportOut, async () => {
+  const type = $('#export-format').value, ext = type === 'image/png' ? 'png' : 'jpg', dpi = +$('#export-dpi').value, name = base(exportFile.name);
+  const typed = $('#export-pages').value.trim();
+  const pages = typed && !/^all$/i.test(typed) ? [...new Set(parseRanges(typed, exportCount))] : Array.from({ length: exportCount }, (_, i) => i);
+  const task = openForDrawing(await loadPdfjs(), new Uint8Array(await exportFile.arrayBuffer())), src = await task.promise;
+  const entries = {}, digits = String(exportCount).length;
+  let single;
+  try {
+    for (const [i, p] of pages.entries()) {
+      status(exportOut, `Page ${i + 1} of ${pages.length}…`);
+      const canvas = await drawPage(await src.getPage(p + 1), dpi);
+      single = await encode(canvas, 1, type, 0.9);
+      canvas.width = 0; // frees the memory before the next page
+      entries[`${name}-page-${String(p + 1).padStart(digits, '0')}.${ext}`] = new Uint8Array(await single.arrayBuffer());
+    }
+  } finally { await task.destroy(); }
+  if (pages.length === 1) return result(exportOut, single, Object.keys(entries)[0], `1 image, ${size(single.size)}.`);
+  const blob = new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' });
+  result(exportOut, blob, `${name}-images.zip`, `${pages.length} images in a ZIP, ${size(blob.size)}.`);
 });

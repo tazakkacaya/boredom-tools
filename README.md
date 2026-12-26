@@ -1,5 +1,6 @@
 # Boredom Tools
 
+Compress, organize, merge, split, watermark and sign PDFs, and convert between PDF and images.
 Static site. All processing happens in the browser.
 
 ## Run on your computer
