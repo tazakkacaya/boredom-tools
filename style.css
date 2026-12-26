@@ -17,9 +17,9 @@ svg { width:1.9rem; height:1.7rem; flex:none; fill:var(--paper); stroke:currentC
 .window { background:var(--paper); border:var(--line); border-radius:18px; box-shadow:18px 18px 0 var(--ink); overflow:hidden; animation:pop .16s steps(4) }
 @keyframes pop { from { scale:.8; opacity:0 } }
 @media (prefers-reduced-motion:reduce) { .window, .mini { animation:none } }
-/* Wallpaper logo: ink block with white letters and a thin white edge, so it reads on any color. */
-.logo { position:absolute; width:min(48rem,100% - 15rem); height:auto; left:calc(50% - 5rem); top:50%; translate:-50% -50%; pointer-events:none }
-.app { --w:min(68rem,100% - 13.5rem); --h:min(46rem,100% - 6rem); position:absolute; width:var(--w); height:var(--h); left:calc((100% - 10rem - var(--w))/2); top:calc((100% - var(--h))/2 - .5rem); display:grid; grid-template:auto minmax(0,1fr)/17rem minmax(0,1fr) }
+/* Wallpaper logo in the corner; the window leaves room below so it is never cut off: ink block with white letters and a thin white edge, so it reads on any color. */
+.logo { position:absolute; left:1.5rem; bottom:.8rem; width:13.5rem; height:auto; pointer-events:none }
+.app { --w:min(68rem,100% - 13.5rem); --h:min(46rem,100% - 10.5rem); position:absolute; width:var(--w); height:var(--h); left:calc((100% - 10rem - var(--w))/2); top:1.5rem; display:grid; grid-template:auto minmax(0,1fr)/17rem minmax(0,1fr) }
 .full { width:calc(100% - 2.6rem); height:calc(100% - 2.6rem); left:.8rem; top:.8rem; translate:none !important; box-shadow:10px 10px 0 var(--ink) }
 .app:not(.full) .titlebar, .palette .titlebar { cursor:grab; touch-action:none }
 .moving .titlebar { cursor:grabbing !important }
@@ -223,8 +223,9 @@ input:disabled { border-style:dashed; color:var(--soft) }
 ::-webkit-scrollbar-thumb { background:var(--dots),var(--paper); border:3px solid var(--ink) }
 
 @media (max-width:62rem) {
-  .desk { height:auto; min-height:100dvh; overflow:visible; padding:1.25rem 1.6rem 1.6rem 1rem; display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; align-content:start }
-  .logo { position:fixed; width:min(34rem,82vw); left:50% }
+  .desk { height:auto; min-height:100dvh; overflow:visible; padding:1.25rem 1.6rem 1.6rem 1rem; display:flex; flex-direction:column; gap:2rem }
+  .logo { position:static; order:9; width:12rem; margin-top:auto }
+  .desk:has(.mini:not([hidden])) .logo { margin-bottom:5rem }
   .app, .shortcuts { z-index:1 }
   .app, .full { position:relative; left:auto; top:auto; width:auto; height:auto; grid-template:auto auto auto/minmax(0,1fr); overflow:visible; translate:none !important; box-shadow:8px 8px 0 var(--ink) }
   .app .titlebar { cursor:default !important; touch-action:auto !important }
