@@ -87,6 +87,7 @@ export const MAX = 30, LEVELS = Array.from({ length: MAX }, (_, n) => Math.round
 export const levelAt = xp => LEVELS.filter(n => xp >= n).length;
 export const level = () => levelAt(tank.xp);
 const PAY = { visit: [10, 1], feed: [5, 2], care: [5, 1], grown: [2, 5], plant: [1, 5] }; // points, and how often a day they count
+export const BOUGHT = .7; // how far grown animals and plants from the shop are
 export const POINTS = { goal: 10, kind: 5, color: 10, life: 10, stage: 5 }, LEVEL_PAY = 3;
 // Everything that opens at one level, by name.
 export const opensAt = n => [
