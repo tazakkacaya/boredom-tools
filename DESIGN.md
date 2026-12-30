@@ -24,7 +24,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 - Use one ink on paper and no accent color, so controls work on any wallpaper (inferred).
 - Errors are paper text on an ink block, so they stand out without a new color (inferred).
 - Watermark, pen and QR colors belong to the user's file. Do not use them in the interface.
-- The aquarium has two looks: pastel, which it starts with, and pure ink and paper, with shades made of dots. The pastels live in `tank-art.js` and stay inside the tank and its pictures.
+- The aquarium has two looks: pastel, which it starts with, and pure ink and paper, with shades made of dots. The pastels live in the `art-*.js` files and stay inside the tank and its pictures.
 - The BOREDOMS logo is a black (`--ink`) block with white letters at the bottom left, so it contrasts with every wallpaper (owner). The favicon matches boredoms.id (owner).
 
 ## Type
@@ -78,13 +78,13 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Animals are happy with enough of their own kind in the same tank, following their real habits, and then make half again as many bubbles.
 - Animals have a character (`TRAITS`) and notice each other, after real behaviour (owner): tetras school and avoid angelfish, corydoras nudge each other, bettas flare at long-tailed guppies, skirt tetras nip long fins, shrimp graze on wood and hide from large fish. Tapping one says what it is doing. Nothing gets hurt.
 - Wild visitors come while you are away, about one every 8 hours, and wait until you answer. A rare one stays for one hour a day, at a time shown in the book.
-- One new animal in 12 is a real color variety, such as an albino, and makes double bubbles (owner: no dark shadows). `VARIETY` in `tank-art.js` lists them. Ember tetras, Endlers, panda corydoras and Sulawesi shrimp have none.
+- One new animal in 12 is a real color variety, such as an albino, and makes double bubbles (owner: no dark shadows). `VARIETY` in the `art-*.js` files lists them. Ember tetras, Endlers, panda corydoras and Sulawesi shrimp have none.
 - Decor is natural stone and wood (owner: no castle). Every plant and piece comes in 6 shapes and 5 sizes, both free to change at any time (owner). See `SHAPES` and `SCALES`.
 - Five plants float: `FLOATS`. Their roots hang from the surface, and shy fish and bettas rest in their shade.
 - There are six foods (`FOODS`). Feeding is shared by all tanks. The fans of a food grow twice as much from it, bottom food sinks, and flakes are always free, so nobody can run out.
 - By night (18:00 to 6:00) the tank goes dark, and a lamp button appears.
-- Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). See `LOOK` in `tank-art.js`. The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
-- `tank-art.js` computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
+- Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). See `LOOK` in the `art-*.js` files. The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
+- the `art-*.js` files computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
 - One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
 - Shrimp sizes follow real ones, measured against the 4 cm neon tetra, and their backs are nearly straight (owner).
 - Playtest is a separate free tank that starts with every kind fully grown, where each feeding is a day of growth (owner). Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.

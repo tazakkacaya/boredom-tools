@@ -1,6 +1,8 @@
 // A small idle game: freshwater tanks that grow in real time, also while the site is closed. Nothing in them can die.
 import { FAMILIES, FISH } from './fish-facts.js';
-import { COLOR, fishLong, fishShape, FLOATS, mix, PASTELS, plantShape, rockShape, SCALES, SHAPES, tone, VARIETY } from './tank-art.js';
+import { COLOR, mix, PASTELS, tone } from './art-core.js';
+import { fishLong, fishShape, VARIETY } from './art-fish.js';
+import { FLOATS, plantShape, rockShape, SCALES, SHAPES } from './art-plants.js';
 
 const $ = s => document.querySelector(s);
 const TOP = 24, HOUR = 36e5;
@@ -97,7 +99,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tank)); canS
 const load = () => { try { const text = localStorage.getItem(KEY); return text ? read(text) : null; } catch { return null; } };
 
 const spec = i => FISH[i.kind] ?? GROUPS[i.group].kinds[i.kind];
-const named = i => i.special ? VARIETY[i.kind].name : spec(i).name;
+const named = i => i.special ? VARIETY[i.kind][i.special - 1].name : spec(i).name;
 const part = i => Math.min(1, i.grown / GROUPS[i.group].hours);
 const stage = i => part(i) < 1 / 3 ? 0 : part(i) < 1 ? 1 : 2;
 const here = () => tank.items.filter(i => i.tank === tank.at);
@@ -636,7 +638,7 @@ export function setupAquarium() {
       const food = Object.entries(FOODS).filter(([k]) => loves(kind, k)).map(([, v], k) => k ? v.name.toLowerCase() : v.name).join(' and ');
       add('Species', f.species); add('Comes from', f.from); add('Size', f.size); add('Personality', f.nature); add('With others', f.others); if (food) add('Favorite food', food); add('Good to know', f.fact);
       add('In your tank', `${f.group === 1 ? 'Happy as the only one of its kind.' : `Happy when at least ${f.group} live together.`} Happy ones make half again as many bubbles. An adult needs ${plural(f.room, 'litre')}.${tank.river[kind] ? ` You released ${tank.river[kind]}.` : ''}`);
-      if (own(VARIETY, kind)) add('Color variety', known === 2 ? `${VARIETY[kind].name}. It makes double bubbles.` : 'Not found yet. One new arrival in 12 has a different look, and makes double bubbles.');
+      if (own(VARIETY, kind)) add('Color variety', known === 2 ? `${VARIETY[kind][0].name}. It makes double bubbles.` : 'Not found yet. One new arrival in 12 has a different look, and makes double bubbles.');
     } else add('How to find it', f.shop ? `It is in the shop for ${plural(f.price, 'bubble')}.` : f.family === 'rare' ? 'It visits for one hour, on one day out of three.' : 'It may come by while you are away.');
     const looks = make('div', '', 'fish-looks');
     for (const special of known === 2 ? [false, true] : [false]) looks.append(picture(portrait(kind, special, 140, 120), { unknown: !known, w: 144, h: 124 }));
