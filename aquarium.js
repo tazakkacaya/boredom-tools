@@ -74,6 +74,24 @@ export function setupAquarium() {
   const scene = makeScene(view, { follow: friend, spot: () => reached('spot') }), st = scene.state;
   const T = () => R.tank;
 
+  /* ----- the bell ----- */
+  const bell = $('#aqua-bell'), panel = $('#aqua-news'), listed_ = $('#aqua-log');
+  function bell_() {
+    const n = T().log.filter(e => e.at > T().read).length + (R.visitor() ? 1 : 0), mark = bell.querySelector('b');
+    mark.hidden = !n; mark.textContent = n > 9 ? '9+' : n; label(bell, n ? `News: ${n} new` : 'News'); $('#tank-mini-status').textContent = n ? `${plural(n, 'new note')}` : `${plural(count('fish'), 'animal')} in tank ${T().at + 1}`;
+  }
+  const clock = at => { const d = new Date(at), same = d.toDateString() === new Date().toDateString(); return same ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('en', { day: 'numeric', month: 'short' }); };
+  function list() {
+    listed_.replaceChildren(...T().log.map(e => { const li = make('li', '', e.at > opened ? 'new' : ''); li.append(make('time', clock(e.at)), make('span', e.text)); return li; }));
+    $('#aqua-none').hidden = !!T().log.length || !call.hidden;
+  }
+  let opened = 0; // what was new when the list was opened stays marked while it is open
+  function newsPanel(on) {
+    if (panel.hidden === !on) return; panel.hidden = !on; bell.setAttribute('aria-expanded', on); if (on) { opened = T().read; T().read = Date.now(); R.save(); list(); panel.scrollTop = 0; } bell_();
+  }
+  bell.onclick = () => newsPanel(panel.hidden);
+  win.addEventListener('pointerdown', e => { if (!panel.hidden && !panel.contains(e.target) && !bell.contains(e.target)) newsPanel(false); });
+
   /* ----- messages ----- */
   // Messages stand under the tank and fade by themselves. One with Undo stays longer, and none fades while it is in use.
   // News that can wait, such as trophies, stands in line until the message before it is gone.
@@ -81,7 +99,9 @@ export function setupAquarium() {
   const line = [], next = () => { if (line.length && isOpen) tell(line.shift()); };
   const hush = () => { if (note.matches(':hover, :focus-within') && !undo.hidden) fade = setTimeout(hush, 2000); else { note.classList.add('gone'); undo.hidden = true; fade = setTimeout(() => { say.textContent = ''; bits(); next(); }, 300); } };
   const tell = (text, canUndo = false) => { say.textContent = text; undo.hidden = !canUndo; if (!canUndo) removed = null; clearTimeout(fade); note.classList.remove('gone'); bits(); if (text) fade = setTimeout(hush, canUndo ? 15000 : 4000 + text.length * 45); else next(); };
-  const news = text => { if (line.length < 6) line.push(text); if (!say.textContent) next(); };
+  // News also goes into the list behind the bell, so nothing is missed.
+  const log = text => { const t = T(); t.log.unshift({ at: Date.now(), text }); t.log.length = Math.min(30, t.log.length); if (!panel.hidden) list(); bell_(); };
+  const news = text => { log(text); if (line.length < 6) line.push(text); if (!say.textContent) next(); };
   // Points are quiet: only a new level is worth a message.
   function levelUp() {
     const now = level(), open_ = [];
@@ -130,7 +150,7 @@ export function setupAquarium() {
     lamp.hidden = false; label(lamp, R.lampOn() ? 'Switch the lamp off (L)' : 'Switch the lamp on (L)'); lamp.setAttribute('aria-pressed', R.lampOn());
     for (const b of main.children) b.setAttribute('aria-expanded', b.dataset.open === (page ?? open));
     const done = t.goals.filter(g => g.done).length; goals.textContent = `Goals: ${done} of ${t.goals.length} done`; goals.setAttribute('aria-expanded', open === 'goals' && !page);
-    bits(); visit();
+    bits(); visit(); bell_();
   }
   // The line under the tank: what the hand holds or the goals, and a message.
   const goals = $('#aqua-goals'), HELD = { cut: ['cut', 'scissors'], sponge: ['sponge', 'sponge'], hand: ['hand', 'calling hand'] };
@@ -154,12 +174,14 @@ export function setupAquarium() {
     if (by > 1 || r.top < roof - 1 && pinned) (own ? box : window).scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' }); else if (!pinned && s.top < 0) stage.scrollIntoView({ block: 'start' });
   }
   function take(it) { const same = tool && tool.is === it.is && tool.food === it.food; putAway(false); if (!same) tool = it; st.mark = holds('cut') ? new Set(here().filter(trimmable).map(i => i.id)) : null; render(); run(); if (!same) reveal(); return !same; }
+  // Minimized, the tank lives on in a small box in the corner.
+  let box_ = null; const pip = () => { if (!box_) return; if (box_.width !== view.width || box_.height !== view.height) { box_.width = view.width; box_.height = view.height; } box_.getContext('2d').drawImage(view, 0, 0); };
   const run = () => { if (!ticking) ticking = requestAnimationFrame(loop); if (paused) scene.draw(); };
   // Twelve pictures a second suits the pixel look and leaves the computer alone.
   function loop(now) {
     ticking = 0;
     if (!isOpen || paused || page) return;
-    if (now - drawnAt > 80) { drawnAt = now; scene.step(); scene.draw(); if (++beat % 5 === 0) watch(); if (st.pick && !near.hidden) beside(); if (beat % 40 === 0 && (open === 'tools' && toolTab === 'care' || open === 'goals') && !tray.contains(document.activeElement)) render(); }
+    if (now - drawnAt > 80) { drawnAt = now; scene.step(); scene.draw(); pip(); if (++beat % 5 === 0) watch(); if (st.pick && !near.hidden) beside(); if (beat % 40 === 0 && (open === 'tools' && toolTab === 'care' || open === 'goals') && !tray.contains(document.activeElement)) render(); }
     ticking = requestAnimationFrame(loop);
   }
   // Every tank pixel covers a whole number of screen pixels, so the picture stays sharp.
@@ -170,8 +192,9 @@ export function setupAquarium() {
     const room = frame.clientWidth - 3; // its padding, which leaves space for the border
     if (room <= 0) return;
     const least = Math.ceil(dots * .66), most = Math.max(least, Math.floor((innerHeight - 238) * dots / S.h)), scale = Math.min(most, Math.max(least, Math.floor(room * dots / S.w))) / dots;
-    scene.resize(Math.max(at ? S.w : 200, Math.min(Math.round(S.w * 1.6), Math.floor(room / scale))), S.h);
-    view.style.width = `${scene.W * scale}px`; view.style.height = `${S.h * scale}px`; win.style.setProperty('--tall', `${S.h * scale + 3}px`);
+    const high = win.classList.contains('full') ? Math.max(S.h, Math.min(Math.round(S.h * 1.6), Math.floor((innerHeight - (win.classList.contains('pin') ? 430 : 238)) / scale))) : S.h; // room for an open tray
+    scene.resize(Math.max(at ? S.w : 200, Math.min(Math.round(S.w * (high > S.h ? 2.4 : 1.6)), Math.floor(room / scale))), high);
+    view.style.width = `${scene.W * scale}px`; view.style.height = `${high * scale}px`; win.style.setProperty('--tall', `${high * scale + 3}px`);
     if (isOpen) scene.draw();
   }
   new ResizeObserver(fit).observe(frame);
@@ -188,7 +211,7 @@ export function setupAquarium() {
   const row_ = () => inner.querySelector('.strip');
   function render() {
     const had = tray.contains(document.activeElement);
-    tray.hidden = !open || !!page; win.classList.toggle('pin', !tray.hidden);
+    tray.hidden = !open || !!page; const pinned_ = win.classList.contains('pin'); if (win.classList.toggle('pin', !tray.hidden) !== pinned_ && win.classList.contains('full')) fit();
     if (!tray.hidden) {
       const from = row_()?.scrollLeft ?? 0, at = `${open}/${cat}/${toolTab}/${open === 'pick' ? st.pick : ''}`, held = item?.kind ?? '', moved = inner.dataset.held !== held, same = inner.dataset.at === at, [head, ...body] = TRAYS[open]();
       top.replaceChildren(...[head].flat(), close()); inner.replaceChildren(...body); inner.dataset.at = at; inner.dataset.held = held; if (!same || moved) setTimeout(reveal);
@@ -212,12 +235,12 @@ export function setupAquarium() {
   }
   function shut() {
     const was = open;
-    if (open === 'pick') { st.pick = null; open = before; before = null; } else if (item) item = null; else open = null;
+    if (open === 'pick') { st.pick = null; open = before; before = null; } else { putAway(false); open = null; }
     render(); run();
     if (!open) (main.querySelector(`[data-open=${was}]`) ?? main.children[0]).focus({ preventScroll: true }); else top.querySelector('button')?.focus({ preventScroll: true });
   }
   for (const b of main.children) b.onclick = () => {
-    const to = b.dataset.open; if (item || to !== 'tools' && to !== 'feed') putAway(false); st.pick = null; before = null; moving = null;
+    const to = b.dataset.open; putAway(false); st.pick = null; before = null; moving = null;
     if (to === 'book' || to === 'shelf') return go(page === to ? null : to);
     const was = page ? null : open; if (page) go(null); open = was === to ? null : to; toolTab = 'care'; render(); run();
   };
@@ -282,18 +305,18 @@ export function setupAquarium() {
   const SORTS = ['kind', 'age', 'mood', 'family'];
   const rank = i => i.carry ? 4 : F.eggsOf(i) ? 3 : F.ready(i) ? 2 : F.wayOf(i.kind) ? 1 : 0;
   function toolsTray() {
-    const all = here(), head = tabs({ care: 'Tools', mine: 'Who lives here' }, toolTab, k => { toolTab = k; });
+    const all = here(), head = tabs({ care: 'Tools', mine: 'Who lives here' }, toolTab, k => { toolTab = k; if (tool) putAway(false); });
     if (toolTab === 'mine') {
-      if (!all.length) return [head, make('p', 'This tank is empty. Press Shop to put something in.', 'one')];
+      const all = here().filter(i => i.group === 'fish'); if (!all.length) return [head, make('p', 'No animals live here yet. Press Shop to add some.', 'one')];
       const sort = button(() => { order = (order + 1) % SORTS.length; render(); top.querySelector('.sort').focus({ preventScroll: true }); }, 'flat sort', `Sorted by ${SORTS[order]}`), feel = i => R.happy(i) ? 'Happy' : FISH[i.kind].group === 1 ? 'Wants to be alone' : `Wants ${FISH[i.kind].group - R.company(i)} more`;
       if (order) { // one tile for every animal
-        const fish = all.filter(i => i.group === 'fish').sort((a, b) => order === 1 ? a.born - b.born : order === 2 ? R.happy(a) - R.happy(b) || a.trust - b.trust : rank(b) - rank(a));
+        const fish = all.sort((a, b) => order === 1 ? a.born - b.born : order === 2 ? R.happy(a) - R.happy(b) || a.trust - b.trust : rank(b) - rank(a));
         const [some_, turn_] = pages('mine', fish, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(i => { const b = button(() => choose(i, true), '', picture(portrait(i.kind, i.special)), make('span', `${i.called || named(i)} ${i.sex ? '♀' : '♂'}`), small(order === 1 ? `${years(i)} old` : order === 2 ? feel(i) : i.carry ? 'Expecting' : F.eggsOf(i) ? 'Has eggs' : F.ready(i) ? 'Ready to breed' : F.wayOf(i.kind) ? i.rest > Date.now() ? 'Resting' : 'Not ready yet' : 'Does not breed')); b.dataset.kind = i.kind; return b; }), colsTray())];
       }
-      const kinds = [...new Set(all.map(i => i.kind))], some = kinds.map(k => all.filter(i => i.kind === k)).sort((a, b) => ['fish', 'plant', 'rock'].indexOf(a[0].group) - ['fish', 'plant', 'rock'].indexOf(b[0].group));
+      const kinds = [...new Set(all.map(i => i.kind))], some = kinds.map(k => all.filter(i => i.kind === k));
       const [some_, turn_] = pages('mine', some, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(same => {
-        const i = same[0], grown = same.filter(o => part(o) === 1).length;
-        const b = button(() => { const at = same.findIndex(o => o.id === st.pick); choose(same[(at + 1) % same.length], true); }, '', picture(thumb(i.group, i.kind, 94, 70, i.shape)), make('span', `${spec(i).name}${same.length > 1 ? ` × ${same.length}` : ''}`), small(i.group === 'fish' ? feel(i) : i.group === 'plant' ? grown === same.length ? 'Grown' : 'Growing' : ''));
+        const i = same[0];
+        const b = button(() => { const at = same.findIndex(o => o.id === st.pick); choose(same[(at + 1) % same.length], true); }, '', picture(portrait(i.kind, i.special)), make('span', `${spec(i).name}${same.length > 1 ? ` × ${same.length}` : ''}`), small(feel(i)));
         b.dataset.kind = i.kind; return b;
       }), colsTray())];
     }
@@ -621,10 +644,11 @@ export function setupAquarium() {
   let called = '';
   function visit() {
     const v = R.visitor(), key = v ? `${v.kind}${v.special}${v.rare ? 'r' : ''}` : '';
-    call.hidden = !v || !!page;
+    call.hidden = !v;
     if (key === called) return;
     called = key; scene.forget(-1); scene.forget(-2);
     if (v) $('#aqua-caller').textContent = v.rare ? `A rare visitor: ${R.nameOf(v.kind, v.special)}. It stays until ${String(R.rareToday().hour + 1).padStart(2, '0')}:00.` : `A wild visitor: ${R.nameOf(v.kind, v.special)}.`;
+    if (!panel.hidden) list(); bell_();
   }
   function answer(keep, e) {
     const v = R.visitor(), t = T();
@@ -633,8 +657,8 @@ export function setupAquarium() {
     if (v.rare) t.met = R.rareToday().day; else t.guest = null;
     let text = `${R.nameOf(v.kind, v.special)} swam away.`;
     if (keep) { const [i, bonus] = welcome(v.kind, v.special ?? 0, 48, true); R.bump('guests'); check(); scene.adopt(v.rare ? -2 : -1, i.id); text = `${named(i)} is staying.${bonus}`; }
-    R.save(); render(); run(); tell(text);
-    if (!e.detail) main.children[0].focus();
+    log(text); T().read = Date.now(); R.save(); render(); run(); tell(text);
+    if (!e.detail) bell.focus();
   }
   $('#aqua-keep').onclick = e => answer(true, e);
   $('#aqua-go').onclick = e => answer(false, e);
@@ -656,6 +680,7 @@ export function setupAquarium() {
   // An animal that reached old age gets a quiet goodbye, and a place in the book.
   function farewell(dead, first = '') {
     if (!dead.length) return first && tell(first);
+    for (const i of dead.slice(0, 5)) log(`${i.called || named(i)} died of old age, after ${Math.max(1, Math.round(R.span(i)))} good years.`);
     const i = dead[0], name = i.called || named(i);
     tell(`${first ? `${first} ` : ''}${dead.length === 1 ? `${name} died of old age, after ${Math.max(1, Math.round(R.span(i)))} good years` : `${name} and ${plural(dead.length - 1, 'other')} died of old age`}. You can remember ${dead.length === 1 ? 'it' : 'them'} in the book.`); levelUp();
   }
@@ -823,7 +848,7 @@ export function setupAquarium() {
     Delete: () => { const i = chosen(); if (i && i.group !== 'fish') stash(i, { detail: 0 }); }, Backspace: () => ACTS.Delete(),
   };
   document.addEventListener('keydown', e => {
-    if (!isOpen || !T().keys || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(':popover-open')) return;
+    if (!isOpen || win.hidden || !T().keys || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(':popover-open')) return;
     const on = document.activeElement; if (on && on !== document.body && !win.contains(on) || on?.matches('input:not([type=checkbox]), textarea, select, [contenteditable]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, tiles = /^[1-9]$/.test(k) && [...(page ? leaf : inner).querySelectorAll('.paged > button, .tiles > button, .strip.all > button, .board > button')][k - 1];
     if (tiles) tiles.click(); else if (OPENS[k]) { if (e.repeat) return; main.querySelector(`[data-open=${OPENS[k]}]`).click(); } else if (ACTS[k]) { if (e.repeat && !['+', '=', '-', '[', ']', 'n'].includes(k)) return; ACTS[k](); } else return;
@@ -853,9 +878,9 @@ export function setupAquarium() {
       if (away >= 1) news.push(`Everything grew while you were away for ${wait(away, Math.floor)}.`);
       if (Math.floor(earned)) news.push(`Your fish made ${plural(Math.floor(earned), 'bubble')}.`);
       if (gift) news.push(`Daily gift: ${gift} bubbles.`);
-      if (v) news.push(v.rare ? 'A rare visitor is here.' : 'A wild visitor came by.');
+      if (v) news.push(`${v.rare ? 'A rare visitor is here' : 'A wild visitor came by'}: ${plain(R.nameOf(v.kind, v.special))}. Press the bell to keep it.`);
       if (w === 2) news.push('The water needs a change.');
-      tell(news.join(' ') || 'Welcome back.');
+      if (away >= 1 && news.length) log(news.filter(n => !n.includes('the bell')).join(' ')); tell(news.join(' ') || 'Welcome back.');
     }
     families(happened);
     if (!R.canSave) tell('This browser blocks saving, so your tanks will be gone when you close the page.');
@@ -869,7 +894,9 @@ export function setupAquarium() {
   return {
     open() { if (isOpen) return; isOpen = true; arrive(); fit(); render(); run(); },
     // Escape closes the smallest open thing first. False means nothing was open.
-    back() { if (page) $('#aqua-back').click(); else if (tool || item) putAway(); else if (open) shut(); else if (st.pick) { drop(); view.focus({ preventScroll: true }); } else return false; return true; },
-    close() { if (!isOpen) return; if (page) go(null); putAway(false); isOpen = false; line.length = 0; tip.hidden = true; R.advance(false); R.save(); },
+    back() { if (!panel.hidden) { newsPanel(false); bell.focus({ preventScroll: true }); } else if (page) $('#aqua-back').click(); else if (tool || item) putAway(); else if (open) shut(); else if (st.pick) { drop(); view.focus({ preventScroll: true }); } else return false; return true; },
+    // canvas: where the small box shows the tank. null: back to the window.
+    shrink(canvas) { newsPanel(false); if (page) go(null); putAway(false); st.pick = null; open = before = null; render(); box_ = canvas; if (canvas) { scene.draw(true); pip(); } run(); }, fit,
+    close() { if (!isOpen) return; newsPanel(false); box_ = null; if (page) go(null); putAway(false); isOpen = false; line.length = 0; tip.hidden = true; R.advance(false); R.save(); },
   };
 }

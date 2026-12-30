@@ -67,7 +67,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 2. Changing any input or setting clears the old result, so nobody downloads a file made with old settings.
 3. Touch targets are at least 44x44px on touch screens. A small drawing may have a larger invisible hit area.
 4. Dropdown lists are custom, so they match the rest of the interface (owner). Keep the real `<select>` as the value source and keep arrow, Home, End, Enter, Escape and letter keys working.
-5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost. In the aquarium it puts away what is held, closes the tray, then clears the selection, then closes the window, which loses nothing because the tank saves itself.
+5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost. In the aquarium it puts away what is held, closes the news list or the tray, then clears the selection, then closes the window, which loses nothing because the tank saves itself.
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
@@ -87,6 +87,10 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Long lists come in pages (owner): up to 9 tiles in the tray, as many as fit in the book. Arrows, a swipe, the wheel or `[` and `]` turn them. Do not add rows that scroll sideways.
 - Shapes are chosen from six pictures (owner). The wheel changes the size.
 - Single-key shortcuts work only while the window is in use, never while typing, and More lists them and can switch them off. Add new ones to `KEYS`.
+- The bell at the top right keeps the last 30 pieces of news and the visitor with its two buttons (owner). `news()` and `log()` fill it, and the badge counts what is unread.
+- Minimized, the living tank goes on in a box in the bottom right corner (owner). Full size gives the tank the whole desktop.
+- Fish turn by getting narrow and long again (`turning`), and never tilt their nose up or down (owner). Plecos stay on the floor or climb the side glass.
+- Opening another menu, or closing the tray, puts away what is held (owner). Who lives here lists animals only.
 - Food, scissors, sponge, the calling hand, and everything from the shop and the backpack are held, and every tap uses or places one until they are put away (owner). Animals are bought this way too: tap the water and one appears there. Choosing one does nothing by itself.
 - Plants and decor taken out of a tank go to the backpack, and placing them again is free (owner). Their buttons stand beside them, not in the tray.
 - `tank-family.js` holds breeding and baby plants. A pair starts by itself when its checklist is met (owner). Live young and carried eggs take 3 days, laid eggs 1 to 2, then the parents rest a week. Other fish may eat eggs, never babies. Breeding waits when a tank is full, and each tank can switch it off.

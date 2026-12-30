@@ -312,8 +312,11 @@ qrWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat && !e.isComposing &
 // The aquarium saves itself, so it only needs Close. #tank in the address opens it directly.
 const tankWin = $('#aquarium'), tankIcon = $('#open-aquarium'), aquarium = setupAquarium();
 const keepTank = on => { try { on ? sessionStorage.setItem('tank', '1') : sessionStorage.removeItem('tank'); } catch { /* storage blocked: it stays closed after a reload */ } };
+const tankMini = $('#tank-mini'), tankMax = $('#aqua-max');
 function openTank() {
+  const was = !tankMini.hidden; tankIcon.classList.remove('minimized');
   show(tankWin, tankIcon, true);
+  if (was) { fly(tankWin, tankMini, false).catch(() => {}); aquarium.shrink(null); tankMini.hidden = true; }
   aquarium.open(); keepTank(true);
   if (!floating.matches) scrollTo(0, 0);
 }
@@ -324,6 +327,13 @@ function closeTank() {
 }
 tankIcon.onclick = $('#menu-aquarium').onclick = () => { openTank(); $('#aqua-main button').focus({ preventScroll: true }); };
 $('#aqua-close').onclick = closeTank;
+// Minimized, the living tank goes on in a small box in the corner.
+$('#aqua-min').onclick = () => {
+  tankIcon.classList.add('minimized'); aquarium.shrink($('#tank-pip')); tankMini.hidden = false; tankMini.focus({ preventScroll: true });
+  fly(tankWin, tankMini, true).then(() => show(tankWin, tankIcon, false), () => {});
+};
+tankMini.onclick = () => { openTank(); $('#aqua-min').focus({ preventScroll: true }); };
+tankMax.onclick = () => { const on = tankWin.classList.toggle('full'); tankMax.setAttribute('aria-pressed', on); tankMax.title = on ? 'Smaller size' : 'Full size'; tankMax.setAttribute('aria-label', tankMax.title); aquarium.fit(); };
 tankWin.tabIndex = -1;
 tankWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat && !aquarium.back()) closeTank(); };
 let hadTank = false;
