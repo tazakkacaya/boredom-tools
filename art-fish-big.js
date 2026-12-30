@@ -115,7 +115,7 @@ function draw(s, L, frame, color, state) {
 const scaleMark = c => hue(c) > N && hue(c) <= 2 * N ? c : darker(c);
 
 /* ---------- goldfish ---------- */
-const gold = { long: 116, body: .76, scales: .045, gill: .78, fin: 'peach', bend: .04, flow: .06, jag: .04,
+const gold = { long: 128, body: .76, scales: .045, gill: .78, fin: 'peach', bend: .04, flow: .06, jag: .04,
   up: [[0, .056], [.12, .064], [.35, .115], [.58, .15], [.76, .135], [.9, .092], [.97, .054], [1, 0]], down: [[0, .056], [.12, .064], [.35, .12], [.56, .148], [.76, .128], [.9, .088], [.97, .054], [1, 0]],
   tail: [[.25, -.17], [.28, -.14], [.23, -.07], [.15, 0], [.23, .07], [.28, .14], [.25, .17]],
   top: [{ a: .68, b: .2, edge: [[.61, .1], [.52, .115], [.38, .08], [.24, .065], [.12, .065], [.12, .035]] }],
@@ -124,7 +124,7 @@ const gold = { long: 116, body: .76, scales: .045, gill: .78, fin: 'peach', bend
   mark: p => p.v > .5 ? pale('cream') : p.v > .3 ? dither(p, .5, pale('peach'), pale('cream')) : p.v < -.2 ? ink2(p, 'orange', .35) : dither(p, .5, pale('orange'), pale('peach')) };
 // A paper color that gets a few ink dots in black and white.
 const ink2 = (p, name, dark) => E(tone(p.x, p.y, dark), name);
-const egg = { ...gold, farFin: 'orange', long: 98, body: .6, gill: .76, bend: .045, jag: .07, flow: .08, scales: .055,
+const egg = { ...gold, farFin: 'orange', long: 114, body: .6, gill: .76, bend: .045, jag: .07, flow: .08, scales: .055,
   up: [[0, .055], [.12, .075], [.35, .165], [.56, .2], [.74, .168], [.88, .112], [.97, .058], [1, 0]], down: [[0, .055], [.12, .085], [.34, .2], [.54, .232], [.74, .182], [.88, .114], [.97, .06], [1, 0]],
   far: [[.28, -.3], [.36, -.27], [.36, -.17], [.27, -.06], [.33, .04], [.35, .12], [.27, .16]],
   tail: [[.33, -.16], [.41, -.1], [.4, 0], [.29, .08], [.38, .19], [.37, .29], [.27, .32]],
@@ -132,7 +132,7 @@ const egg = { ...gold, farFin: 'orange', long: 98, body: .6, gill: .76, bend: .0
   back: [{ a: .3, b: .16, edge: [[.14, .1], [.04, .13], [0, .08], [.06, .03]] }],
   low: [{ a: .58, b: .46, edge: [[.46, .13], [.38, .15], [.32, .1], [.38, .02]] }, { a: .3, b: .14, edge: [[.18, .13], [.08, .17], [.02, .1], [.08, .02]] }],
   side: { u: .7, v: .42, len: .15, wide: .42, turn: .55 }, eye: { u: .875, v: -.16, r: .02, rim: 'gold' } };
-const oranda = { ...egg, long: 112, body: .56, fin: 'peach', flow: .1, wen: 'orange',
+const oranda = { ...egg, long: 132, body: .56, fin: 'peach', flow: .1, wen: 'orange',
   up: [[0, .05], [.12, .068], [.35, .15], [.58, .18], [.78, .152], [.92, .1], [.985, .045], [1, 0]], down: [[0, .05], [.12, .076], [.35, .176], [.56, .2], [.78, .154], [.92, .094], [.985, .045], [1, 0]],
   far: [[.28, -.26], [.37, -.23], [.4, -.12], [.3, -.03], [.39, .08], [.4, .16], [.32, .2]],
   tail: [[.3, -.15], [.4, -.09], [.42, .02], [.3, .09], [.39, .2], [.37, .3], [.25, .34]],
@@ -146,14 +146,14 @@ const koi = (more, name) => p => { const k = p.L * .12; return cloud(p.x / k + 4
 const calicoFin = p => { const k = p.L * .045; return cloud(p.x / k, p.y / k, 11) > .74 ? ink('edge') : pale(p.q < .3 ? 'silver' : 'white'); };
 
 /* ---------- loaches ---------- */
-const kuhli = { long: 60, body: .9, eel: true, bend: .075, speed: 7.5, flow: .02, fin: 'peach', feeler: 'brown',
+const kuhli = { long: 82, body: .9, eel: true, bend: .075, speed: 7.5, flow: .02, fin: 'peach', feeler: 'brown',
   up: [[0, .036], [.2, .04], [.6, .045], [.85, .045], [.95, .036], [1, 0]], down: [[0, .036], [.2, .04], [.6, .045], [.85, .043], [.95, .032], [1, 0]],
   tail: [[.05, -.045], [.085, -.036], [.1, 0], [.085, .036], [.05, .045]],
   top: [{ a: .36, b: .28, edge: [[.31, .045], [.26, .045], [.25, .01]] }], low: [{ a: .24, b: .17, edge: [[.18, .04], [.14, .04], [.14, .01]] }, { a: .5, b: .46, edge: [[.45, .035], [.42, .03], [.44, .005]] }],
   side: { u: .83, v: .6, len: .07, wide: .35, turn: .6 }, eye: { u: .925, v: -.25, r: .014 }, whiskers: [[.99, .1, .035, .012], [.985, .5, .025, .035], [.96, .8, .008, .04]],
   mark: p => { const w = p.u * 9.4 + .2, k = abs(w % 1 - .5), wide = p.v < .1 ? .3 : .3 - (p.v - .1) * .34; return p.u > .9 ? abs(p.u - .925) < .022 ? ink('bark') : pale('gold+') : k < wide ? ink('bark') : pale(p.v > .35 ? 'cream' : 'gold'); } };
 const wedge = (p, at, top, low, lean = 0) => { const c = at + lean * p.v, w = lerp(top, low, (p.v + 1) / 2) / 2; return abs(p.u - c) < w; };
-const clown = { long: 100, body: .76, bend: .055, flow: .05, fin: 'red', gill: 0, feeler: 'orange-', jag: .03,
+const clown = { long: 122, body: .76, bend: .055, flow: .05, fin: 'red', gill: 0, feeler: 'orange-', jag: .03,
   up: [[0, .055], [.12, .065], [.35, .125], [.58, .165], [.78, .135], [.92, .075], [.98, .03], [1, 0]], down: [[0, .05], [.12, .058], [.35, .1], [.6, .115], [.8, .1], [.92, .07], [.98, .035], [1, 0]],
   tail: [[.27, -.19], [.3, -.155], [.22, -.07], [.13, 0], [.22, .07], [.3, .155], [.27, .19]],
   top: [{ a: .56, b: .36, edge: [[.44, .13], [.36, .135], [.31, .08], [.31, .02]], paint: p => p.q < .42 ? ink('coal') : pale('red') }],
@@ -161,7 +161,7 @@ const clown = { long: 100, body: .76, bend: .055, flow: .05, fin: 'red', gill: 0
   side: { u: .74, v: .65, len: .12, wide: .3, turn: .45, fin: 'red' }, eye: { u: .855, v: -.12, r: .02, clear: true }, mouth: { v: .5, len: .03, drop: .1 },
   whiskers: [[.99, .4, .035, .03], [.975, .7, .02, .05], [.95, .85, 0, .05]],
   mark: p => wedge(p, .845, .15, .07, -.01) || wedge(p, .53, .24, .05, .03) || wedge(p, .17, .24, .13, -.02) ? ink('coal') : p.v > .55 ? pale('yellow') : p.v < -.1 ? pale('orange') : dither(p, .5, pale('orange'), pale('gold')) };
-const yoyo = { ...clown, long: 72, body: .78, fin: 'silver', bend: .055, feeler: 'edge',
+const yoyo = { ...clown, long: 84, body: .78, fin: 'silver', bend: .055, feeler: 'edge',
   up: [[0, .055], [.12, .062], [.4, .1], [.62, .12], [.8, .105], [.92, .065], [.98, .028], [1, 0]], down: [[0, .05], [.12, .056], [.4, .085], [.62, .092], [.8, .085], [.92, .06], [.98, .03], [1, 0]],
   tail: [[.24, -.15], [.27, -.12], [.2, -.055], [.13, 0], [.2, .055], [.27, .12], [.24, .15]],
   top: [{ a: .56, b: .38, edge: [[.46, .12], [.38, .125], [.34, .075], [.34, .02]] }], low: [{ a: .5, b: .42, edge: [[.42, .09], [.36, .095], [.35, .055], [.39, .01]] }, { a: .25, b: .16, edge: [[.17, .085], [.11, .09], [.09, .05], [.12, .01]] }],
@@ -172,7 +172,7 @@ const yoyo = { ...clown, long: 72, body: .78, fin: 'silver', bend: .055, feeler:
 
 /* ---------- plecos ---------- */
 const sucker = { bend: .04, flow: .035, lips: .55, glow: false, jag: .05 };
-const bristle = { ...sucker, long: 72, body: .78, fin: 'brown', skin: ['brown', 'bark'], spot: 'cream', mouth: null,
+const bristle = { ...sucker, long: 92, body: .78, fin: 'brown', skin: ['brown', 'bark'], spot: 'cream', mouth: null,
   up: [[0, .045], [.12, .05], [.35, .09], [.6, .15], [.78, .155], [.92, .1], [.985, .035], [1, 0]], down: [[0, .035], [.12, .04], [.35, .055], [.6, .075], [.85, .075], [.95, .06], [1, 0]],
   tail: [[.22, -.14], [.26, -.11], [.23, -.03], [.22, .04], [.25, .12], [.21, .14]],
   top: [{ a: .66, b: .4, edge: [[.56, .19], [.45, .215], [.33, .17], [.26, .1], [.32, .03]] }, { a: .17, b: .12, edge: [[.11, .055], [.07, .05], [.09, .01]] }],
@@ -181,7 +181,7 @@ const bristle = { ...sucker, long: 72, body: .78, fin: 'brown', skin: ['brown', 
   whiskers: [[.93, -.75, .02, -.075, .5], [.965, -.6, .04, -.065, .5], [.99, -.3, .055, -.04, .5], [.995, .1, .055, -.005], [.89, -.88, 0, -.06], [.985, .5, .035, .03]], feeler: 'bark',
   mark: p => { const g = max(5, p.L * .085); return p.v > .72 ? pale(p.s.belly ?? 'tan') : dots(p.x + 60, p.y, g, g * .23) ? pale(p.s.spot) : E(tone(p.x, p.y, p.s.dark ?? .75), dither(p, .55 - p.v * .8, p.s.skin[0], p.s.skin[1])); },
   paint: p => { const g = max(4, p.L * .07); return dots(p.x + 60, p.y, g, g * .2) ? pale(p.s.spot) : E(p.s.dark === 0 ? 2 : 1, p.s.fin); } };
-const pleco = { ...sucker, long: 130, body: .77, fin: 'tan', skin: ['tan', 'bark', 'brown-'],
+const pleco = { ...sucker, long: 196, body: .77, fin: 'tan', skin: ['tan', 'bark', 'brown-'],
   up: [[0, .038], [.12, .042], [.35, .07], [.6, .115], [.78, .12], [.91, .082], [.98, .03], [1, 0]], down: [[0, .03], [.12, .034], [.35, .045], [.6, .058], [.85, .06], [.95, .048], [1, 0]],
   tail: [[.2, -.145], [.25, -.125], [.2, -.03], [.19, .04], [.26, .13], [.22, .155]],
   top: [{ a: .68, b: .36, edge: [[.61, .2], [.52, .26], [.4, .25], [.29, .19], [.22, .1], [.28, .03]] }, { a: .15, b: .11, edge: [[.1, .045], [.06, .04], [.08, .008]] }],
@@ -189,7 +189,7 @@ const pleco = { ...sucker, long: 130, body: .77, fin: 'tan', skin: ['tan', 'bark
   side: { u: .73, v: .7, len: .19, wide: .26, turn: .28, flap: .07, paint: true }, eye: { u: .82, v: -.6, r: .0155, ring: 'cream' }, whiskers: [[.975, .7, .015, .04]], feeler: 'bark',
   mark: p => { const k = max(4, p.L * .062); return p.v > .72 ? pale('cream') : cells((p.x + 60) / k, p.y / k) > .2 ? ink(dither(p, .5 - p.v, 0, 1) ? p.s.skin[1] : p.s.skin[2]) : pale(p.s.skin[0]); }, paint: p => spots(p, .032) };
 const spots = (p, k) => { const g = max(4, p.L * k * 1.25); return dots(p.x + 99, p.y, g, g * .3) ? ink(p.s.skin[1]) : pale(p.s.skin[0]); };
-const l46 = { ...sucker, long: 54, body: .77, fin: 'white', lips: .5, inkRays: false,
+const l46 = { ...sucker, long: 66, body: .77, fin: 'white', lips: .5, inkRays: false,
   up: [[0, .045], [.12, .05], [.35, .085], [.6, .135], [.78, .14], [.92, .09], [.985, .03], [1, 0]], down: [[0, .035], [.12, .04], [.35, .055], [.6, .07], [.85, .07], [.95, .055], [1, 0]],
   tail: [[.23, -.16], [.27, -.13], [.21, -.03], [.2, .04], [.26, .13], [.22, .16]],
   top: [{ a: .66, b: .42, edge: [[.57, .19], [.46, .21], [.36, .14], [.3, .08], [.35, .02]] }, { a: .17, b: .12, edge: [[.11, .05], [.07, .045], [.09, .01]] }],
@@ -201,7 +201,7 @@ const l46 = { ...sucker, long: 54, body: .77, fin: 'white', lips: .5, inkRays: f
 
 /* ---------- cichlids ---------- */
 const sail = (h, end, lobe = -.1) => ({ a: .76, b: .12, edge: [[.74, h * .45], [.64, h * .85], [.45, h], [.25, h * 1.12], [.08, end], [lobe, end * .92], [.02, end * .35], [.1, .01]] });
-const ram = { long: 48, body: .74, bend: .045, flow: .04, gill: 0, fin: 'yellow', sparkle: 'blue', head: 'yellow', flank: 'lilac', dark: 'coal', belly: 'pink',
+const ram = { long: 56, body: .74, bend: .045, flow: .04, gill: 0, fin: 'yellow', sparkle: 'blue', head: 'yellow', flank: 'lilac', dark: 'coal', belly: 'pink',
   up: [[0, .065], [.12, .085], [.35, .175], [.62, .215], [.82, .17], [.93, .11], [.98, .06], [1, 0]], down: [[0, .065], [.12, .085], [.35, .175], [.62, .2], [.82, .155], [.93, .1], [.98, .06], [1, 0]],
   tail: [[.22, -.17], [.27, -.13], [.255, 0], [.27, .13], [.22, .17]],
   top: [{ a: .78, b: .12, edge: [[.76, .16], [.7, .25], [.64, .2], [.56, .125], [.35, .125], [.12, .16], [-.12, .17], [0, .05], [.1, .01]], paint: p => p.i < .26 ? ink(p.s.dark) : p.q > .84 ? pale(p.s.trim ?? 'orange') : p.q < .7 && dots(p.x + 60, p.y, 5, .8) ? pale(p.s.sparkle) : pale(p.s.fin) }],
@@ -210,25 +210,25 @@ const ram = { long: 48, body: .74, bend: .045, flow: .04, gill: 0, fin: 'yellow'
   side: { u: .68, v: .25, len: .13, wide: .38, turn: .4, fin: 'cream' }, eye: { u: .845, v: -.2, r: .033, ring: 'white' }, mouth: { v: .2, len: .04 },
   mark: p => p.s.bars !== false && abs(p.u - .845 + p.v * p.v * .03) < .038 ? ink('coal') : p.s.bars !== false && hypot((p.u - .5) * p.s.body, p.Y + .055) < .055 ? ink('coal') : p.u > .7 + p.v * .06 ? pale(p.s.head) : hypot((p.u - .53) * 3.2, (p.v - .7) * .9) < .42 ? pale(p.s.belly) : dots(p.x + 60, p.y, max(3, p.L * .075), p.L * .021) ? E(1, p.s.sparkle) : dither(p, (p.u - .18) * 3, pale(p.s.rear ?? 'aqua'), pale(p.s.flank)) };
 const cich = { bend: .045, flow: .035, jag: .03, side: { u: .69, v: .3, len: .14, wide: .36, turn: .35, fin: 'cream' } };
-const krib = { ...cich, long: 58, body: .77, fin: 'yellow', dark: 'edge', skin: 'tan', gill: 0,
+const krib = { ...cich, long: 76, body: .77, fin: 'yellow', dark: 'edge', skin: 'tan', gill: 0,
   up: [[0, .06], [.12, .072], [.35, .115], [.62, .14], [.82, .12], [.93, .082], [.98, .048], [1, 0]], down: [[0, .06], [.12, .068], [.35, .105], [.6, .125], [.82, .104], [.93, .076], [.98, .048], [1, 0]],
   tail: [[.2, -.12], [.25, -.08], [.27, 0], [.25, .08], [.2, .12]],
   top: [{ ...sail(.085, .12), paint: p => p.q > .8 ? pale('gold') : p.q > .5 ? E(p.s.light ? 2 : 1, p.s.dark) : pale(p.s.fin) }], low: [{ a: .6, b: .52, edge: [[.52, .1], [.44, .13], [.42, .06], [.47, .01]], fin: 'wine+' }, { a: .34, b: .12, edge: [[.28, .07], [.14, .1], [-.08, .12], [.02, .045], [.1, .01]], fin: 'lilac' }],
   paint: p => p.f.tail && p.i < .55 && p.q > .5 && dots(p.x + 60, p.y, 6, 1.3) ? E(p.s.light ? 2 : 1, p.s.dark) : pale(p.q > .86 ? 'gold' : p.s.fin), eye: { u: .86, v: -.2, r: .025, ring: 'white', clear: true }, mouth: { v: .2 },
   mark: p => p.v < -.62 ? pale(p.s.skin) : abs(p.v + .12) < .2 && p.u < .97 ? E(p.s.light ? 2 : 1, p.s.dark) : p.v > .05 && hypot((p.u - .52) * 1.35, (p.v - .7) * .42) < .28 ? pale(p.v > .3 && hypot((p.u - .52) * 1.6, (p.v - .75) * .5) < .25 ? p.s.rosy ?? 'rose' : 'pink') : pale(p.v < 0 ? 'cream' : p.u > .75 ? 'yellow' : 'cream') };
-const yellowlab = { ...cich, long: 66, body: .77, fin: 'yellow', gill: .78, scales: .06,
+const yellowlab = { ...cich, long: 82, body: .77, fin: 'yellow', gill: .78, scales: .06,
   up: [[0, .062], [.12, .074], [.35, .13], [.62, .165], [.82, .142], [.93, .095], [.98, .052], [1, 0]], down: [[0, .06], [.12, .07], [.35, .12], [.6, .14], [.82, .12], [.93, .085], [.98, .052], [1, 0]],
   tail: [[.22, -.135], [.26, -.1], [.235, 0], [.26, .1], [.22, .135]],
   top: [{ ...sail(.1, .135), paint: p => p.q > .84 ? pale('white') : p.q > .42 ? ink('coal') : pale('yellow') }], low: [{ a: .6, b: .52, edge: [[.52, .11], [.44, .14], [.42, .07], [.47, .01]], paint: p => p.i < .6 ? ink('coal') : pale('yellow') }, { a: .34, b: .12, edge: [[.28, .08], [.14, .11], [-.06, .13], [.02, .045], [.1, .01]], paint: p => p.q > .62 ? ink('coal') : pale('yellow') }],
   side: { ...cich.side, fin: 'yellow' }, eye: { u: .86, v: -.2, r: .025 }, mouth: { v: .25, len: .045 },
   mark: p => p.v < -.3 && p.v > -.5 ? dither(p, .5, pale('yellow'), pale('gold+')) : p.v < -.5 ? pale('gold+') : pale('yellow') };
-const convict = { ...cich, long: 74, body: .76, fin: 'aqua', gill: 0, skin: ['silver', 'blue+'], dark: 'coal', belly: 'silver+',
+const convict = { ...cich, long: 92, body: .76, fin: 'aqua', gill: 0, skin: ['silver', 'blue+'], dark: 'coal', belly: 'silver+',
   up: [[0, .07], [.12, .09], [.35, .175], [.62, .21], [.82, .17], [.93, .112], [.98, .06], [1, 0]], down: [[0, .07], [.12, .088], [.35, .165], [.6, .18], [.82, .145], [.93, .1], [.98, .06], [1, 0]],
   tail: [[.22, -.155], [.265, -.115], [.255, 0], [.265, .115], [.22, .155]],
   top: [sail(.095, .15, -.16)], low: [{ a: .62, b: .53, edge: [[.53, .13], [.45, .165], [.42, .08], [.48, .01]] }, { a: .38, b: .12, edge: [[.32, .085], [.15, .125], [-.12, .16], [.02, .05], [.1, .01]] }],
   eye: { u: .855, v: -.2, r: .024 }, mouth: { v: .2 },
   mark: p => { const w = p.u * 8.4 + .25 - .5 * p.v * p.v * (p.u - .5), k = abs(w % 1 - .5); return p.s.bars !== false && p.u < .8 && k < .25 - p.v * .05 ? ink(p.s.dark) : p.s.bars !== false && abs(p.u - .87 - p.v * .05) < .02 && p.v < .1 ? ink(p.s.dark) : tone(p.x, p.y, 1.5 - hypot((p.u - .5) * 3.4, (p.v - .8) * 1.5) * 1.5) === 1 ? pale(p.s.belly) : dither(p, .5 - p.v * 1.3, pale(p.s.skin[0]), pale(p.s.skin[1])); } };
-const oscar = { ...cich, long: 136, body: .78, fin: 'edge', gill: .77, skin: ['slate-', 'coal'], fire: ['orange', 'red'], bend: .04, inkFin: true,
+const oscar = { ...cich, long: 170, body: .78, fin: 'edge', gill: .77, skin: ['slate-', 'coal'], fire: ['orange', 'red'], bend: .04, inkFin: true,
   up: [[0, .085], [.1, .095], [.3, .17], [.58, .205], [.8, .175], [.92, .115], [.98, .055], [1, 0]], down: [[0, .085], [.1, .095], [.3, .165], [.58, .195], [.8, .165], [.92, .11], [.98, .06], [1, 0]],
   tail: [[.16, -.15], [.22, -.13], [.25, 0], [.22, .13], [.16, .15]],
   top: [{ a: .74, b: .06, edge: [[.72, .03], [.6, .06], [.4, .07], [.22, .115], [.04, .165], [-.1, .13], [-.06, .05], [.03, .01]] }], low: [{ a: .62, b: .54, edge: [[.52, .1], [.44, .125], [.42, .07], [.48, .01]] }, { a: .36, b: .06, edge: [[.3, .07], [.17, .115], [.02, .16], [-.1, .12], [-.06, .05], [.03, .01]] }],

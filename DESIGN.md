@@ -90,7 +90,9 @@ Every tool has the same order: title, file or input, options, then a footer with
 - The bell at the top right keeps the last 40 pieces of news and the visitor with its two buttons (owner). `news()` and `log()` fill it, and the badge counts what is unread.
 - News is told per tank, with a tank label that opens that tank (owner). Tanks with unread news carry a ! on the shelf and on the Tanks button.
 - Clouds (`cue`, `clouds` in tank-scene.js) ask for a look (owner): ! first, then a heart for courting, an egg, or a baby fish. New eggs keep theirs until tapped or watched for 40 seconds, the visitor until it is answered. Pairs court about every 75 seconds or more, so the clouds stay special.
-- Sound (`sound.js`) starts after the first click or key, stops when the tank is closed or the tab is hidden, and has a button in the row, a slider for music and one for effects. Only public domain files, listed in sound/SOURCES.md.
+- Fish sizes follow one rule: length in pixels = 19 x (adult length in cm) ^ 0.65, tail included, long fins a little extra. So a small tetra stays readable and an oscar is clearly huge, and each kind fills its smallest tank about as much as in real life. Shrimp are measured without feelers and kept a bit smaller (owner). A new animal gets its `long` from this rule.
+- Nothing moves more than 12 pixels in one step, and large animals keep more room between them than small ones.
+- Sound (`sound.js`) is off until the player presses the speaker (owner). It starts after a click, stops when the tank is closed or the tab is hidden, and has a button in the row, a slider for music and one for effects. Only public domain files, listed in sound/SOURCES.md.
 - Minimized, the living tank goes on in a box in the bottom right corner (owner). Full size gives the tank the whole desktop.
 - Fish turn by getting narrow and long again (`turning`), and never tilt their nose up or down (owner). Plecos stay on the floor or climb the side glass.
 - Opening another menu, or closing the tray, puts away what is held (owner). Who lives here lists animals only.
