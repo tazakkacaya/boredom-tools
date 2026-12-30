@@ -514,9 +514,9 @@ export function setupAquarium() {
   function aim(p = aimed) {
     aimed = p; st.ghost = null;
     if (!item || !p) return;
-    if (item.group === 'fish') { const s = fishShape(item.kind, fishLong(item.kind) * (.36 + .64 * R.BOUGHT), 0, R.tank.color); st.ghost = { shape: s, x: p.x - s.w / 2, y: Math.max(TOP + 4, p.y - s.h / 2) }; if (paused) scene.draw(); return; }
+    if (item.group === 'fish') { const s = fishShape(item.kind, fishLong(item.kind) * (.36 + .64 * R.BOUGHT.fish), 0, R.tank.color, 0, R.BOUGHT.fish < BABY ? 3 : 0); st.ghost = { shape: s, x: p.x - s.w / 2, y: Math.max(TOP + 4, p.y - s.h / 2) }; if (paused) scene.draw(); return; }
     const base = scene.foot(p.x / scene.W, scene.deepAt(p.x, p.y));
-    const s = drawn(item.group, item.kind, { shape: item.shape, size: item.size, room: Math.round(base) - TOP - 1, ...item.group === 'plant' && { grow: item.ref ? part({ ...item.ref, group: 'plant' }) : TEST ? 1 : item.from === 'shop' ? R.BOUGHT : 0 } });
+    const s = drawn(item.group, item.kind, { shape: item.shape, size: item.size, room: Math.round(base) - TOP - 1, ...item.group === 'plant' && { grow: item.ref ? part({ ...item.ref, group: 'plant' }) : TEST ? 1 : item.from === 'shop' ? R.BOUGHT.plant : 0 } });
     st.ghost = { shape: s, x: p.x - s.w / 2, y: FLOATS.has(item.kind) ? TOP - s.line + 2 : Math.round(base) - s.h + 3 };
     if (paused) scene.draw();
   }
@@ -534,10 +534,10 @@ export function setupAquarium() {
     if (short > 0) return tell(`${s.name} costs ${s.price.toLocaleString('en')}. You need ${plural(short, 'more bubble', 'more bubbles')}.`);
     if (from === 'cut') { if (!--t.cuttings[k]) delete t.cuttings[k]; } else if (from === 'bag') t.bag.splice(t.bag.indexOf(ref), 1); else if (!TEST) t.bubbles -= s.price;
     noise.play('drop'); if (group === 'fish') {
-      const look = R.randomLook(k), [i, bonus] = welcome(k, look, GROUPS.fish.hours * R.BOUGHT); if (at) scene.drop(i, at);
+      const look = R.randomLook(k), [i, bonus] = welcome(k, look, GROUPS.fish.hours * R.BOUGHT.fish); if (at) scene.drop(i, at);
       tell(`${look ? `Lucky, a special look: ${named(i)}. It makes double bubbles.` : `${s.name}: a ${TRAITS[i.trait][0]} young ${i.sex ? 'female' : 'male'} moved in.`}${bonus}`);
     } else {
-      const i = { grown: TEST ? GROUPS[group].hours : from === 'shop' && group === 'plant' ? GROUPS.plant.hours * R.BOUGHT : 0, cut: 0, ...ref, id: t.next++, tank: t.at, group, kind: k, x: .5, y: BACK.has(k) ? 2 : 6, size: z, shape, ...from === 'cut' && { own: true } }, others = here().filter(o => o.group !== 'fish');
+      const i = { grown: TEST ? GROUPS[group].hours : from === 'shop' && group === 'plant' ? GROUPS.plant.hours * R.BOUGHT.plant : 0, cut: 0, ...ref, id: t.next++, tank: t.at, group, kind: k, x: .5, y: BACK.has(k) ? 2 : 6, size: z, shape, ...from === 'cut' && { own: true } }, others = here().filter(o => o.group !== 'fish');
       const gap = x => Math.min(1, ...others.map(o => Math.abs(o.x - x)));
       // Where it was tapped, or the emptiest of a few random spots.
       if (at) place(i, at.x / scene.W, scene.deepAt(at.x, at.y)); else place(i, Array.from({ length: 12 }, () => .06 + Math.random() * .88).sort((a, b) => gap(b) - gap(a))[0], BACK.has(k) ? 1 + Math.random() * 3 : 4 + Math.random() * 8);
