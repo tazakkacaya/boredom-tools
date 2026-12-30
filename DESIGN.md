@@ -49,7 +49,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 ## Motion
 - Windows and minimised boxes pop in over 160ms in 4 steps, to suit the pixel look.
 - A window shrinks into its minimised box, and grows back, over 260ms. This shows where the work went.
-- Add no looping, decorative or scroll-triggered motion. The aquarium is the one exception, because moving fish are the point. It runs at 12 pictures a second, stops while closed, has a Pause button, and starts paused with reduced motion.
+- Add no looping, decorative or scroll-triggered motion. The aquarium is the one exception, because moving fish are the point. It runs at 12 pictures a second, stops while closed, can be paused under More, and starts paused with reduced motion.
 - With `prefers-reduced-motion: reduce`, both effects are off and scripted scrolling is instant. New motion must do the same.
 
 ## Layout
@@ -67,7 +67,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 2. Changing any input or setting clears the old result, so nobody downloads a file made with old settings.
 3. Touch targets are at least 44x44px on touch screens. A small drawing may have a larger invisible hit area.
 4. Dropdown lists are custom, so they match the rest of the interface (owner). Keep the real `<select>` as the value source and keep arrow, Home, End, Enter, Escape and letter keys working.
-5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost. The aquarium saves itself, so Escape and Close lose nothing and it needs no minimised box.
+5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost. In the aquarium it closes the drawer, then clears the selection, then closes the window, which loses nothing because the tank saves itself.
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
@@ -79,15 +79,19 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Animals have a character (`TRAITS`) and notice each other, after real behaviour (owner): tetras school and avoid angelfish, corydoras nudge each other, bettas flare at long-tailed guppies, skirt tetras nip long fins, shrimp graze on wood and hide from large fish. Tapping one says what it is doing. Nothing gets hurt.
 - Wild visitors come while you are away, about one every 8 hours, and wait until you answer. A rare one stays for one hour a day, at a time shown in the book.
 - One new animal in 12 is a real color variety, such as an albino, and makes double bubbles (owner: no dark shadows). `VARIETY` in `tank-art.js` lists them. Ember tetras, Endlers, panda corydoras and Sulawesi shrimp have none.
-- Decor is natural stone and wood (owner: no castle).
+- Decor is natural stone and wood (owner: no castle). Every plant and piece comes in 6 shapes and 5 sizes, both free to change at any time (owner). See `SHAPES` and `SCALES`.
+- Five plants float: `FLOATS`. Their roots hang from the surface, and shy fish and bettas rest in their shade.
+- There are six foods (`FOODS`). Feeding is shared by all tanks. The fans of a food grow twice as much from it, bottom food sinks, and flakes are always free, so nobody can run out.
 - By night (18:00 to 6:00) the tank goes dark, and a lamp button appears.
 - Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). See `LOOK` in `tank-art.js`. The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
 - `tank-art.js` computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
 - One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
-- Shrimp sizes follow real ones, measured against the 4 cm neon tetra (owner).
+- Shrimp sizes follow real ones, measured against the 4 cm neon tetra, and their backs are nearly straight (owner).
 - Playtest is a separate free tank that starts with every kind fully grown, where each feeding is a day of growth (owner). Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
-- Grown animals can be released into the river from the Manage tab or their card, for 12 hours of their bubbles, and 50 extra for the first of a kind (owner). Young ones are given back for what they cost. There are no eggs: new arrivals are babies (owner).
-- Controls mix pixel icons and text (owner). Common switches such as lamp, color and pause are icons with a name for screen readers and a tooltip; anything that spends or pays bubbles keeps a word or a number. Icons are the `a-` symbols in `index.html`, 16 by 16.
+- Grown animals can be released into the river from the Tank panel or their bar, for 12 hours of their bubbles, and 50 extra for the first of a kind (owner). Young ones are given back for what they cost. There are no eggs: new arrivals are babies (owner).
+- The tank comes first and the interface stays quiet (owner: the old one was overwhelming). Under the tank is one row of buttons without boxes. Everything else is in one drawer, closed at the start, with one panel at a time: Feed, Add, Tank, Book, More. The shop shows a picture and a name; the rest is on the page of the item. Put a new control in the drawer, not in the row.
+- Messages float over the water and leave by themselves. The bar of the selected thing shows only what fits that thing.
+- Controls mix pixel icons and text (owner). Icon buttons have a name for screen readers and a tooltip. Anything that spends or pays bubbles keeps a word or a number. Icons are the `a-` symbols in `index.html`, 16 by 16.
 - The tank is saved in this browser only. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text

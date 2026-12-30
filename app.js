@@ -322,10 +322,10 @@ function closeTank() {
   show(tankWin, tankIcon, false);
   tankIcon.focus();
 }
-tankIcon.onclick = $('#menu-aquarium').onclick = () => { openTank(); $('#aqua-groups [aria-pressed=true]').focus({ preventScroll: true }); };
+tankIcon.onclick = $('#menu-aquarium').onclick = () => { openTank(); $('#aqua-main button').focus({ preventScroll: true }); };
 $('#aqua-close').onclick = closeTank;
 tankWin.tabIndex = -1;
-tankWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat) closeTank(); };
+tankWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat && !aquarium.back()) closeTank(); };
 let hadTank = false;
 try { hadTank = sessionStorage.getItem('tank') === '1'; } catch { /* storage blocked */ }
 if (hadTank || TEST || location.hash === '#tank') openTank();

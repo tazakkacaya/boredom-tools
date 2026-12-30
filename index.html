@@ -46,6 +46,11 @@
   <symbol id="a-move" viewBox="0 0 16 16"><path fill="currentColor" d="M5 2h8v1h-8zM12 3h1v1h-1zM6 4h1v1h-1zM12 4h1v1h-1zM6 5h2v1h-2zM12 5h1v1h-1zM2 6h7v1h-7zM12 6h1v1h-1zM2 7h8v1h-8zM12 7h1v1h-1zM2 8h7v1h-7zM12 8h1v1h-1zM6 9h2v1h-2zM12 9h1v1h-1zM6 10h1v1h-1zM12 10h1v1h-1zM12 11h1v1h-1zM5 12h8v1h-8z"/></symbol>
   <symbol id="a-undo" viewBox="0 0 16 16"><path fill="currentColor" d="M5 4h1v1h-1zM4 5h2v1h-2zM3 6h9v1h-9zM4 7h2v1h-2zM12 7h1v1h-1zM5 8h1v1h-1zM12 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM5 11h7v1h-7z"/></symbol>
   <symbol id="a-back" viewBox="0 0 16 16"><path fill="currentColor" d="M4 3h7v1h-7zM3 4h1v1h-1zM11 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM9 5h1v1h-1zM12 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM12 6h1v1h-1zM2 7h1v1h-1zM7 7h1v1h-1zM12 7h1v1h-1zM2 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM12 8h1v1h-1zM2 9h1v1h-1zM5 9h1v1h-1zM9 9h1v1h-1zM12 9h1v1h-1zM3 10h1v1h-1zM11 10h1v1h-1zM4 11h7v1h-7z"/></symbol>
+  <symbol id="a-close" viewBox="0 0 16 16"><path fill="currentColor" d="M3 4h2v1h-2zM9 4h2v1h-2zM4 5h2v1h-2zM8 5h2v1h-2zM5 6h4v1h-4zM6 7h2v1h-2zM5 8h4v1h-4zM4 9h2v1h-2zM8 9h2v1h-2zM3 10h2v1h-2zM9 10h2v1h-2z"/></symbol>
+  <symbol id="a-minus" viewBox="0 0 16 16"><path fill="currentColor" d="M3 7h9v1h-9zM3 8h9v1h-9z"/></symbol>
+  <symbol id="a-plus" viewBox="0 0 16 16"><path fill="currentColor" d="M7 3h2v1h-2zM7 4h2v1h-2zM7 5h2v1h-2zM7 6h2v1h-2zM3 7h10v1h-10zM3 8h10v1h-10zM7 9h2v1h-2zM7 10h2v1h-2zM7 11h2v1h-2zM7 12h2v1h-2z"/></symbol>
+  <symbol id="a-more" viewBox="0 0 16 16"><path fill="currentColor" d="M2 7h2v1h-2zM7 7h2v1h-2zM12 7h2v1h-2zM2 8h2v1h-2zM7 8h2v1h-2zM12 8h2v1h-2z"/></symbol>
+  <symbol id="a-shape" viewBox="0 0 16 16"><path fill="currentColor" d="M5 2h1v1h-1zM10 2h1v1h-1zM4 3h8v1h-8zM3 4h9v1h-9zM4 5h2v1h-2zM10 5h1v1h-1zM5 6h1v1h-1zM10 8h1v1h-1zM4 9h1v1h-1zM9 9h2v1h-2zM3 10h9v1h-9zM3 11h8v1h-8zM4 12h1v1h-1zM9 12h1v1h-1z"/></symbol>
   <symbol id="a-mood" viewBox="0 0 16 16"><path fill="currentColor" d="M5 3h5v1h-5zM4 4h1v1h-1zM10 4h1v1h-1zM3 5h1v1h-1zM11 5h1v1h-1zM2 6h1v1h-1zM5 6h1v1h-1zM9 6h1v1h-1zM12 6h1v1h-1zM2 7h1v1h-1zM5 7h1v1h-1zM9 7h1v1h-1zM12 7h1v1h-1zM2 8h1v1h-1zM12 8h1v1h-1zM2 9h1v1h-1zM5 9h1v1h-1zM9 9h1v1h-1zM12 9h1v1h-1zM3 10h1v1h-1zM6 10h3v1h-3zM11 10h1v1h-1zM4 11h1v1h-1zM10 11h1v1h-1zM5 12h5v1h-5z"/></symbol>
 </svg>
 
@@ -375,53 +380,31 @@
       <h2 id="aqua-title">Aquarium</h2>
     </header>
     <div class="body">
-      <div id="aqua-frame" role="group" aria-label="Aquarium view"><canvas id="aqua-tank" width="470" height="256" role="img" aria-label="Your aquarium"></canvas></div>
+      <div class="aqua-stage">
+        <div id="aqua-frame" role="group" aria-label="Aquarium view"><canvas id="aqua-tank" width="470" height="256" role="img" aria-label="Your aquarium"></canvas></div>
+        <div class="aqua-toast" id="aqua-toast"><p id="aqua-say" aria-live="polite"></p><button type="button" class="flat" id="aqua-undo" hidden><svg class="ico" aria-hidden="true"><use href="#a-undo"/></svg><span>Undo</span></button></div>
+        <div class="aqua-pick" id="aqua-pick" role="group" aria-label="Selected" hidden>
+          <div><p id="aqua-name" role="status"></p><p id="aqua-doing"></p></div>
+          <div class="aqua-tools">
+            <button type="button" class="flat" id="aqua-small" aria-label="Smaller" title="Smaller"><svg class="ico" aria-hidden="true"><use href="#a-minus"/></svg></button><button type="button" class="flat" id="aqua-big" aria-label="Larger" title="Larger"><svg class="ico" aria-hidden="true"><use href="#a-plus"/></svg></button><button type="button" class="flat" id="aqua-shape" aria-label="Next shape" title="Next shape"><svg class="ico" aria-hidden="true"><use href="#a-shape"/></svg></button>
+            <button type="button" class="flat" id="aqua-hop" aria-label="Next animal" title="Next animal"><svg class="ico" aria-hidden="true"><use href="#a-next"/></svg></button><button type="button" class="flat" id="aqua-facts" aria-label="Facts" title="Facts"><svg class="ico" aria-hidden="true"><use href="#a-book"/></svg></button><button type="button" class="flat" id="aqua-mood" aria-label="Try the next personality" title="Try the next personality"><svg class="ico" aria-hidden="true"><use href="#a-mood"/></svg></button>
+            <button type="button" class="flat" id="aqua-move" aria-label="Move" title="Move"><svg class="ico" aria-hidden="true"><use href="#a-move"/></svg></button><button type="button" class="flat" id="aqua-free"><svg class="ico" aria-hidden="true"><use href="#a-river"/></svg><span></span></button><button type="button" class="flat" id="aqua-shut" aria-label="Deselect" title="Deselect"><svg class="ico" aria-hidden="true"><use href="#a-close"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="aqua-call" id="aqua-call" hidden><p id="aqua-caller" aria-live="polite"></p><button type="button" class="flat" id="aqua-keep">Keep it</button><button type="button" class="flat" id="aqua-go">Let it go</button></div>
       <div class="aqua-bar">
-        <div class="aqua-nav">
-          <button type="button" class="button icon" id="aqua-prev" aria-label="Previous tank" title="Previous tank" hidden><svg class="ico" aria-hidden="true"><use href="#a-prev"/></svg></button>
-          <div class="aqua-info"><p id="aqua-where"></p><div class="level" aria-hidden="true"><i id="aqua-level"></i></div><p id="aqua-full"></p></div>
-          <button type="button" class="button icon" id="aqua-next" aria-label="Next tank" title="Next tank" hidden><svg class="ico" aria-hidden="true"><use href="#a-next"/></svg></button>
-        </div>
-        <div class="aqua-tools">
-          <button type="button" class="button" id="aqua-grow" hidden><svg class="ico" aria-hidden="true"><use href="#a-grow"/></svg><span id="aqua-more"></span></button>
-          <button type="button" class="button icon" id="aqua-lamp" aria-label="Lamp" title="Lamp" aria-pressed="false" hidden><svg class="ico" aria-hidden="true"><use href="#a-lamp"/></svg></button>
-          <button type="button" class="button icon" id="aqua-tint" aria-label="Color" title="Color" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#a-tint"/></svg></button>
-          <button type="button" class="button icon" id="aqua-pause"><svg class="ico" aria-hidden="true"><use href="#a-pause"/></svg></button>
+        <p class="aqua-money"><svg class="ico" aria-hidden="true"><use href="#a-bubble"/></svg><strong id="aqua-bubbles"></strong></p>
+        <div class="aqua-nav" id="aqua-nav" hidden><button type="button" class="flat" id="aqua-prev" aria-label="Previous tank" title="Previous tank"><svg class="ico" aria-hidden="true"><use href="#a-prev"/></svg></button><span id="aqua-where"></span><button type="button" class="flat" id="aqua-next" aria-label="Next tank" title="Next tank"><svg class="ico" aria-hidden="true"><use href="#a-next"/></svg></button></div>
+        <button type="button" class="flat" id="aqua-lamp" aria-label="Lamp" title="Lamp" aria-pressed="false" hidden><svg class="ico" aria-hidden="true"><use href="#a-lamp"/></svg></button>
+        <div class="aqua-main" id="aqua-main">
+          <button type="button" class="flat" data-panel="food" aria-expanded="false" aria-controls="aqua-panel"><svg class="ico" aria-hidden="true"><use href="#a-food"/></svg><span>Feed</span></button><button type="button" class="flat" data-panel="shop" aria-expanded="false" aria-controls="aqua-panel"><svg class="ico" aria-hidden="true"><use href="#a-plus"/></svg><span>Add</span></button><button type="button" class="flat" data-panel="mine" aria-expanded="false" aria-controls="aqua-panel"><svg class="ico" aria-hidden="true"><use href="#a-net"/></svg><span>Tank</span></button><button type="button" class="flat" data-panel="book" aria-expanded="false" aria-controls="aqua-panel"><svg class="ico" aria-hidden="true"><use href="#a-book"/></svg><span>Book</span></button><button type="button" class="flat" data-panel="more" aria-expanded="false" aria-controls="aqua-panel"><svg class="ico" aria-hidden="true"><use href="#a-more"/></svg><span>More</span></button>
         </div>
       </div>
-      <div class="aqua-bar">
-        <p class="aqua-money"><svg class="ico" aria-hidden="true"><use href="#a-bubble"/></svg><strong id="aqua-bubbles"></strong> <span id="aqua-rate"></span></p>
-        <span id="aqua-day"></span>
-        <button type="button" class="button solid" id="aqua-feed"><svg class="ico" aria-hidden="true"><use href="#a-food"/></svg>Feed</button>
-      </div>
-      <div class="aqua-test" id="aqua-test" hidden>
-        <strong>Playtest</strong>
-        <button type="button" class="button" id="aqua-all"><svg class="ico" aria-hidden="true"><use href="#a-fish"/></svg>Every kind, grown</button>
-        <button type="button" class="button" id="aqua-tour"><svg class="ico" aria-hidden="true"><use href="#a-find"/></svg>Next animal</button>
-      </div>
-      <div class="aqua-pick" id="aqua-pick" hidden>
-        <canvas id="aqua-face" width="96" height="72" aria-hidden="true"></canvas>
-        <div><p id="aqua-name" role="status"></p><p id="aqua-doing"></p><p id="aqua-state"></p></div>
-        <div class="aqua-tools">
-          <button type="button" class="button" id="aqua-mood" hidden><svg class="ico" aria-hidden="true"><use href="#a-mood"/></svg><span></span></button>
-          <button type="button" class="button icon" id="aqua-move"><svg class="ico" aria-hidden="true"><use href="#a-move"/></svg></button>
-          <button type="button" class="button" id="aqua-free"><svg class="ico" aria-hidden="true"><use href="#a-river"/></svg><span></span></button>
-          <button type="button" class="button icon" id="aqua-shut" aria-label="Stop watching" title="Stop watching"><svg class="ico" aria-hidden="true"><use href="#a-back"/></svg></button>
-        </div>
-      </div>
-      <div id="aqua-call" class="aqua-call" hidden><p id="aqua-caller" aria-live="polite"></p><button type="button" class="button solid" id="aqua-keep">Keep it</button><button type="button" class="button" id="aqua-go">Let it go</button></div>
-      <div class="aqua-news"><p id="aqua-say" aria-live="polite"></p><button type="button" class="button" id="aqua-undo" hidden><svg class="ico" aria-hidden="true"><use href="#a-undo"/></svg>Undo</button></div>
-      <div id="aqua-groups" class="switch tabs" role="group" aria-label="Show">
-        <button type="button" data-group="fish" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#a-fish"/></svg><span>Fish</span></button>
-        <button type="button" data-group="plant" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#a-plant"/></svg><span>Plants</span></button>
-        <button type="button" data-group="rock" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#a-rock"/></svg><span>Decor</span></button>
-        <button type="button" data-group="mine" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#a-net"/></svg><span>Manage</span></button>
-        <button type="button" data-group="book" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#a-book"/></svg><span>Book</span></button>
-      </div>
-      <div id="aqua-shelf" class="shelf"></div>
-      <p id="aqua-log" hidden></p>
-      <ul id="aqua-list" class="files manage" hidden></ul>
-      <div id="aqua-book" hidden></div>
+      <section class="aqua-panel" id="aqua-panel" aria-labelledby="aqua-head" hidden>
+        <header><button type="button" class="flat" id="aqua-back" aria-label="Back" title="Back" hidden><svg class="ico" aria-hidden="true"><use href="#a-prev"/></svg></button><h3 id="aqua-head" tabindex="-1"></h3><button type="button" class="flat" id="aqua-hide" aria-label="Close this panel" title="Close this panel"><svg class="ico" aria-hidden="true"><use href="#a-close"/></svg></button></header>
+        <div id="aqua-in"></div>
+      </section>
     </div>
   </div>
 
