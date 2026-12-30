@@ -96,6 +96,22 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .aqua-news .new span { font-weight:900 }
 .aqua-news .aqua-call { flex-wrap:wrap; padding:.2rem 0 .3rem; border-bottom:var(--line) }
 .aqua-news .aqua-call p { flex:1 0 100%; font-weight:900 }
+.tank-tag { margin:0 .45rem 0 0; padding:0 .4rem; min-height:1.5rem; border:var(--line); border-radius:4px; background:var(--paper); color:var(--ink); font:900 .82rem/1.2rem Nunito,sans-serif; white-space:nowrap; cursor:pointer }
+.tank-tag:hover { background:var(--ink); color:var(--paper) }
+.aqua-news .aqua-call .flat { border:var(--line) }
+#aquarium .checks:has(.slide) { row-gap:.2rem }
+#aqua-keep { background:var(--ink); color:var(--paper) }
+#aqua-sound[aria-pressed=true] { background:none; color:var(--ink) }
+#aqua-sound[aria-pressed=false] { color:var(--soft) }
+.aqua-main .news { position:relative }
+.aqua-main .news::after, .board button .alert { content:'!'; font-style:normal; outline:0; position:absolute; top:.1rem; right:.1rem; width:1.15rem; height:1.15rem; border-radius:50%; background:var(--ink); color:var(--paper); border:2px solid var(--paper); font:900 .8rem/1.05rem Nunito,sans-serif; text-align:center }
+.aqua-main .news::after { right:auto; left:1.1rem; top:-.1rem }
+@media (max-width:22rem) { .aqua-level .level { display:none } }
+.board button { position:relative }
+.slide { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; font-weight:900 }
+.slide input { width:8rem; accent-color:var(--ink); cursor:pointer }
+@media (prefers-reduced-motion:no-preference) { #aqua-bell.ring .ico { animation:ring .9s steps(6) 2; transform-origin:50% 10% } }
+@keyframes ring { 0%, 100% { transform:rotate(0) } 20%, 60% { transform:rotate(-18deg) } 40%, 80% { transform:rotate(18deg) } }
 .aqua-news [hidden] { display:none }
 .tank-mini { flex-wrap:wrap; gap:.4rem .7rem }
 .tank-mini canvas { flex:1 0 100%; width:100%; height:auto; border:var(--line); border-radius:3px }
@@ -514,6 +530,10 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .tool .body { grid-template-columns:minmax(0,1fr) }
     #aquarium .body { padding:.7rem .7rem .5rem }
   .aqua-money { margin-right:auto }
+  .aqua-bar { gap:.2rem 0 }
+  .aqua-bar > .flat { padding:0 .3rem }
+  .aqua-level .level { width:2.6rem }
+  .aqua-main .news::after { left:calc(50% + .25rem) }
   .aqua-main { order:10; flex:1 0 100%; margin:0; gap:0 }
   .aqua-main .flat { flex:1 1 0; min-width:0; flex-direction:column; gap:0; padding:.3rem 0; font-size:.88rem }
   .aqua-note { flex-wrap:wrap }
