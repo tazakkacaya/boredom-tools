@@ -11,5 +11,5 @@
     root.style.setProperty('--desk', color);
     document.querySelector('meta[name=theme-color]').content = color;
   }
-  if (/^#(desktop|tank)$/.test(location.hash)) root.classList.add('closed');
+  if (location.search === '?playtest' || /^#(desktop|tank)$/.test(location.hash)) root.classList.add('closed');
 }

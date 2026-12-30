@@ -82,6 +82,8 @@ Every tool has the same order: title, file or input, options, then a footer with
 - By night (18:00 to 6:00) the tank goes dark, and a lamp button appears.
 - `tank-art.js` computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
 - One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
+- Shrimp sizes follow real ones, measured against the 4 cm neon tetra (owner).
+- `/?playtest` opens a separate free tank with every kind in the shop, where each feeding is a day of growth (owner).
 - The tank is saved in this browser only. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text

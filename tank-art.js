@@ -3,7 +3,7 @@
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const tone = (x, y, dark) => dark > (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16 ? 1 : 2;
 export const mix = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return ((n ^ n >>> 15) >>> 0) / 2 ** 32; };
-const { PI, sin, cos, abs, round, max, min, floor, hypot } = Math;
+const { PI, sin, cos, abs, round, ceil, max, min, floor, hypot } = Math;
 
 /* ---------- colors ---------- */
 // Pictures hold two versions at once: ink or paper for black and white, and a pastel for color.
@@ -17,7 +17,7 @@ const both = (x, y, dark, a, b, mixed = dark) => E(tone(x, y, dark), tone(x, y, 
 const grid = (w, h) => ({ w: max(1, round(w)), h: max(1, round(h)), d: new Uint16Array(max(1, round(w)) * max(1, round(h))) });
 const put = (g, x, y, v) => { x = round(x); y = round(y); if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.d[y * g.w + x] = v; };
 const each = (g, f) => { for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const v = f(x, y); if (v) g.d[y * g.w + x] = v; } };
-const line = (g, x0, y0, x1, y1, v) => { const n = max(1, round(max(abs(x1 - x0), abs(y1 - y0)))); for (let i = 0; i <= n; i++) put(g, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, v); };
+const line = (g, x0, y0, x1, y1, v) => { const n = max(1, ceil(max(abs(x1 - x0), abs(y1 - y0)))); for (let i = 0; i <= n; i++) put(g, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, v); };
 
 // Picks one version and adds an edge. The result holds 0 empty, 1 ink, 2 paper, 3 halo, or 8 and up for colors.
 // The halo is a paper ring that keeps black and white shapes readable on dotted water.
@@ -96,13 +96,14 @@ function fish(s, L, frame, color) {
 }
 
 /* ---------- shrimp ---------- */
+// Sizes follow real ones, with the 4 cm neon tetra (25 pixels) as the ruler: Amano 4 to 5 cm, cherry 3 to 4, crystal 3, Sulawesi 2.5 at most.
 // skin: the shell, from s 0 at the tail to 1 at the head.
 const SHRIMP = {
-  cherry: { long: 34, legs: 'rose', skin: (s, v, x, y) => both(x, y, .5 - v * .25, 'red', 'rose', .4) },
-  blue: { long: 34, legs: 'blue', skin: (s, v, x, y) => both(x, y, .72 - v * .2, 'blue', 'deep', .55) },
-  amano: { long: 40, legs: 'grey', skin: (s, v, x, y) => abs(v - .25) < .2 && x % 3 === 0 ? E(1, 'brown') : E(2, v < -.5 ? 'tan' : 'silver') },
-  crystal: { long: 33, legs: 'pink', skin: s => s < .14 || s > .3 && s < .5 || s > .72 && s < .9 ? E(1, 'red') : E(2, 'white') },
-  matano: { long: 31, legs: 'white', skin: (s, v, x, y) => (x + 1) % 4 === 0 && (y + (x >> 2 & 1) * 2) % 4 === 0 ? E(2, 'white') : E(1, 'rose') },
+  cherry: { long: 22, legs: 'rose', skin: (s, v, x, y) => both(x, y, .5 - v * .25, 'red', 'rose', .4) },
+  blue: { long: 22, legs: 'blue', skin: (s, v, x, y) => both(x, y, .72 - v * .2, 'blue', 'deep', .55) },
+  amano: { long: 30, legs: 'grey', skin: (s, v, x, y) => abs(v - .25) < .2 && x % 3 === 0 ? E(1, 'brown') : E(2, v < -.5 ? 'tan' : 'silver') },
+  crystal: { long: 19, legs: 'pink', skin: s => s < .14 || s > .3 && s < .5 || s > .72 && s < .9 ? E(1, 'red') : E(2, 'white') },
+  matano: { long: 16, legs: 'white', skin: (s, v, x, y) => (x + 1) % 4 === 0 && (y + (x >> 2 & 1) * 2) % 4 === 0 ? E(2, 'white') : E(1, 'rose') },
 };
 function shrimp(s, L, frame, color) {
   const g = grid(L * 1.32 + 2, L * .72), base = L * .52, from = L * .1, len = L * .72;
@@ -110,7 +111,8 @@ function shrimp(s, L, frame, color) {
   const step = i => [0, 1, 0, -1][(frame + i) % 4] * L * .03;
   // Feelers and legs first, so the shell covers where they start.
   for (const [k, h] of [[1, -.2], [.8, -.32]]) for (let i = 0; i <= L * .42 * k; i++) put(g, from + len + i, mid(1) - L * .02 + h * L * sin(i / (L * .42) * PI * .6) + sin(frame * PI / 2) * i / L * 2, E(5, s.legs === 'white' ? 'edge' : s.legs));
-  for (let i = 0; i < 5; i++) { const x = from + len * (.56 + i * .085), y = mid(.6); line(g, x, y, x + L * .03 + step(i), y + L * .15, E(5, s.legs === 'white' ? 'edge' : s.legs)); line(g, x + L * .03 + step(i), y + L * .15, x + L * .01 + step(i), L * .69, E(5, s.legs === 'white' ? 'edge' : s.legs)); }
+  const legs = L < 34 ? 3 : 5; // small ones have room for three legs with gaps between them
+  for (let i = 0; i < legs; i++) { const x = from + len * (.56 + i * .34 / (legs - 1)), y = mid(.6); line(g, x, y, x + L * .03 + step(i), y + L * .15, E(5, s.legs === 'white' ? 'edge' : s.legs)); line(g, x + L * .03 + step(i), y + L * .15, x + L * .01 + step(i), L * .69, E(5, s.legs === 'white' ? 'edge' : s.legs)); }
   for (let i = 0; i < 4; i++) { const x = from + len * (.18 + i * .1); line(g, x, mid(.25 + i * .1), x - 1 + step(i) * .6, mid(.25 + i * .1) + L * .13, E(5, s.legs === 'white' ? 'edge' : s.legs)); }
   each(g, (x, y) => {
     const t = (x - from) / len;

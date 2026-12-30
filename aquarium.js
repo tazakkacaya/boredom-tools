@@ -3,7 +3,10 @@ import { FAMILIES, FISH } from './fish-facts.js';
 import { COLOR, fishLong, fishShape, mix, PASTELS, plantShape, rockShape, tone } from './tank-art.js';
 
 const $ = s => document.querySelector(s);
-const H = 192, SAND = 162, TOP = 16, HOUR = 36e5, KEY = 'aquarium';
+const H = 192, SAND = 162, TOP = 16, HOUR = 36e5;
+// ?playtest opens a separate tank for trying things out: free, every kind in the shop, and each feeding is a full day of growth.
+export const TEST = location.search === '?playtest';
+const KEY = TEST ? 'aquarium-test' : 'aquarium';
 let W = 352; // the tank is as wide as the window allows, so positions are saved as a share of it
 
 /* ---------- what you can put in ---------- */
@@ -19,11 +22,11 @@ const DECOR = {
 };
 // hours: time until fully grown. Decor does not grow, moss does. max: how many fit in one tank.
 const GROUPS = {
-  fish: { kinds: FISH, shop: SHOP, hours: 72, max: 12, many: 'fish and shrimp' },
+  fish: { kinds: FISH, shop: TEST ? FISH : SHOP, hours: 72, max: 12, many: 'fish and shrimp' },
   plant: { kinds: PLANTS, shop: PLANTS, hours: 120, max: 10, many: 'plants' },
   rock: { kinds: DECOR, shop: DECOR, hours: 240, max: 6, many: 'pieces' },
 };
-const VISIT = 3, FEED_EVERY = 4, FEED_GROWTH = 2, GIFT = 20, IDLE_CAP = 72, NEW_KIND = 25, SHADOW = 1 / 12, CALLER_EVERY = 8, HAPPY = 1.5;
+const VISIT = 3, FEED_EVERY = 4, FEED_GROWTH = TEST ? 24 : 2, GIFT = 20, IDLE_CAP = 72, NEW_KIND = 25, SHADOW = 1 / 12, CALLER_EVERY = 8, HAPPY = 1.5;
 // How many kinds the book needs before each tank opens. The first is there from the start.
 const OPENS = [0, 3, 5, 7, 9, 11, 13, 15, 17, 19];
 
@@ -331,10 +334,10 @@ export function setupAquarium() {
   };
   function numbers() {
     const days = Math.round((today() - today(tank.born)) / (24 * HOUR)) + 1;
-    $('#aqua-bubbles').textContent = plural(Math.floor(tank.bubbles), 'bubble');
+    $('#aqua-bubbles').textContent = TEST ? 'Unlimited bubbles' : plural(Math.floor(tank.bubbles), 'bubble');
     $('#aqua-rate').textContent = `+${Math.round(income() * 10) / 10} an hour`;
     $('#aqua-day').textContent = `Day ${Math.max(1, days)}`;
-    const hungry = Date.now() - tank.fed >= FEED_EVERY * HOUR && tank.items.some(i => i.group === 'fish');
+    const hungry = (TEST || Date.now() - tank.fed >= FEED_EVERY * HOUR) && tank.items.some(i => i.group === 'fish');
     feed.setAttribute('aria-disabled', !hungry);
     view.setAttribute('aria-label', `Tank ${tank.at + 1}: ${count('fish')} fish and shrimp, ${plural(count('plant'), 'plant')}, ${plural(count('rock'), 'piece')} of decor`);
     const n = opened();
@@ -343,7 +346,7 @@ export function setupAquarium() {
     lamp.hidden = !isNight(); lamp.textContent = tank.lamp ? 'Lamp off' : 'Lamp on';
     tint.textContent = tank.color ? 'No color' : 'Color';
     showCaller();
-    if (own(GROUPS, group)) for (const b of shelf.children) b.setAttribute('aria-disabled', tank.bubbles < +b.dataset.price || count(group) >= GROUPS[group].max);
+    if (own(GROUPS, group)) for (const b of shelf.children) b.setAttribute('aria-disabled', !TEST && tank.bubbles < +b.dataset.price || count(group) >= GROUPS[group].max);
   }
   function showShelf() {
     document.querySelectorAll('#aqua-groups button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === group));
@@ -354,7 +357,7 @@ export function setupAquarium() {
       const b = document.createElement('button'), name = document.createElement('span'), cost = document.createElement('small');
       const pic = picture(group === 'fish' ? portrait(kind) : group === 'plant' ? plantShape(kind, 1, kind === 'kelp' ? .4 : kind === 'lily' ? 1 : .8, 0, 34, tank.color) : rockShape(kind, 0, tank.color));
       b.type = 'button'; b.dataset.price = s.price;
-      name.textContent = s.name; cost.textContent = plural(s.price, 'bubble');
+      name.textContent = s.name; cost.textContent = TEST ? 'Free' : plural(s.price, 'bubble');
       b.append(pic, name, cost);
       b.onclick = () => buy(kind);
       return b;
@@ -451,14 +454,14 @@ export function setupAquarium() {
   function nudge(i, by) { place(i, i.x + by, i.y); glow = { id: i.id, until: t + 15 }; save(); run(); }
 
   function buy(kind) {
-    const G = GROUPS[group], s = G.kinds[kind], short = Math.ceil(s.price - tank.bubbles);
+    const G = GROUPS[group], s = G.kinds[kind], short = TEST ? 0 : Math.ceil(s.price - tank.bubbles);
     if (count(group) >= G.max) return tell(full(group));
     if (short > 0) return tell(`${s.name} costs ${s.price}. You need ${plural(short, 'more bubble', 'more bubbles')}.`);
-    tank.bubbles -= s.price;
+    if (!TEST) tank.bubbles -= s.price;
     let text;
     if (group === 'fish') {
       const shadow = Math.random() < SHADOW, bonus = welcome(kind, shadow, 0);
-      text = `${shadow ? `Lucky: a ${named({ kind, shadow }).toLowerCase()}. It makes double bubbles.` : `${s.name}: a baby moved in. It is fully grown in 3 days.`}${bonus}`;
+      text = `${shadow ? `Lucky: a ${named({ kind, shadow }).toLowerCase()}. It makes double bubbles.` : `${s.name}: a baby moved in. It is fully grown ${TEST ? 'after 3 feedings' : 'in 3 days'}.`}${bonus}`;
     } else {
       // The emptiest of a few random spots.
       const i = { id: tank.next++, tank: tank.at, group, kind, grown: 0, x: .5, y: 5 }, others = here().filter(o => o.group !== 'fish');
@@ -489,10 +492,10 @@ export function setupAquarium() {
   lamp.onclick = () => { tank.lamp = !tank.lamp; save(); numbers(); run(); };
   tint.onclick = () => { tank.color = !tank.color; save(); showShelf(); run(); };
   function remove(i, e) {
-    const at = tank.items.indexOf(i), price = spec(i).price;
+    const at = tank.items.indexOf(i), price = TEST ? 0 : spec(i).price;
     tank.items.splice(at, 1); swim.delete(i.id); tank.bubbles += price;
     save(); showList(); run();
-    tell(`${named(i)} removed. You got ${plural(price, 'bubble')} back.`, true);
+    tell(`${named(i)} removed.${TEST ? '' : ` You got ${plural(price, 'bubble')} back.`}`, true);
     removed = { i, at, price };
     if (!e.detail) undo.focus();
   }
@@ -508,12 +511,12 @@ export function setupAquarium() {
   feed.onclick = () => {
     if (!tank.items.some(i => i.group === 'fish')) return tell('There are no fish to feed yet.');
     const left = FEED_EVERY - (Date.now() - tank.fed) / HOUR;
-    if (left > 0) return tell(`Your fish are full. Feed them again in ${wait(left)}.`);
+    if (left > 0 && !TEST) return tell(`Your fish are full. Feed them again in ${wait(left)}.`);
     tank.fed = Date.now();
-    for (const i of tank.items) if (i.group === 'fish') i.grown += FEED_GROWTH;
+    for (const i of tank.items) if (TEST || i.group === 'fish') i.grown += FEED_GROWTH;
     if (!paused) flakes = Array.from({ length: 6 + count('fish') * 2 }, () => ({ x: 24 + Math.random() * (W - 48), y: TOP + 3 + Math.random() * 8 }));
-    save(); numbers(); run();
-    tell(`Fed. The fish and shrimp in ${opened() > 1 ? 'all your tanks' : 'your tank'} grew ${FEED_GROWTH} extra hours.`);
+    save(); if (group === 'mine') showList(); else numbers(); run();
+    tell(TEST ? 'Fed. Everything grew one day.' : `Fed. The fish and shrimp in ${opened() > 1 ? 'all your tanks' : 'your tank'} grew ${FEED_GROWTH} extra hours.`);
   };
   const showPause = () => { pause.textContent = paused ? 'Play' : 'Pause'; };
   pause.onclick = () => { paused = !paused; showPause(); run(); };
@@ -551,7 +554,8 @@ export function setupAquarium() {
     tank.at = Math.min(tank.at, opened() - 1);
     const { away, earned, gift } = advance(true);
     save();
-    if (isNew) tell('Welcome to your tank. Fish make bubbles, and bubbles buy more fish, shrimp and plants.');
+    if (isNew && TEST) tell('This is the playtest tank. Everything is free, and each feeding grows everything by one day. Your own tank is not touched.');
+    else if (isNew) tell('Welcome to your tank. Fish make bubbles, and bubbles buy more fish, shrimp and plants.');
     else {
       const news = [];
       if (away >= 1) news.push(`Everything grew while you were away for ${wait(away, Math.floor)}.`);

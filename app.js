@@ -2,7 +2,7 @@ import { PDFDocument, degrees } from './vendor/pdf-lib.esm.min.js';
 import { zipSync } from './vendor/fflate.js';
 import Sortable from './vendor/sortable.js';
 import { setupQr } from './qr.js';
-import { setupAquarium } from './aquarium.js';
+import { setupAquarium, TEST } from './aquarium.js';
 
 const $ = s => document.querySelector(s);
 const size = n => n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(2)} MB`;
@@ -281,7 +281,7 @@ function toggleFull() {
 }
 $('#win-max').onclick = toggleFull;
 app.querySelector('.titlebar').ondblclick = e => { if (!e.target.closest('button')) toggleFull(); };
-if (/^#(desktop|tank)$/.test(location.hash)) show(app, appIcon, false);
+if (TEST || /^#(desktop|tank)$/.test(location.hash)) show(app, appIcon, false);
 document.documentElement.classList.remove('closed');
 
 const qrWin = $('#qr'), qrMini = $('#qr-mini'), qrIcon = $('#open-qr');
@@ -328,7 +328,7 @@ tankWin.tabIndex = -1;
 tankWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat) closeTank(); };
 let hadTank = false;
 try { hadTank = sessionStorage.getItem('tank') === '1'; } catch { /* storage blocked */ }
-if (hadTank || location.hash === '#tank') openTank();
+if (hadTank || TEST || location.hash === '#tank') openTank();
 
 colorsIcon.onclick = () => {
   show(colors, colorsIcon, true);
