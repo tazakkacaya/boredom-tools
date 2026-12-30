@@ -4,17 +4,17 @@ import * as R from './tank-rules.js';
 const { DAY, FISH, HOUR, FLOATS, part } = R;
 
 /* ---------- animals ---------- */
-const FINE = ['moss', 'mosswall', 'cabomba', 'ambulia', 'hornwort', 'grass', 'carpet', 'kelp', 'rotala'], CAVES = ['arch', 'pot', 'coco'], SLABS = ['slate', 'flat', 'stone', 'boulder', 'pebble'];
+const FINE = ['moss', 'mosswall', 'cabomba', 'ambulia', 'hornwort', 'grass', 'carpet', 'kelp', 'rotala'], CAVES = ['arch', 'pot', 'coco'], SLABS = ['flat', 'stone', 'boulder', 'pebble'];
 const floats = [...FLOATS];
 // carry: the mother carries her young or eggs. Otherwise the eggs lie on something in on, or on the glass.
 // guard: who keeps egg eaters away. need: the same as on, in words.
 const WAYS = {
   live: { carry: 'pregnant', on: [...floats, ...FINE], need: 'Floating or bushy plants' },
   shrimp: { carry: 'carrying eggs', on: ['moss', 'mosswall'], need: 'Moss' }, lava: { carry: 'carrying eggs', on: ['lava'], need: 'Lava rock' },
-  mouth: { carry: 'keeping eggs in her mouth', on: ['stone', 'boulder', 'slate', 'flat', 'ridge', 'seiryu', 'dragon', 'cliff', 'lava', 'arch'], need: 'Stones' },
+  mouth: { carry: 'keeping eggs in her mouth', on: ['stone', 'boulder', 'flat', 'ridge', 'seiryu', 'dragon', 'cliff', 'lava', 'arch'], need: 'Stones' },
   scatter: { on: FINE, need: 'Moss or fine-leaved plants' }, under: { on: ['crypt', 'anubias'], need: 'Cryptocoryne or anubias' }, bush: { on: FINE, need: 'Bushy plants' },
   glass: { on: null, need: 'A water change today' },
-  nest: { on: floats, need: 'Floating plants', guard: 'dad' }, upright: { on: ['sword', 'jungle', 'slate'], need: 'Amazon sword or slate', guard: 'both' }, slab: { on: SLABS, need: 'A flat stone', guard: 'both' },
+  nest: { on: floats, need: 'Floating plants', guard: 'dad' }, upright: { on: ['sword', 'jungle'], need: 'Amazon sword', guard: 'both' }, slab: { on: SLABS, need: 'A flat stone', guard: 'both' },
   cave: { on: CAVES, need: 'A cave, pot or coconut', guard: 'both' }, den: { on: ['log', 'hollow', ...CAVES], need: 'A hollow log or cave', guard: 'dad' }, float: { on: floats, need: 'Floating plants' },
 };
 const BREEDS = Object.fromEntries(Object.entries({

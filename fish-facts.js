@@ -53,7 +53,7 @@ export const FISH = {
   // en.wikipedia.org/wiki/Siamese_fighting_fish
   betta: { name: 'Betta', family: 'gourami', price: 110, day: 97, group: 1, room: 12, zone: 'top', loves: ['lily', 'anubias'], life: [2, 5], level: 8, species: 'Betta splendens', from: 'Thailand, Cambodia and nearby countries', size: '6 to 8 cm', nature: 'Loves its own space. Males fight, so keep only one.', others: "Flares at other bettas and at guppies with long tails. It ignores most other fish.", fact: 'It can breathe air from the surface, and the father guards the eggs in a nest of bubbles.' },
   // fishbase.se/summary/4717, en.wikipedia.org/wiki/Pterophyllum
-  angel: { name: 'Freshwater angelfish', family: 'cichlid', price: 220, day: 144, group: 2, room: 30, minTank: 240, loves: ['sword', 'slate'], life: [8, 12], level: 10, species: 'Pterophyllum scalare', from: 'Amazon basin in Peru, Colombia and Brazil', size: 'Up to 15 cm', nature: 'Swims in groups when young, then forms faithful pairs.', others: "Swims with its partner. Small tetras and shrimp keep away from it.", fact: 'It lays its eggs on a leaf or a sunken log, and cares for the young.' },
+  angel: { name: 'Freshwater angelfish', family: 'cichlid', price: 220, day: 144, group: 2, room: 30, minTank: 240, loves: ['sword', 'roots'], life: [8, 12], level: 10, species: 'Pterophyllum scalare', from: 'Amazon basin in Peru, Colombia and Brazil', size: 'Up to 15 cm', nature: 'Swims in groups when young, then forms faithful pairs.', others: "Swims with its partner. Small tetras and shrimp keep away from it.", fact: 'It lays its eggs on a leaf or a sunken log, and cares for the young.' },
   // en.wikipedia.org/wiki/Discus_(fish)
   discus: { name: 'Discus', family: 'cichlid', price: 11370, day: 445, group: 2, room: 35, minTank: 240, loves: ['wood', 'sword'], life: [10, 15], level: 28, species: 'Symphysodon', from: 'Amazon basin, Brazil', size: '12 to 15 cm', nature: 'Highly social. Wild groups can have many dozens of fish.', others: "Calm and slow, and stays close to other discus. Small tetras are at ease around it.", fact: 'Both parents feed their young with a mucus from their own skin.' },
   // ---- Rasboras ----
@@ -149,7 +149,7 @@ export const FISH = {
   // UNVERIFIED look: slanted head stripes, eye color
   l46: { name: 'Zebra pleco', family: 'pleco', price: 8090, day: 270, group: 1, room: 8, species: 'Hypancistrus zebra, known by the number L46', from: 'One bend of the Xingu River, Brazil, and nowhere else', size: '6 to 8 cm', nature: 'Active at night and fond of its own cave. It likes warm water with a current.', others: 'Wants the bottom to itself. Tetras swimming above are fine, other plecos are not.', fact: 'It is critically endangered. A dam has taken much of the water from its home, and Brazil has banned its export since 2004.',
     life: [10, 15], minTank: 60, level: 29, zone: 'bottom',
-    loves: ['slate', 'stone'] }, // it lives and breeds in cracks and caves between smooth rocks
+    loves: ['flat', 'stone'] }, // it lives and breeds in cracks and caves between smooth rocks
   // ---- Goldfish: they like cooler water than everything else here ----
   // en.wikipedia.org/wiki/Goldfish, en.wikipedia.org/wiki/Common_goldfish, life PETCO (Common_goldfish: 10 to 15)
   goldfish: { name: 'Common goldfish', family: 'goldfish', price: 630, day: 223, group: 2, room: 45, species: 'Carassius auratus', from: 'Bred by people from wild carp of southern China', size: '10 to 20 cm, sometimes over 30 cm', nature: 'Friendly and always hungry. It learns to know its keeper and begs for food.', others: 'Prefers cooler water than tropical fish, so it suits other goldfish best. Slow fancy goldfish lose the race for food against it.', fact: 'It remembers things for at least three months, and can see ultraviolet light.',
@@ -171,7 +171,7 @@ export const FISH = {
   // life: ASCI 2 to 3, PETCO 4, Aquariumsource 3 to 4. UNVERIFIED look: red eye
   ram: { name: 'German blue ram', family: 'cichlid', price: 1670, day: 168, group: 2, room: 10, species: 'Mikrogeophagus ramirezi', from: 'Orinoco plains of Venezuela and Colombia', size: '4 to 7 cm', nature: 'Lives in faithful pairs. It loves very warm, very clean water.', others: 'A gentle cichlid. Calm tetras above it are good company, larger cichlids are not.', fact: 'Both parents guard the eggs, and fan fresh water over them.',
     life: [2, 4], minTank: 60, level: 22, zone: 'bottom',
-    loves: ['slate', 'fern'] }, // it lays eggs on flat stones; Java fern is on the recommended cover list
+    loves: ['flat', 'fern'] }, // it lays eggs on flat stones; Java fern is on the recommended cover list
   // en.wikipedia.org/wiki/Pelvicachromis_pulcher, SF pelvicachromis-pulcher, look aquariumsource.com/kribensis-cichlid
   // life: PETCO 5, Aquariumsource "no more than 5". The lower figure is UNVERIFIED, a game estimate
   krib: { name: 'Kribensis', family: 'cichlid', price: 1710, day: 200, group: 2, room: 16, species: 'Pelvicachromis pulcher', from: 'Southern Nigeria and Cameroon', size: 'Females about 8 cm, males up to 12.5 cm', nature: 'Lives as a pair, and digs its own cave under plants.', others: 'Fine with small fish that stay higher up. It asks bottom fish to keep away from its cave.', fact: 'Parents sometimes adopt the young of another pair.',
@@ -184,7 +184,7 @@ export const FISH = {
   // en.wikipedia.org/wiki/Convict_cichlid, SF amatitlania-nigrofasciata, look and life aquariumsource.com/convict-cichlid (PETCO 10+)
   convict: { name: 'Convict cichlid', family: 'cichlid', price: 4070, day: 298, group: 2, room: 25, species: 'Amatitlania nigrofasciata', from: 'Central America, from Guatemala to Panama', size: 'About 12 cm', nature: 'A devoted pair and tough parents. It loves to dig.', others: 'Chases everyone from its nest, so it is happiest with only its partner or with sturdy cichlids. It may dig up plants.', fact: 'It got its name from its black bars, which look like an old prison uniform.',
     life: [8, 10], minTank: 120, level: 24, zone: 'bottom',
-    loves: ['arch', 'slate'] }, // it breeds in caves and cracks and digs under large stones
+    loves: ['arch', 'pot'] }, // it breeds in caves and cracks and digs under large stones
   // en.wikipedia.org/wiki/Oscar_(fish), SF astronotus-ocellatus, look floridamuseum.ufl.edu/discover-fish/species-profiles/oscar, life Florida Museum and SF
   // Tank: SF asks about 150 x 60 cm for one adult and more for a pair. The game's 450 litres is the closest
   oscar: { name: 'Oscar', family: 'cichlid', price: 26440, day: 755, group: 2, room: 80, species: 'Astronotus ocellatus', from: 'Amazon basin', size: 'About 33 cm', nature: 'Big and slow, and it spends much of its time resting near logs. It likes to live as a pair, and digs.', others: 'In nature it eats small fish, so tiny ones keep well away from it. Large cichlids and big plecos suit it.', fact: 'The ringed spot by its tail looks like an eye, which may confuse a hungry piranha.',

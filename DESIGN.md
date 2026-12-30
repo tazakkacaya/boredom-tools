@@ -82,6 +82,11 @@ Every tool has the same order: title, file or input, options, then a footer with
 - The lamp button works at any hour. Choosing a light switches the lamp on, so what is chosen is what is seen.
 - Care for all does water, glass and trimming in one tap. The sponge ring shows how much it wipes.
 - Messages and what is held have their own line right under the tank, so they never share a row with the buttons (owner).
+- Fish have small habits (`deed` in `tank-scene.js`): sifting sand, grazing stones, sipping air, hovering and darting as a school. Pairs court in their own way before and while they breed (`courting`, `FORM`). Keep them close to real behaviour and name the source.
+- Picking an animal zooms in on it, or on its school, in whole steps so pixels stay square. Zoom can be switched off, and every pointer position goes through `toWorld()`.
+- Long lists come in pages (owner): up to 9 tiles in the tray, as many as fit in the book. Arrows, a swipe, the wheel or `[` and `]` turn them. Do not add rows that scroll sideways.
+- Shapes are chosen from six pictures (owner). The wheel changes the size.
+- Single-key shortcuts work only while the window is in use, never while typing, and More lists them and can switch them off. Add new ones to `KEYS`.
 - Food, scissors, sponge, the calling hand, and everything from the shop and the backpack are held, and every tap uses or places one until they are put away (owner). Animals are bought this way too: tap the water and one appears there. Choosing one does nothing by itself.
 - Plants and decor taken out of a tank go to the backpack, and placing them again is free (owner). Their buttons stand beside them, not in the tray.
 - `tank-family.js` holds breeding and baby plants. A pair starts by itself when its checklist is met (owner). Live young and carried eggs take 3 days, laid eggs 1 to 2, then the parents rest a week. Other fish may eat eggs, never babies. Breeding waits when a tank is full, and each tank can switch it off.

@@ -86,8 +86,8 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .aqua-stage { position:relative; scroll-margin-top:4rem }
 .aqua-near, .aqua-tip { position:absolute; background:var(--paper); border:var(--line); border-radius:4px }
 .aqua-tray header .acts { flex:1; flex-wrap:nowrap; justify-content:flex-end; white-space:nowrap }
-@container tank (max-width:62rem) { .aqua-tray header:has(.acts,.room,.checks) { flex-wrap:wrap } .aqua-tray header .checks { order:9; flex:1 0 100% } .aqua-tray header .acts { order:9; flex:1 0 100%; flex-wrap:wrap; justify-content:flex-start } }
-@container tank (max-width:40rem) { .aqua-tray header .room { order:9; flex:1 0 100%; padding-bottom:.3rem } .aqua-tray header:not(:has(.cats button,p.cats)) b { flex:1 } .aqua-tray header .name-it { flex:1 1 4.5rem } .aqua-tray header .trust { order:8; flex:1 0 100%; padding:0 .5rem } }
+@container tank (max-width:62rem) { .aqua-tray header:has(.acts,.room,.checks,.turn) { flex-wrap:wrap } .aqua-tray header .checks { order:9; flex:1 0 100% } .aqua-tray header .acts { order:9; flex:1 0 100%; flex-wrap:wrap; justify-content:flex-start } }
+@container tank (max-width:40rem) { .aqua-tray header .cats:has(button) { flex:1 1 70% } .aqua-tray header .room { order:9; flex:1 1 auto; padding-bottom:.3rem } .aqua-tray header .turn { order:9; margin-left:auto } .aqua-tray header:not(:has(.cats button,p.cats)) b { flex:1 } .aqua-tray header .name-it { flex:1 1 4.5rem } .aqua-tray header .trust { order:8; flex:1 0 100%; padding:0 .5rem } }
 .aqua-near { display:flex; flex-wrap:wrap; max-width:calc(100% - 8px); width:max-content; box-shadow:3px 3px 0 var(--ink); z-index:1 }
 .aqua-near .flat { flex-direction:column; gap:0; min-width:3.4rem; padding:.2rem .15rem .3rem; font-size:.8rem; line-height:1.1 }
 /* While a tray is open the tank stays in sight, because the next step is often to tap it. */
@@ -141,11 +141,29 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .aqua-tray header .checks { padding:0 .4rem; flex-wrap:nowrap }
 .held { display:flex; flex-wrap:wrap; align-items:center; gap:0 1.2rem; padding:0 .5rem; font-size:.95rem }
 /* On a short screen the pictures come first, because tapping the tank already works. */
-@media (min-width:62.01rem) and (max-height:48rem) { #aqua-in:has(.held) { display:grid } .held { order:2 } }
-.held .pickers { grid-template-columns:auto 2.75rem 4rem 2.75rem 1rem auto 2.75rem 4.6rem 2.75rem }
-.held .pickers b:nth-of-type(2) { grid-column:6 }
+@media (min-width:62.01rem) and (max-height:48rem) { #aqua-in:has(.held) { display:grid } .held:not(:has(.shapes)) { order:2 } }
+@container tank (max-width:72rem) { .aqua-tray header .room .level { display:none } }
+.held .pickers { grid-template-columns:2.75rem 4.6rem 2.75rem }
 .held .acts { margin-left:auto }
-@container tank (max-width:40rem) { .held .pickers { grid-template-columns:auto 2.75rem 4.6rem 2.75rem } .held .pickers b:nth-of-type(2) { grid-column:auto } }
+/* Pages: a fixed number of tiles, and two arrows. */
+.strip.paged { grid-auto-flow:row; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:none !important; overflow:visible }
+.strip.paged canvas.look { width:100%; max-width:9.5rem; height:auto; aspect-ratio:16/9 }
+.tiles.fixed, .trophies.fixed { grid-template-columns:repeat(var(--cols),minmax(0,1fr)) }
+.turn { display:flex; align-items:center; white-space:nowrap; font-weight:800; font-size:.95rem }
+.turn span { min-width:3.6rem; text-align:center }
+.aqua-page header .turn { margin-left:auto }
+.shapes { display:flex; gap:.15rem }
+.shapes button { flex:1 1 0; min-width:2.75rem; min-height:2.75rem; padding:.15rem; border:2px solid transparent; border-radius:4px; background:none }
+.shapes canvas { display:block; width:100%; max-width:62px; height:auto; margin:0 auto; image-rendering:pixelated }
+.shapes [aria-pressed=true] { border-color:var(--ink) }
+.held .shapes { flex:0 1 27rem }
+.aqua-near .shapes { flex:none; width:0; min-width:100%; border-top:var(--line); padding:.15rem }
+.keys { margin:0; padding:.2rem .4rem .6rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(14.5rem,1fr)); gap:.15rem 1rem; font-size:.95rem }
+.keys div { display:grid; grid-template-columns:4.6rem 1fr; align-items:center }
+.keys dt { display:flex; gap:.25rem }
+.keys dd { margin:0 }
+kbd { min-width:1.7rem; padding:.05rem .35rem; border:var(--line); border-radius:3px; background:var(--paper); font:800 .85rem/1.35 Nunito,sans-serif; text-align:center }
+@media (hover:none) and (pointer:coarse) { .keys { display:none } }
 .room { display:flex; align-items:center; gap:.5rem; white-space:nowrap; padding:0 .5rem }
 .look.locked { filter:grayscale(1) contrast(.75) }
 .strip button, .tiles button { display:grid; justify-items:center; align-content:start; gap:.1rem; min-width:0; padding:.3rem .2rem .45rem; border:0; border-radius:4px; background:none; font-size:.92rem; font-weight:800; line-height:1.2; text-align:center }
