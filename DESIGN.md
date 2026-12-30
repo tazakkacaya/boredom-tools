@@ -7,7 +7,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 ## Direction (owner)
 - It started from a retro, Slack-like desktop illustration, then moved toward a clean pixel-icon site by Susan Kare.
 - The menu bar and tool windows are one family: same paper, ink, outline and pixel type.
-- Tools open in draggable windows, and tools and extras sit as desktop icons: `boredom-pdf`, `boredom-qr`, `colors`.
+- Tools open in draggable windows, and tools and extras sit as desktop icons: `boredom-pdf`, `boredom-qr`, `boredom-tank`, `colors`.
 - Minimise leaves a small box at the bottom right, so the tool does not feel closed.
 - Close starts fresh and warns first if files are loaded, so work is not lost by accident.
 - Files are private documents: no uploads, no third-party requests, strict CSP. Fonts, icons and libraries ship with the site.
@@ -24,6 +24,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 - Use one ink on paper and no accent color, so controls work on any wallpaper (inferred).
 - Errors are paper text on an ink block, so they stand out without a new color (inferred).
 - Watermark, pen and QR colors belong to the user's file. Do not use them in the interface.
+- The aquarium picture has its own small palettes in `aquarium.js`. They stay inside the tank and its shop pictures; the buttons and text around it are ink on paper.
 - The BOREDOMS logo is a black (`--ink`) block with white letters at the bottom left, so it contrasts with every wallpaper (owner). The favicon matches boredoms.id (owner).
 
 ## Type
@@ -48,7 +49,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 ## Motion
 - Windows and minimised boxes pop in over 160ms in 4 steps, to suit the pixel look.
 - A window shrinks into its minimised box, and grows back, over 260ms. This shows where the work went.
-- Add no looping, decorative or scroll-triggered motion.
+- Add no looping, decorative or scroll-triggered motion. The aquarium is the one exception, because moving fish are the point. It runs at 12 pictures a second, stops while closed, has a Pause button, and starts paused with reduced motion.
 - With `prefers-reduced-motion: reduce`, both effects are off and scripted scrolling is instant. New motion must do the same.
 
 ## Layout
@@ -66,8 +67,14 @@ Every tool has the same order: title, file or input, options, then a footer with
 2. Changing any input or setting clears the old result, so nobody downloads a file made with old settings.
 3. Touch targets are at least 44x44px on touch screens. A small drawing may have a larger invisible hit area.
 4. Dropdown lists are custom, so they match the rest of the interface (owner). Keep the real `<select>` as the value source and keep arrow, Home, End, Enter, Escape and letter keys working.
-5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost.
+5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost. The aquarium saves itself, so Escape and Close lose nothing and it needs no minimised box.
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
+
+## Aquarium
+- It is for relaxing: nothing dies, hunger has no penalty, and removing something gives its full price back with an Undo.
+- Time is real. Fish take 3 days to grow, plants 5, moss on rocks 10. A return visit adds up to 3 extra hours, feeding adds 2 for fish every 4 hours, and a new day gives 20 bubbles.
+- One tank pixel is always a whole number of screen pixels. Fish and rocks are letter grids with an automatic ink outline; plants are drawn by code so they can grow pixel by pixel.
+- The tank is saved in this browser only. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text
 - Text contrast is at least 4.5:1, so it is readable for more people.

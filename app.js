@@ -2,6 +2,7 @@ import { PDFDocument, degrees } from './vendor/pdf-lib.esm.min.js';
 import { zipSync } from './vendor/fflate.js';
 import Sortable from './vendor/sortable.js';
 import { setupQr } from './qr.js';
+import { setupAquarium } from './aquarium.js';
 
 const $ = s => document.querySelector(s);
 const size = n => n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(2)} MB`;
@@ -210,6 +211,7 @@ function draggable(win) {
 draggable(app);
 draggable(colors);
 draggable($('#qr'));
+draggable($('#aquarium'));
 
 function show(win, icon, on) {
   win.hidden = !on;
@@ -244,7 +246,7 @@ function fly(win, box, toBox) {
 function openApp() {
   const wasMinimized = !mini.hidden;
   appIcon.classList.remove('minimized');
-  if (location.hash === '#desktop') history.replaceState(null, '', location.pathname);
+  if (location.hash) history.replaceState(null, '', location.pathname);
   show(app, appIcon, true);
   if (wasMinimized) fly(app, mini, false).catch(() => {});
   mini.hidden = true;
@@ -279,7 +281,7 @@ function toggleFull() {
 }
 $('#win-max').onclick = toggleFull;
 app.querySelector('.titlebar').ondblclick = e => { if (!e.target.closest('button')) toggleFull(); };
-if (location.hash === '#desktop') show(app, appIcon, false);
+if (/^#(desktop|tank)$/.test(location.hash)) show(app, appIcon, false);
 document.documentElement.classList.remove('closed');
 
 const qrWin = $('#qr'), qrMini = $('#qr-mini'), qrIcon = $('#open-qr');
@@ -306,6 +308,27 @@ $('#qr-close').onclick = () => { show(qrWin, qrIcon, false); qr.clear(); qrIcon.
 // It minimizes instead of closing, so a stray press never wipes what was typed.
 qrWin.tabIndex = -1; // clicking an empty part keeps the keyboard in this window
 qrWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat && !e.isComposing && !document.querySelector(':popover-open')) minimizeQr(); };
+
+// The aquarium saves itself, so it only needs Close. #tank in the address opens it directly.
+const tankWin = $('#aquarium'), tankIcon = $('#open-aquarium'), aquarium = setupAquarium();
+const keepTank = on => { try { on ? sessionStorage.setItem('tank', '1') : sessionStorage.removeItem('tank'); } catch { /* storage blocked: it stays closed after a reload */ } };
+function openTank() {
+  show(tankWin, tankIcon, true);
+  aquarium.open(); keepTank(true);
+  if (!floating.matches) scrollTo(0, 0);
+}
+function closeTank() {
+  aquarium.close(); keepTank(false);
+  show(tankWin, tankIcon, false);
+  tankIcon.focus();
+}
+tankIcon.onclick = $('#menu-aquarium').onclick = () => { openTank(); $('#aqua-groups [aria-pressed=true]').focus({ preventScroll: true }); };
+$('#aqua-close').onclick = closeTank;
+tankWin.tabIndex = -1;
+tankWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat) closeTank(); };
+let hadTank = false;
+try { hadTank = sessionStorage.getItem('tank') === '1'; } catch { /* storage blocked */ }
+if (hadTank || location.hash === '#tank') openTank();
 
 colorsIcon.onclick = () => {
   show(colors, colorsIcon, true);
