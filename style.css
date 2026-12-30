@@ -70,7 +70,9 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .level i { display:block; height:100%; background:currentColor }
 .aqua-money { gap:.35rem }
 .aqua-money b, .aqua-level b { font-weight:900; white-space:nowrap }
-.aqua-note { flex:1 1 0; min-width:0; min-height:2.75rem; line-height:1.25; font-size:.95rem }
+.aqua-note { gap:0 .3rem; min-width:0; min-height:2.2rem; line-height:1.25; font-size:.95rem }
+.aqua-note p { padding:0 .55rem }
+.aqua-note .flat { min-height:2.2rem }
 .aqua-note p { transition:opacity .2s }
 #aqua-goals { font-weight:800; color:var(--soft) }
 #aqua-goals[aria-expanded=true] { color:var(--paper) }
@@ -78,8 +80,9 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 #aqua-hold .ico { width:1.1rem; height:1.1rem }
 /* The row rests after a while. Any movement brings it back. */
 .aqua-bar { transition:opacity .4s }
-.aqua-bar.quiet { opacity:0; pointer-events:none }
-@media (prefers-reduced-motion:reduce) { .aqua-bar, .aqua-note p { transition:none } }
+.aqua-note { transition:opacity .4s }
+.aqua-bar.quiet, .aqua-note.quiet { opacity:0; pointer-events:none }
+@media (prefers-reduced-motion:reduce) { .aqua-bar, .aqua-note, .aqua-note p { transition:none } }
 .aqua-stage { position:relative; scroll-margin-top:4rem }
 .aqua-near, .aqua-tip { position:absolute; background:var(--paper); border:var(--line); border-radius:4px }
 .aqua-tray header .acts { flex:1; flex-wrap:nowrap; justify-content:flex-end; white-space:nowrap }
@@ -88,7 +91,7 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .aqua-near { display:flex; flex-wrap:wrap; max-width:calc(100% - 8px); width:max-content; box-shadow:3px 3px 0 var(--ink); z-index:1 }
 .aqua-near .flat { flex-direction:column; gap:0; min-width:3.4rem; padding:.2rem .15rem .3rem; font-size:.8rem; line-height:1.1 }
 /* While a tray is open the tank stays in sight, because the next step is often to tap it. */
-@media (min-height:34rem) { .pin .aqua-stage { position:sticky; top:-1rem; z-index:2; background:var(--paper); margin:-1rem 0 0; padding:1rem 0 .3rem } }
+@media (min-height:34rem) { .pin .aqua-deck { position:sticky; top:-1rem; z-index:2; background:var(--paper); margin:-1rem 0 0; padding:1rem 0 .3rem } }
 .aqua-tip { display:grid; max-width:15rem; padding:.25rem .55rem; line-height:1.25; pointer-events:none }
 .aqua-near[hidden], .aqua-tip[hidden] { display:none }
 .aqua-tip small { color:var(--soft); font-weight:700 }
@@ -118,13 +121,8 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .stages .won { background:var(--ink); border-color:var(--ink); color:var(--paper) }
 .aqua-note.gone p { opacity:0 }
 .aqua-main { gap:.1rem }
-/* In a narrow window messages get a line of their own. */
-@container tank (max-width:74rem) {
-  .aqua-bar { flex-wrap:wrap }
-  .aqua-note { order:9; flex:1 0 100%; padding:0 .5rem; min-height:1.5rem }
-  .aqua-main { margin-left:auto }
-  .aqua-note .flat { min-height:2rem }
-}
+.aqua-main { margin-left:auto }
+@container tank (max-width:56rem) { .aqua-bar { flex-wrap:wrap } }
 .aqua-call { gap:.3rem; padding-left:.5rem }
 .aqua-call p { margin-right:auto }
 .soft, .aqua-tray small, .aqua-page small { color:var(--soft); font-size:.9rem; font-weight:700 }
@@ -141,6 +139,13 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .strip.all { grid-auto-flow:row; grid-template-columns:repeat(auto-fit,minmax(7.4rem,1fr)); overflow:visible }
 @container tank (max-width:40rem) { .strip.tools { grid-template-columns:repeat(3,minmax(0,1fr)) } }
 .aqua-tray header .checks { padding:0 .4rem; flex-wrap:nowrap }
+.held { display:flex; flex-wrap:wrap; align-items:center; gap:0 1.2rem; padding:0 .5rem; font-size:.95rem }
+/* On a short screen the pictures come first, because tapping the tank already works. */
+@media (min-width:62.01rem) and (max-height:48rem) { #aqua-in:has(.held) { display:grid } .held { order:2 } }
+.held .pickers { grid-template-columns:auto 2.75rem 4rem 2.75rem 1rem auto 2.75rem 4.6rem 2.75rem }
+.held .pickers b:nth-of-type(2) { grid-column:6 }
+.held .acts { margin-left:auto }
+@container tank (max-width:40rem) { .held .pickers { grid-template-columns:auto 2.75rem 4.6rem 2.75rem } .held .pickers b:nth-of-type(2) { grid-column:auto } }
 .room { display:flex; align-items:center; gap:.5rem; white-space:nowrap; padding:0 .5rem }
 .look.locked { filter:grayscale(1) contrast(.75) }
 .strip button, .tiles button { display:grid; justify-items:center; align-content:start; gap:.1rem; min-width:0; padding:.3rem .2rem .45rem; border:0; border-radius:4px; background:none; font-size:.92rem; font-weight:800; line-height:1.2; text-align:center }
@@ -409,7 +414,7 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .tool .titlebar { cursor:default !important; touch-action:auto !important }
   #aquarium[data-size] { width:auto; max-height:none; top:auto; left:auto }
   .aqua-page { max-height:none; min-height:0 }
-  .pin .aqua-stage { top:var(--bar); margin-top:0; padding-top:.3rem }
+  .pin .aqua-deck { top:var(--bar); margin-top:0; padding-top:.3rem }
   #aqua-leaf { overflow:visible }
   .app, .shortcuts { z-index:1 }
   .app, .full { position:relative; left:auto; top:auto; width:auto; height:auto; grid-template:auto auto auto/minmax(0,1fr); overflow:visible; translate:none !important; box-shadow:5px 5px 0 var(--ink) }

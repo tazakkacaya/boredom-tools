@@ -44,7 +44,16 @@ export const LIGHTS = {
   sun: { name: 'Daylight', price: 0, level: 1, about: 'Neutral white' }, warm: { name: 'Warm', price: 30, level: 5, about: 'Reds and yellows glow' }, grow: { name: 'Plant light', price: 150, level: 11, about: 'Plants and algae grow faster' },
   amber: { name: 'Dim amber', theme: 'black', level: 12, about: 'Shy animals come out, glass stays clean longer' }, moon: { name: 'Moonlight', price: 400, level: 16, about: 'A dim blue night instead of a dark one' },
 };
-export const LOOKS = { theme: THEMES, floor: FLOORS, light: LIGHTS };
+// The shape of the ground. rise: how high the back of the floor stands at u, from 0 left to 1 right, as a share of the water height. step: the part that ends in a stone wall.
+const ease = v => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
+export const GROUNDS = {
+  slope: { name: 'Gentle slope', price: 0, level: 1, about: 'A little higher at the back', rise: u => .09 + .1 * Math.abs(u * 2 - 1) ** 1.5 },
+  flat: { name: 'Flat', price: 0, level: 1, about: 'Level from front to back', rise: () => 0 },
+  mound: { name: 'Mound', price: 40, level: 4, about: 'One hill, left of the middle', rise: u => .05 + .27 * Math.exp(-(((u - .3) / .17) ** 2)) },
+  valley: { name: 'Valley', price: 120, level: 9, about: 'High sides, low in the middle', rise: u => .03 + .27 * ease((Math.abs(u - .52) - .1) / .36) },
+  terrace: { name: 'Terrace', price: 300, level: 14, about: 'A raised bed behind a stone wall', rise: u => .05 + .05 * ease(u), step: u => .19 * (1 - ease((u - .5) / .07)) },
+};
+export const LOOKS = { theme: THEMES, floor: FLOORS, light: LIGHTS, ground: GROUNDS };
 // Each tank can grow. litres is the stocking limit: every animal takes the litres listed as room in fish-facts.js.
 export const SIZES = [
   { litres: 60, w: 470, h: 256, plant: 14, rock: 8, level: 1 }, { litres: 120, w: 640, h: 300, plant: 20, rock: 10, price: 60, level: 4 },
@@ -82,7 +91,7 @@ export const POINTS = { goal: 10, kind: 5, color: 10, life: 10, stage: 5 }, LEVE
 // Everything that opens at one level, by name.
 export const opensAt = n => [
   ...Object.values(FISH).filter(f => f.level === n).map(f => f.name), ...[...Object.values(PLANTS), ...Object.values(DECOR)].filter(s => s.level === n).map(s => s.name),
-  ...Object.values(THEMES).filter(s => s.level === n && n > 1).map(s => `${s.name} theme`), ...Object.values(FLOORS).filter(s => s.level === n && n > 1 && !s.theme).map(s => `${s.name} floor`), ...Object.values(LIGHTS).filter(s => s.level === n && n > 1 && !s.theme).map(s => s.name === 'Warm' ? 'Warm light' : s.name), ...Object.values(SCENES).filter(s => s.level === n).map(s => `${s.name} backdrop`),
+  ...Object.values(THEMES).filter(s => s.level === n && n > 1).map(s => `${s.name} theme`), ...Object.values(FLOORS).filter(s => s.level === n && n > 1 && !s.theme).map(s => `${s.name} floor`), ...Object.values(GROUNDS).filter(s => s.level === n && n > 1).map(s => `${s.name.toLowerCase()} ground`), ...Object.values(LIGHTS).filter(s => s.level === n && n > 1 && !s.theme).map(s => s.name === 'Warm' ? 'Warm light' : s.name), ...Object.values(SCENES).filter(s => s.level === n).map(s => `${s.name} backdrop`),
   ...SIZES.filter(s => s.level === n && n > 1).map(s => `${s.litres} litre tanks`), ...TANKS.includes(n) && n > 1 ? [`tank ${TANKS.indexOf(n) + 1}`] : [],
 ];
 // Adds points and returns the new level, or 0 if it stayed the same.
@@ -119,29 +128,29 @@ export function join(kind, look = 0, more = {}) {
   if (first) { tank.bubbles += NEW_KIND; earn('new', look ? POINTS.color : POINTS.kind); }
   return [i, first];
 }
-const water = () => ({ w: 0, a: 0, changed: 0, since: Date.now() }), plainLook = () => ({ theme: 'planted', floor: 'pale', light: 'sun' }); // since: clear and clean from then on
+const water = () => ({ w: 0, a: 0, changed: 0, since: Date.now() }), plainLook = () => ({ theme: 'planted', floor: 'pale', light: 'sun', ground: 'slope' }); // since: clear and clean from then on
 const pots = n => Array.from({ length: TANKS.length }, () => n());
 
 // The playtest shelf starts with seven finished tanks, each around one group of fish.
 const SHOW = [
-  { size: 3, theme: 'planted', floor: 'soil', scene: 'haze', young: { guppy: 3, neon: 2, panda: 2, angel: 2, cherry: 2 }, fish: { harlequin: 6, neon: 6, emperor: 4, guppy: 3, cobra: 2, koi: 3, endler: 3, dwarfg: 2, honey: 4, bronze: 4, panda: 4, julii: 3, sterbai: 3, pygmy: 4, angel: 2, cherry: 3, amano: 2, crystal: 2, blue: 2, matano: 2 },
+  { size: 3, theme: 'planted', ground: 'valley', floor: 'soil', scene: 'haze', young: { guppy: 3, neon: 2, panda: 2, angel: 2, cherry: 2 }, fish: { harlequin: 6, neon: 6, emperor: 4, guppy: 3, cobra: 2, koi: 3, endler: 3, dwarfg: 2, honey: 4, bronze: 4, panda: 4, julii: 3, sterbai: 3, pygmy: 4, angel: 2, cherry: 3, amano: 2, crystal: 2, blue: 2, matano: 2 },
     items: [['giantval', .05, 1, 3, 1], ['ambulia', .15, 1, 2, 2], ['rotala', .24, 2, 2, 3], ['hygro', .33, 1, 2, 1], ['wood', .3, 7, 4, 5], ['anubias', .27, 9, 2, 2], ['fern', .37, 9, 2, 3], ['slate', .42, 4, 2, 0], ['carpet', .16, 12, 3, 1], ['sword', .47, 2, 3, 2], ['moss', .43, 12, 2, 2], ['crypt', .5, 11, 2, 3], ['stone', .57, 10, 1, 2], ['span', .72, 5, 3, 1], ['ludwigia', .66, 1, 2, 2], ['hornwort', .84, 1, 2, 4], ['mosswall', .77, 2, 2, 2], ['bacopa', .9, 2, 2, 1], ['bamboo', .97, 1, 2, 3], ['log', .79, 11, 1, 1], ['sag', .9, 12, 2, 2], ['pebble', .63, 13, 2, 3], ['salvinia', .1, 5, 3, 1], ['frogbit', .27, 5, 3, 1], ['redroot', .62, 5, 2, 2], ['lettuce', .88, 5, 2, 3]] },
   { size: 2, theme: 'black', young: { discus: 1 }, fish: { cardinal: 8, rummy: 6, chili: 8, ember: 6, sterbai: 3, angel: 1, discus: 2 },
     items: [['hollow', .27, 4, 2, 1], ['tangle', .74, 3, 2, 2], ['crinum', .5, 1, 1, 2], ['bolbitis', .1, 5, 1, 1], ['crypt', .42, 10, 2, 3], ['almond', .52, 12, 2, 1], ['almond', .14, 12, 1, 3], ['pods', .64, 12, 2, 2], ['pods', .33, 13, 1, 4], ['fern', .9, 9, 2, 4], ['anubias', .8, 10, 1, 2], ['frogbit', .2, 5, 3, 2], ['salvinia', .62, 5, 2, 1]] },
-  { size: 2, theme: 'stream', young: { zebra: 2, bristle: 2 }, fish: { zebra: 8, giant: 8, yoyo: 5, bristle: 1, l46: 1, amano: 6, bamboo: 3 },
+  { size: 2, theme: 'stream', ground: 'mound', young: { zebra: 2, bristle: 2 }, fish: { zebra: 8, giant: 8, yoyo: 5, bristle: 1, l46: 1, amano: 6, bamboo: 3 },
     items: [['fall', .74, 4, 2, 1], ['mosslog', .3, 6, 2, 1], ['boulder', .12, 4, 3, 2], ['boulder', .5, 9, 1, 4], ['flat', .92, 7, 2, 3], ['flat', .44, 3, 1, 1], ['bolbitis', .2, 2, 1, 2], ['anubias', .56, 10, 2, 1], ['fern', .37, 10, 1, 3], ['pebble', .66, 13, 2, 2], ['pebble', .07, 13, 2, 4], ['moss', .84, 12, 2, 1]] },
   { size: 1, theme: 'planted', floor: 'dark', scene: 'bamboo', fish: { betta: 1 }, looks: true, items: [['bamboo', .08, 1, 2, 2], ['lily', .28, 3, 2, 0], ['anubias', .32, 9, 3, 1], ['spider', .52, 5, 2, 1], ['mosswall', .72, 1, 2, 1], ['lily', .66, 4, 2, 4], ['poles', .92, 2, 2, 2], ['anubias', .78, 10, 2, 3], ['pebble', .45, 13, 2, 3], ['salvinia', .5, 5, 2, 1], ['redroot', .9, 5, 2, 0]] },
-  { size: 3, theme: 'planted', floor: 'gravel', light: 'warm', scene: 'valley', young: { goldfish: 1, fantail: 1 }, fish: { goldfish: 2, fantail: 2, oranda: 3 }, items: [['cliff', .32, 2, 2, 1], ['ridge', .42, 6, 2, 2], ['stone', .22, 9, 2, 3], ['anubias', .36, 9, 3, 1], ['giantval', .06, 1, 3, 2], ['bacopa', .15, 2, 2, 3], ['bonsai', .76, 4, 3, 2], ['carpet', .7, 11, 3, 1], ['crypt', .9, 8, 3, 2], ['hygro', .96, 1, 2, 2], ['pebble', .55, 12, 3, 3], ['sag', .12, 12, 2, 1], ['frogbit', .1, 5, 3, 1]] },
-  { size: 3, theme: 'planted', light: 'moon', scene: 'cliff', floor: 'dark', young: { oscar: 1 }, fish: { oscar: 2, pleco: 1, clown: 3 }, items: [['stump', .18, 3, 4, 1], ['cliff', .84, 2, 3, 3], ['ridge', .72, 8, 3, 1], ['log', .36, 9, 4, 2], ['wood', .55, 6, 4, 0], ['giantval', .05, 1, 4, 1], ['jungle', .95, 1, 3, 2], ['anubias', .46, 10, 3, 2], ['pebble', .3, 13, 3, 1]] },
-  { size: 3, theme: 'planted', light: 'grow', scene: 'haze', young: { convict: 1 }, fish: { ram: 2, krib: 2, yellowlab: 4, convict: 2, molly: 2, blackmolly: 2, platy: 2, vampire: 1, pearl: 2, galaxy: 6, kuhli: 5, kisser: 3 }, items: [['seiryu', .2, 4, 4, 2], ['arch', .4, 6, 3, 1], ['slate', .52, 9, 2, 5], ['coco', .3, 11, 2, 1], ['pot', .64, 10, 2, 2], ['petrified', .82, 4, 3, 1], ['val', .06, 2, 3, 1], ['cabomba', .12, 2, 3, 3], ['hygro', .72, 1, 2, 3], ['ludwigia', .94, 1, 2, 1], ['roots', .9, 11, 1, 3], ['sword', .28, 2, 3, 1], ['grass', .58, 12, 3, 2], ['stone', .46, 12, 1, 4], ['salvinia', .15, 5, 3, 1]] },
+  { size: 3, theme: 'planted', ground: 'mound', floor: 'gravel', light: 'warm', scene: 'valley', young: { goldfish: 1, fantail: 1 }, fish: { goldfish: 2, fantail: 2, oranda: 3 }, items: [['cliff', .32, 2, 2, 1], ['ridge', .42, 6, 2, 2], ['stone', .22, 9, 2, 3], ['anubias', .36, 9, 3, 1], ['giantval', .06, 1, 3, 2], ['bacopa', .15, 2, 2, 3], ['bonsai', .76, 4, 3, 2], ['carpet', .7, 11, 3, 1], ['crypt', .9, 8, 3, 2], ['hygro', .96, 1, 2, 2], ['pebble', .55, 12, 3, 3], ['sag', .12, 12, 2, 1], ['frogbit', .1, 5, 3, 1]] },
+  { size: 3, theme: 'planted', ground: 'valley', light: 'moon', scene: 'cliff', floor: 'dark', young: { oscar: 1 }, fish: { oscar: 2, pleco: 1, clown: 3 }, items: [['stump', .18, 3, 4, 1], ['cliff', .84, 2, 3, 3], ['ridge', .72, 8, 3, 1], ['log', .36, 9, 4, 2], ['wood', .55, 6, 4, 0], ['giantval', .05, 1, 4, 1], ['jungle', .95, 1, 3, 2], ['anubias', .46, 10, 3, 2], ['pebble', .3, 13, 3, 1]] },
+  { size: 3, theme: 'planted', ground: 'terrace', light: 'grow', scene: 'haze', young: { convict: 1 }, fish: { ram: 2, krib: 2, yellowlab: 4, convict: 2, molly: 2, blackmolly: 2, platy: 2, vampire: 1, pearl: 2, galaxy: 6, kuhli: 5, kisser: 3 }, items: [['seiryu', .2, 4, 4, 2], ['arch', .4, 6, 3, 1], ['slate', .52, 9, 2, 5], ['coco', .3, 11, 2, 1], ['pot', .64, 10, 2, 2], ['petrified', .82, 4, 3, 1], ['val', .06, 2, 3, 1], ['cabomba', .12, 2, 3, 3], ['hygro', .72, 1, 2, 3], ['ludwigia', .94, 1, 2, 1], ['roots', .9, 11, 1, 3], ['sword', .28, 2, 3, 1], ['grass', .58, 12, 3, 2], ['stone', .46, 12, 1, 4], ['salvinia', .15, 5, 3, 1]] },
 ];
 function showroom(at, first) {
-  const { size, theme, young = {}, scene = THEMES[theme].scene, floor = THEMES[theme].floor, light = THEMES[theme].light, fish, looks, items } = SHOW[at], out = [], now = Date.now();
+  const { size, theme, ground = 'slope', young = {}, scene = THEMES[theme].scene, floor = THEMES[theme].floor, light = THEMES[theme].light, fish, looks, items } = SHOW[at], out = [], now = Date.now();
   const put = (group, kind, grown, x, y, more) => out.push({ id: first++, tank: at, group, kind, grown, x, y, ...more });
   for (const [kind, x, y, s, shape] of items) own(PLANTS, kind) ? put('plant', kind, 120, x, y, { size: s, shape, cut: 0, done: true }) : put('rock', kind, 90, x, y, { size: s, shape });
   for (const [kind, n] of Object.entries(fish)) { const all = looks ? looksOf(kind) + 1 : n; for (let k = 0; k < all; k++) { const look = looks ? k : k > 0 && k <= looksOf(kind) && k < n ? k : 0; put('fish', kind, 72, .5, 1, { trait: first % TRAITS.length, sex: k % 2, trust: first % 13, done: true, born: now - (.1 + mix(first * 13) * .8) * FISH[kind].life[0] * YEAR, ...look && { special: look } }); } }
   for (const [kind, n] of Object.entries(young)) for (let k = 0; k < n; k++) put('fish', kind, 6 + k * 9, .5, 1, { trait: first % TRAITS.length, sex: k % 2, trust: 0, bred: true, born: now - (6 + k * 9) * HOUR });
-  return { size, look: { theme, floor, light }, scene, items: out };
+  return { size, look: { theme, floor, light, ground }, scene, items: out };
 }
 export const showrooms = SHOW.length;
 export function fill(at, which = at % SHOW.length) {
@@ -149,7 +158,7 @@ export function fill(at, which = at % SHOW.length) {
   for (const i of s.items) i.tank = at;
   tank.items = [...tank.items.filter(i => i.tank !== at), ...s.items]; tank.next += s.items.length; tank.sizes[at] = s.size; tank.scenes[at] = s.scene; tank.looks[at] = s.look; tank.water[at] = water();
 }
-const blank = now => ({ v: 7, born: now, last: now, day: today(now), fed: 0, meals: 0, bubbles: 60, xp: 0, had: 1, free: TEST, next: 4, guest: null, met: 0, at: 0, lamp: null, hour: null, color: true, bag: [], owned: [], placed: { grass: 1, pebble: 1 }, counts: { days: 1 }, goals: [], eggs: [], kin: {}, breeding: pots(() => true), spread: pots(() => true), stages: {}, won: {}, river: {}, cuttings: {}, memories: [], today: { day: 0, visit: 0, feed: 0, care: 0, grown: 0, plant: 0 }, looks: pots(plainLook), sizes: pots(() => 0), scenes: pots(() => 'haze'), water: pots(water), book: { guppy: 1 }, items: [
+const blank = now => ({ v: 8, born: now, last: now, day: today(now), fed: 0, meals: 0, bubbles: 60, xp: 0, had: 1, free: TEST, next: 4, guest: null, met: 0, at: 0, lamp: null, hour: null, color: true, bag: [], owned: [], placed: { grass: 1, pebble: 1 }, counts: { days: 1 }, goals: [], eggs: [], kin: {}, breeding: pots(() => true), spread: pots(() => true), stages: {}, won: {}, river: {}, cuttings: {}, memories: [], today: { day: 0, visit: 0, feed: 0, care: 0, grown: 0, plant: 0 }, looks: pots(plainLook), sizes: pots(() => 0), scenes: pots(() => 'haze'), water: pots(water), book: { guppy: 1 }, items: [
   { id: 1, tank: 0, group: 'fish', kind: 'guppy', grown: 24, x: .5, y: 0, trait: 2, sex: 0, trust: 0, born: now - 20 * DAY },
   { id: 2, tank: 0, group: 'plant', kind: 'grass', grown: 30, x: .22, y: 9, size: 2, shape: 0 },
   { id: 3, tank: 0, group: 'rock', kind: 'pebble', grown: 0, x: .74, y: 6, size: 2, shape: 3 },
@@ -173,7 +182,7 @@ const num = (v, or) => Number.isFinite(v) ? v : or, whole = (v, max) => Number.i
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function read(text) {
   const raw = JSON.parse(text), base = blank(Date.now()), now = Date.now(), old = !(raw?.v >= 4), before5 = !(raw?.v >= 5);
-  if (!Array.isArray(raw?.items) || TEST && !(raw?.v >= 7)) return null; // an older playtest starts again with the new tanks
+  if (!Array.isArray(raw?.items) || TEST && !(raw?.v >= 8)) return null; // an older playtest starts again with the new tanks
   const scale = raw.v >= 2 ? 1 : 176, name = k => { const was = !(raw.v >= 3) && own(MOVED, k) ? MOVED[k] : k; return old && own(RENAMED, was) ? RENAMED[was] : was; };
   const items = raw.items.filter(Boolean).map(i => ({ ...i, kind: name(i.kind) })).filter(i => own(GROUPS, i.group) && own(GROUPS[i.group].kinds, i.kind)).map((i, n) => {
     const grown = Math.max(0, num(i.grown, 0)), out = { id: n + 1, tank: clamp(Math.floor(num(i.tank, 0)), 0, TANKS.length - 1), group: i.group, kind: i.kind, grown, x: clamp(num(i.x / scale, .5), .03, .97), y: clamp(num(i.y, 5), 1, 13) };
@@ -199,7 +208,7 @@ function read(text) {
   const tally = before5 ? { meals: 1, grown: items.filter(i => i.group === 'fish' && i.done).length, plants: items.filter(i => i.group === 'plant' && i.done).length, friend: items.filter(i => i.trust >= 12).length, days: 1, life: (raw.memories ?? []).length } : numbers(raw.counts);
   const placed = { ...numbers(raw.placed), ...Object.fromEntries([...items, ...bag].filter(i => i.group !== 'fish').map(i => [i.kind, 1])) };
   return { ...base, at: clamp(Math.floor(num(raw.at, 0)), 0, TANKS.length - 1), lamp: raw.lamp && typeof raw.lamp === 'object' && Number.isFinite(raw.lamp.until) ? { on: raw.lamp.on === true, until: raw.lamp.until } : null, hour: TEST && whole(raw.hour, 24) ? raw.hour : null, bag, owned: (Array.isArray(raw.owned) ? raw.owned : []).filter(key), placed, counts: tally, eggs, kin: numbers(raw.kin), breeding: base.breeding.map((_, n) => raw.breeding?.[n] !== false), spread: base.spread.map((_, n) => raw.spread?.[n] !== false), stages: numbers(raw.stages), won: numbers(raw.won), goals: (Array.isArray(raw.goals) ? raw.goals : []).filter(o => o && typeof o.is === 'string').slice(0, 3).map(o => ({ is: o.is, kind: own(FISH, o.kind ?? '') ? o.kind : '', n: num(o.n, 0), done: num(o.done, 0) })),
-    looks: base.looks.map((l, n) => { const r = raw.looks?.[n] ?? {}; return { theme: own(THEMES, r.theme ?? '') ? r.theme : l.theme, floor: own(FLOORS, r.floor ?? '') ? r.floor : l.floor, light: own(LIGHTS, r.light ?? '') ? r.light : l.light }; }), color: raw.color !== false, free: TEST && raw.free !== false, xp, had: Math.min(TANKS.length, had), river: counts(raw.river, FISH), cuttings: counts(raw.cuttings, PLANTS),
+    looks: base.looks.map((l, n) => { const r = raw.looks?.[n] ?? {}; return { theme: own(THEMES, r.theme ?? '') ? r.theme : l.theme, floor: own(FLOORS, r.floor ?? '') ? r.floor : l.floor, light: own(LIGHTS, r.light ?? '') ? r.light : l.light, ground: own(GROUNDS, r.ground ?? '') ? r.ground : l.ground }; }), color: raw.color !== false, free: TEST && raw.free !== false, xp, had: Math.min(TANKS.length, had), river: counts(raw.river, FISH), cuttings: counts(raw.cuttings, PLANTS),
     memories: (Array.isArray(raw.memories) ? raw.memories : []).filter(m => m && own(FISH, m.kind)).slice(-60).map(m => ({ kind: m.kind, special: whole(m.special, 10) ? m.special : 0, called: typeof m.called === 'string' ? m.called.slice(0, 16) : '', born: num(m.born, now), died: num(m.died, now) })),
     today: { ...base.today, ...Object.fromEntries(Object.keys(base.today).map(k => [k, num(raw.today?.[k], 0)])) }, sizes: base.sizes.map((_, n) => SIZES[raw.sizes?.[n]] ? raw.sizes[n] : 0), scenes: base.scenes.map((s, n) => own(SCENES, raw.scenes?.[n] ?? '') ? raw.scenes[n] : s),
     water: base.water.map((w, n) => ({ w: clamp(num(raw.water?.[n]?.w, 0), 0, 100), a: clamp(num(raw.water?.[n]?.a, 0), 0, 100), changed: num(raw.water?.[n]?.changed, 0), since: num(raw.water?.[n]?.since, now) })), born: num(raw.born, now), last: num(raw.last, now), day: num(raw.day, 0), fed: num(raw.fed, 0), meals: num(raw.meals, 0), met: num(raw.met, 0), bubbles: Math.max(0, num(raw.bubbles, 0)), next: items.length + 1, guest, book, items };
@@ -258,13 +267,13 @@ function flow(days) {
 }
 
 /* ---------- light ---------- */
-// Daylight from 6 to 18, then the lamp of the tank until 23 or until it is switched, then dark or moonlit.
+// Daylight from 6 to 18, dark after that. The lamp comes on by itself from 18 to 23, and moonlight until morning. A switch by hand counts at any hour, until the next 6 or 18 o'clock.
 export const hourNow = () => tank.hour ?? new Date().getHours();
 export const nightTime = () => { const h = hourNow(); return h < 6 || h >= 18; };
-export const lampOn = () => tank.lamp && tank.lamp.until > Date.now() ? tank.lamp.on : hourNow() >= 18 && hourNow() < 23;
-export function switchLamp(on) { const d = new Date(); if (d.getHours() >= 6) d.setDate(d.getDate() + 1); tank.lamp = { on, until: d.setHours(6, 0, 0, 0) }; }
-// The light in a tank right now: day, night, moon, or the lamp it has.
-export function lightNow(at = tank.at) { const { light } = tank.looks[at]; return !nightTime() ? 'day' : light === 'moon' && (lampOn() || hourNow() >= 23 || hourNow() < 6) ? 'moon' : lampOn() ? light : 'night'; }
+export const lampOn = (at = tank.at) => tank.lamp && tank.lamp.until > Date.now() ? tank.lamp.on : tank.looks[at].light === 'moon' ? nightTime() : hourNow() >= 18 && hourNow() < 23;
+export function switchLamp(on) { const d = new Date(), h = d.getHours(); if (h >= 18) d.setDate(d.getDate() + 1); tank.lamp = { on, until: d.setHours(h >= 6 && h < 18 ? 18 : 6, 0, 0, 0) }; }
+// The light in a tank right now: day, night, or the lamp it has.
+export const lightNow = (at = tank.at) => lampOn(at) ? tank.looks[at].light : nightTime() ? 'night' : 'day';
 
 /* ---------- time ---------- */
 // The rare visitor of the day stays for one hour, at the same local time for everyone, and always comes in one of its varieties.

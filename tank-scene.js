@@ -4,7 +4,7 @@ import { BABY } from './art-babies.js';
 import { fishLong, fishShape } from './art-fish.js';
 import { backdropShape, plantShape, rockShape } from './art-plants.js';
 import { guards } from './tank-family.js';
-import { favorites, FISH, FLOATS, FOODS, here, lightNow, loves, named, nightTime, old, pace, part, size, spec, tank, TRAITS, visitor } from './tank-rules.js';
+import { favorites, FISH, FLOATS, FOODS, GROUNDS, here, lightNow, loves, named, nightTime, old, pace, part, size, spec, tank, TRAITS, visitor } from './tank-rules.js';
 
 export const TOP = 24;
 // The tank is one sheet of numbers: 1 ink and 2 paper, or 8 and up for pastels.
@@ -30,6 +30,15 @@ function palette(light) {
 }
 const PALETTES = Object.fromEntries(['day', 'night', 'sun', 'warm', 'grow', 'amber', 'moon'].map(k => [k, palette(k)]));
 export const dayColors = PALETTES.day;
+// Shade for the color look: every color again in three darker steps that lean to violet, or to brown in tea-colored water, and one step that fades into the water.
+// The sheet holds the color of a dot and the veil its step, so shadows can fall on anything.
+const DARK = [0, .15, .28, .4], unpack = n => [n & 255, n >> 8 & 255, n >> 16 & 255], shaded = new Map();
+function shades(light, tea) {
+  const key = `${light}/${tea}`; if (shaded.has(key)) return shaded.get(key);
+  const p = PALETTES[light], out = new Uint32Array(5 * 256), far = unpack(p[c[tea ? 't2' : 'w3']]);
+  for (let k = 0; k < p.length; k++) { const v = unpack(p[k]); DARK.forEach((n, q) => { out[q * 256 + k] = pack(blend(v, tea ? [54, 30, 22] : [54, 46, 108], n)); }); out[4 * 256 + k] = pack(blend(v, far, .2)); }
+  shaded.set(key, out); return out;
+}
 const lower = name => /^(German|Sulawesi|Sterbai|Julii|Amano|Amazon|Endler|Malaysian|Seiryu|Java|Dalmatian|Monte|African|Siamese)/.test(name) ? name : name[0].toLowerCase() + name.slice(1);
 export const plain = lower;
 
@@ -46,12 +55,24 @@ const baby = i => i.group === 'fish' && part(i) < BABY;
 
 export function makeScene(view, hooks) {
   const g = view.getContext('2d');
-  let W = 470, H = 256, SAND = 212, sheet = new Uint8Array(W * H), img = null, screen = null, waters = new Map();
+  let W = 470, H = 256, SAND = 212, sheet = new Uint8Array(W * H), veil = new Uint8Array(W * H), img = null, screen = null, waters = new Map();
   let swim = new Map(), t = 0, bubbles = [], flakes = [], bits = [], leaving = [], lure = null, wiped = new Set(), dip = 0, dipping = 0, still = false, flow = 0; // flow: how strong the current is
-  const state = { pick: null, held: null, ghost: null, ring: null, air: null, peek: null, mark: null };
+  const state = { pick: null, held: null, ghost: null, ring: null, air: null, mark: null };
   const c = Object.fromEntries(Object.entries(COLOR).map(([name, i]) => [name, i + 7]));
 
-  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null } = {}) {
+  // The ground: how high the back of the floor stands in every column, and the part of it that ends in a wall.
+  const lands = new Map();
+  function land() {
+    const kind = tank.looks[tank.at].ground, key = `${kind}/${W}/${SAND}`; if (lands.has(key)) return lands.get(key);
+    const g_ = GROUNDS[kind], deep = SAND - TOP, l = { rise: new Float32Array(W), step: new Float32Array(W), rim: new Int16Array(W) };
+    for (let x = 0; x < W; x++) { l.rise[x] = g_.rise(x / W) * deep; l.step[x] = (g_.step?.(x / W) ?? 0) * deep; l.rim[x] = Math.round(SAND - l.rise[x] - l.step[x] + Math.sin(x / 57) * 4.5 + Math.sin(x / 20) * 1.8); }
+    if (lands.size > 40) lands.clear(); lands.set(key, l); return l;
+  }
+  // Depth runs from 1 at the back to 13 at the glass. foot: the height on the screen where something at that depth stands. deepAt: the way back.
+  const foot = (x, d) => { const l = land(), k = Math.min(W - 1, Math.max(0, Math.round(x))); return SAND + d * 3 - l.rise[k] * (1 - Math.max(0, d / 13) ** 1.4) - l.step[k] * Math.min(1, Math.max(0, 6 - d)); };
+  const deepAt = (x, y) => { let d = 1; while (d < 13 && foot(x, d + .25) <= y) d += .25; return d; };
+  // form: round the picture with shade at its lower right. far: let it fade into the water.
+  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null, form = false, far = false } = {}) {
     x = Math.round(x); y = Math.round(y);
     for (let j = 0; j < s.h; j++) {
       const row = y + j;
@@ -62,11 +83,14 @@ export function makeScene(view, hooks) {
         const col = x + push + (flip ? s.w - 1 - i : i);
         if (!v || col < 0 || col >= W || thin && (col + row) % 2) continue;
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
-        sheet[row * W + col] = v;
+        sheet[row * W + col] = v; veil[row * W + col] = form && tone(i, j, Math.max(0, j / s.h - .5) * 1.1 + Math.max(0, i / s.w - .55) * .9) === 1 ? far ? 0 : 1 : far ? 4 : 0;
       }
     }
   }
-  const edge = x => SAND + Math.round(Math.sin(x / 57) * 4.5 + Math.sin(x / 20) * 1.8);
+  // A soft oval shadow on the ground. n: how dense it is.
+  function shadow(x, y, rx, ry, n, step = 1) {
+    const { rim } = land(); for (let v = Math.max(0, Math.floor(y - ry)); v <= Math.min(H - 1, y + ry); v++) for (let u = Math.max(0, Math.floor(x - rx)); u <= Math.min(W - 1, x + rx); u++) { if (v < rim[u]) continue; const d = Math.hypot((u - x) / rx, (v - y) / ry); if (d < 1 && tone(u, v, n * Math.min(1, (1 - d) * 2.4)) === 1) { const k = v * W + u; veil[k] = Math.min(3, veil[k] + step); } }
+  }
   // Each theme has its own water, from the surface down, and each floor its own grains.
   const TEA = { [c.w5]: c.t4, [c['w5-']]: c.t5, [c.haze]: c.t4, [c.mist]: c.t5, [c.dusk]: c.bark, [c['mist-']]: c.bark };
   const BANDS = { planted: ['w1', 'w2', 'w3', 'w4', 'w5'], stream: ['w1+', 'w1', 'w1', 'w2', 'w3'], black: ['t1', 't2', 't3', 't4', 't5'] };
@@ -84,18 +108,20 @@ pebbles: (x, y, low) => { const thin = Math.sin(x / 41 + Math.sin(y / 9) * 1.3) 
 litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(k + 31) < .34); if (!b) return FLOOR.pale(x, y, low + .3); const [d, k, u, v] = b, leaf = ['brown', 'bark', 'orange-', 'tan', 'gold-', 'brown+'][Math.floor(mix(k + 4) * 6)]; return d > .84 || Math.abs(v) < .13 || Math.abs(Math.sin((u + Math.abs(v) * .3) * 11)) > .985 ? [`${leaf.replace(/[+-]$/, '')}-`, .9] : [tone(x, y, low * .7 + Math.max(0, v) * .4) === 1 ? `${leaf.replace(/[+-]$/, '')}-` : leaf, .25 + mix(k) * .3]; },
     soil: (x, y, low) => { const [d, e, k] = near2(x, y, 3, 2.8, 8); return e - d < .16 ? ['bark-', 1] : [tone(x, y, low) === 1 ? 'bark-' : mix(k) > .72 ? 'brown' : 'bark', .65]; },
   };
+  // The wall of a terrace: flat stones with dark gaps.
+  const brick = (x, y) => { const [d, e, k] = near2(x, y, 19, 10, 21); return e - d < .09 ? ['edge', 1] : [d > .42 ? 'shade-' : mix(k) > .6 ? 'stone' : mix(k) > .3 ? 'shade' : 'grey', .2 + mix(k) * .3]; };
   function water(light, color, scene, look) {
-    const { theme, floor } = look, key = `${W}/${H}/${light}/${color}/${scene}/${theme}/${floor}`;
+    const { theme, floor, ground: lie } = look, key = `${W}/${H}/${light}/${color}/${scene}/${theme}/${floor}/${lie}`;
     if (waters.has(key)) return waters.get(key);
-    const s = new Uint8Array(W * H), night = light === 'night' || light === 'moon', lamp = light !== 'day' && !night, bands = BANDS[theme].map(n => c[n]), far = scene === 'none' ? null : backdropShape(scene, W, SAND + 8 - TOP, color), tea = theme === 'black';
+    const s = new Uint8Array(W * H), veiled = new Uint8Array(W * H), { rise, step, rim: rims } = land(), night = light === 'night' || light === 'moon', lamp = light !== 'day' && !night, bands = BANDS[theme].map(n => c[n]), far = scene === 'none' ? null : backdropShape(scene, W, SAND + 8 - TOP, color), tea = theme === 'black';
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const deep = Math.max(0, (y - TOP) / (SAND - TOP)), slant = (x + y * .45) % 177, ray = slant > 45 && slant < 72 || slant > 105 && slant < 117;
       // The lamp lights a cone; outside it the water stays dim.
-      const dim = lamp ? Math.min(1, Math.max(0, (Math.abs(x - W / 2) / W - .2 - deep * .16) * 5)) : 0, star = mix(x * 31 + y * 7) > .992, rim = edge(x);
+      const dim = lamp ? Math.min(1, Math.max(0, (Math.abs(x - W / 2) / W - .2 - deep * .16) * 5)) : 0, star = mix(x * 31 + y * 7) > .992, rim = rims[x], wall = step[x] > 3 && y >= foot(x, 5) && y < foot(x, 6) + 1;
       let v;
       if (y < TOP) v = color ? light === 'day' ? c.white : star ? c.cream : c.coal : light === 'day' ? 2 : star ? 2 : 1;
       else {
-        const b = y < rim && far && y - TOP < far.h ? far.d[(y - TOP) * W + x] : 0, ground = y >= rim ? FLOOR[floor](x, y, (y > H - 13 ? .4 : .06) + dim * .5 + (y - rim < 2 && floor !== 'pale' ? .3 : 0)) : null;
+        const b = y < rim && far && y - TOP < far.h ? far.d[(y - TOP) * W + x] : 0, ground = y >= rim ? wall ? brick(x, y) : FLOOR[floor](x, y, (y > H - 13 ? .4 : .06) + dim * .5 + (y - rim < 2 && floor !== 'pale' ? .3 : 0)) : null;
         if (color) {
           if (ground) v = c[ground[0]];
           else if (b) v = tea ? TEA[b] ?? b : b;
@@ -109,10 +135,15 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         }
       }
       s[y * W + x] = v;
+      if (color && y >= TOP) { // the shade that never moves: corners, the foot of the wall, the side of a hill that looks away from the light, and the front edge
+        const side = Math.max(0, Math.abs(x / W - .5) * 2 - .5) * 1.5 * (.25 + .75 * Math.min(1, deep)), q = (y - rim) / Math.max(1, H - rim), under = step[x] > 3 ? y - foot(x, 6) : -1;
+        const n = y < rim ? side + Math.max(0, deep - .55) * .9 : wall ? .5 + side * .5 : side * .8 + Math.max(0, rise[Math.max(0, x - 5)] - rise[Math.min(W - 1, x + 5)]) * .16 * (1 - q) + Math.max(0, q - .55) * 1.9 + (y - rim < 3 ? .5 : 0) + (under >= 0 && under < 12 ? 1.6 - under * .13 : 0);
+        const at = Math.min(2.99, n), low = Math.floor(at); veiled[y * W + x] = low + (tone(x + 2, y + 1, at - low) === 1 ? 1 : 0);
+      }
     }
     if (waters.size > 14) waters.clear();
-    waters.set(key, s);
-    return s;
+    waters.set(key, [s, veiled]);
+    return [s, veiled];
   }
 
   /* ----- where things are ----- */
@@ -120,7 +151,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, tank: tank.at, group: 'fish', kind: v.kind, special: v.special, trait: 2, trust: 0, grown: 48, born: Date.now() - 1e10, guest: true }; };
   const swimmers = () => { const v = guest(), all = here().filter(i => i.group === 'fish'); return v ? [...all, v] : all; };
   const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : 0)
-    : i.group === 'plant' ? plantShape(i.kind, { shape: i.shape, size: i.size, grow: part(i), room: SAND + i.y * 3 - TOP - 1, color: tank.color }) : rockShape(i.kind, { shape: i.shape, size: i.size, moss: part(i), color: tank.color });
+    : i.group === 'plant' ? plantShape(i.kind, { shape: i.shape, size: i.size, grow: part(i), room: Math.round(foot(i.x * W, i.y)) - TOP - 1, color: tank.color }) : rockShape(i.kind, { shape: i.shape, size: i.size, moss: part(i), color: tank.color });
   const fishAt = i => {
     const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0), way = wayOf(i);
     if (!swim.has(i.id)) swim.set(i.id, { x: W * (.12 + mix(seed + tank.born % 997) * .76), y: way === 'low' || way === 'walk' || way === 'cling' ? SAND - 6 : TOP + 30 + mix(seed + 3) * (SAND - TOP - 60), vx: 0, vy: 0, dir: mix(seed + 5) > .5 ? 1 : -1, speed: .8 + mix(seed + 9) * .5, gx: 0, gy: 0, wait: 0, beat: mix(seed + 11) * 8, doing: '' });
@@ -130,7 +161,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   };
   const near = (f, list, reach) => { let best = null, d = reach; for (const o of list) { const e = fishAt(o), k = Math.hypot(e.x - f.x, (e.y - f.y) * 1.3); if (e !== f && k < d) { d = k; best = o; } } return best; };
     const a = i => i.called ? i.called : i.guest ? 'the visitor' : `${/^[AEIOU]/.test(named(i)) ? 'an' : 'a'} ${plain(named(i))}`;
-  const box = i => { const s = shapeOf(i); return { x: Math.round(i.x * W - s.w / 2), y: FLOATS.has(i.kind) ? TOP + dip - s.line + 2 + Math.round(Math.sin(t / 9 + i.x * 30)) : SAND + i.y * 3 - s.h + 3, w: s.w, h: s.h }; };
+  const box = i => { const s = shapeOf(i); return { x: Math.round(i.x * W - s.w / 2), y: FLOATS.has(i.kind) ? TOP + dip - s.line + 2 + Math.round(Math.sin(t / 9 + i.x * 30)) : Math.round((foot(i.x * W, i.y) + Math.max(foot(i.x * W - s.w * .3, i.y), foot(i.x * W + s.w * .3, i.y))) / 2) - s.h + 3, w: s.w, h: s.h }; };
   // Where eggs lie: on a leaf or stone, in the door of a cave, under floating plants, between fine leaves, or on the glass.
   function nest(e) {
     const i = e.on && here().find(o => o.id === e.on); if (!i) return { x: e.x * W, y: TOP + (SAND - TOP) * .45, way: 'glass' };
@@ -138,7 +169,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (FLOATS.has(k)) return { x: mid + side * .6, y: TOP + dip + 5, way: FISH[e.kind].family === 'gourami' && e.kind !== 'kisser' ? 'foam' : 'loose' };
     if (['arch', 'pot', 'coco', 'log', 'hollow'].includes(k)) { // the darkest place in the picture is its door
       const s = shapeOf(i), coal = tank.color ? c.coal : 1; let n = 0, sx = 0, sy = 0; for (let y = 0; y < s.h; y += 2) for (let x = 0; x < s.w; x += 2) if (s.d[y * s.w + x] === coal) { n++; sx += x; sy = Math.max(sy, y); }
-      return { x: n > 3 ? b.x + sx / n : mid, y: n > 3 ? b.y + sy - 5 : SAND + i.y * 3 - 6, way: 'patch' };
+      return { x: n > 3 ? b.x + sx / n : mid, y: n > 3 ? b.y + sy - 5 : foot(mid, i.y) - 6, way: 'patch' };
     }
     if (['sword', 'jungle', 'crypt', 'anubias'].includes(k)) return { x: mid + side * .5, y: b.y + b.h * .5, way: 'patch' };
     if (i.group === 'rock') { const s = shapeOf(i), col = Math.min(s.w - 1, Math.max(0, Math.round(s.w / 2 + side * .5))); let y = 0; while (y < s.h && !(s.d[y * s.w + col] > 3 || s.d[y * s.w + col] && s.d[y * s.w + col] !== 3)) y++; return { x: b.x + col, y: b.y + y + 5, way: 'patch' }; }
@@ -176,7 +207,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     flow = tank.looks[tank.at].theme === 'stream' ? 1 : 0;
     for (const i of here()) if (i.kind === 'fall') { const b = box(i), z = b.w / 122; for (let k = 0; k < 2; k++) bits.push({ is: 'fall', x: b.x + b.w * .5 + (Math.random() * 12 - 6) * z, y: b.y + b.h * (.22 + Math.random() * .5), foot: b.y + b.h - 4, until: t + 30 }); if (t % 3 === 0) bits.push({ is: 'foam', x: b.x + b.w * .5 + (Math.random() * 40 - 20) * z, y: b.y + b.h - 3 - Math.random() * 4, until: t + 9 }); }
     if (state.air && t > state.air.until) state.air = null;
-    if (state.air && t % 2) bubbles.push({ x: state.air.x + Math.random() * 12 - 6, y: SAND, r: 2 + Math.floor(Math.random() * 3), stone: true });
+    if (state.air && t % 2) bubbles.push({ x: state.air.x + Math.random() * 12 - 6, y: foot(state.air.x, 3), r: 2 + Math.floor(Math.random() * 3), stone: true });
     if (dipping) { const down = t - dipping; dip = down < 22 ? down / 22 * (SAND - TOP) * .3 : down < 34 ? (SAND - TOP) * .3 : Math.max(0, (1 - (down - 34) / 40) * (SAND - TOP) * .3); if (down > 34 && down < 74) for (let k = 0; k < 4; k++) bits.push({ is: 'rain', x: Math.random() * W, y: Math.random() * 10, until: t + 16 }); if (down > 74) dipping = dip = 0; }
     const all = swimmers(), rocks = here().filter(i => i.group !== 'fish' && !FLOATS.has(i.kind)), roof = here().filter(i => FLOATS.has(i.kind)), now = lightNow(), night = nightTime(), rest = now === 'night' || now === 'moon', shade_ = now === 'amber', slow = pace(), dance = dipping || t < (state.dance ?? 0);
     const large = all.filter(i => FISH[i.kind].room >= 25 && part(i) > .5), hunters = all.filter(i => (i.kind === 'angel' || i.kind === 'oscar') && part(i) > .5), longFins = all.filter(i => LONG.has(i.kind)), rivals = all.filter(i => RIVAL.has(i.kind)), lows = all.filter(i => wayOf(i) === 'low');
@@ -184,16 +215,16 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     for (const i of all) { (kin[i.kind] ??= []).push(i); (fam[FISH[i.kind].family] ??= []).push(i); }
     for (const i of all) {
       const f = fishAt(i), s = FISH[i.kind], art = shapeOf(i), [own_, quick] = TRAITS[i.trait ?? 5], mood = own_ === 'shy' && shade_ ? 'calm' : own_, way = wayOf(i), side = Math.min(W / 2, art.w * .4 + 4), owl = s.family === 'loach' || s.family === 'pleco';
-      const aged = !i.guest && old(i), top = TOP + dip + art.h / 2 + 2, bottom = SAND + (way === 'low' || way === 'cling' ? 9 : -6) - art.h / 2;
+      const aged = !i.guest && old(i), top = TOP + dip + art.h / 2 + 2, bottom = foot(f.x, way === 'low' || way === 'cling' ? 3 : -2) - art.h / 2;
       const go = f.speed * quick * slow * (i.carry ? .7 : 1) * (rest && way !== 'low' && !owl ? .4 : 1) * (s.room >= 25 ? .75 : 1) * (s.family === 'danio' ? 1.5 : 1) * (aged ? .7 : 1);
-      const reach = flakes.length && !f.nip ? flakes.filter(x => Math.hypot(x.x - f.x, x.y - f.y) < 260 && (way === 'low' || way === 'walk' || way === 'cling' ? x.y > SAND - 60 || loves(i.kind, x.food) : !FOODS[x.food].heavy || loves(i.kind, x.food))) : [];
+      const reach = flakes.length && !f.nip ? flakes.filter(x => Math.hypot(x.x - f.x, x.y - f.y) < 260 && (way === 'low' || way === 'walk' || way === 'cling' ? x.y > foot(x.x, 0) - 60 || loves(i.kind, x.food) : !FOODS[x.food].heavy || loves(i.kind, x.food))) : [];
       const food = reach.length ? reach.reduce((p, q) => Math.hypot(p.x - f.x, p.y - f.y) < Math.hypot(q.x - f.x, q.y - f.y) ? p : q) : null, eating = food && `eating ${FOODS[food.food].name.toLowerCase()}`;
       const mates = kin[i.kind].filter(o => o !== i), lead = kin[i.kind][0];
       let tx = 0, ty = 0; // the speed it wants right now
       const toward = (x, y, v) => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1; tx = dx / d * Math.min(v, d * .2); ty = dy / d * Math.min(v, d * .2); return d; };
       if (way === 'walk') {
         const scare = near(f, large, 115), stand = 9 + mix(Math.abs(i.id) * 17) * 26, fan = i.kind === 'bamboo' || i.kind === 'vampire';
-        if (food && food.y > SAND - 40 && !scare) { f.doing = eating; tx = Math.sign(food.x - f.x) * 1.5; if (Math.abs(food.x - f.x) < 9 + art.w * .3) { tx *= .1; bite(food); } f.on = null; }
+        if (food && food.y > foot(food.x, 0) - 40 && !scare) { f.doing = eating; tx = Math.sign(food.x - f.x) * 1.5; if (Math.abs(food.x - f.x) < 9 + art.w * .3) { tx *= .1; bite(food); } f.on = null; }
         else if (scare && rocks.length && !fan) {
           const cover = rocks.reduce((p, q) => Math.abs(p.x * W - f.x) < Math.abs(q.x * W - f.x) ? p : q);
           f.doing = `hiding from ${a(scare)}`; f.on = null; f.wait = 30; if (Math.abs(cover.x * W - f.x) > 6) tx = Math.sign(cover.x * W - f.x) * 1.7;
@@ -207,7 +238,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         }
         if (!f.on && !f.hop && !fan && Math.random() < .002) f.hop = 26;
         f.x += tx * slow; if (tx) f.dir = Math.sign(tx);
-        const up = f.on && rocks.includes(f.on) ? ground(f.x, f.on) : null, floor = (up ?? SAND + stand) - art.h / 2;
+        const up = f.on && rocks.includes(f.on) ? ground(f.x, f.on) : null, floor = (up ?? foot(f.x, stand / 3)) - art.h / 2;
         if (f.hop) { f.hop--; f.y -= f.hop > 13 ? 3 : -1; f.x += f.dir * 1.8; } else f.y += Math.max(-1.6, Math.min(1.8, floor - f.y));
         f.x = Math.min(W - side, Math.max(side, f.x)); f.y = Math.max(top, f.y); f.beat += Math.abs(tx) * 1.1 + (f.hop ? 1 : fan ? .18 : .08);
         continue;
@@ -265,7 +296,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         else if (habit === 'lean' || habit === 'nest') { f.doing = float || o.kind === 'lily' ? `lounging just under ${it}` : o.kind === 'moss' ? 'picking bits of moss for its nest' : `resting on a leaf of ${it}`; const y = float || o.kind === 'lily' ? roofY + 6 : Math.min(bottom, Math.max(top, b.y - art.h * .12)); if (toward(mid + sit * .6, y, 1.6) < 6) { tx = ty = 0; f.vx *= .5; f.vy *= .5; } }
         else if (habit === 'shade' || habit === 'hide') { f.doing = habit === 'hide' ? mates.length > 1 ? `piled up under ${it}` : `hiding under ${it}` : `resting in the shade of ${it}`; f.behind = habit === 'hide'; if (toward(mid + sit * .7, bottom, go * 1.6) < 8) tx = ty = 0; }
         else if (habit === 'scrape') { f.doing = `scraping ${it} for something tasty`; toward(mid + sit + Math.sin(k / 3) * 8, Math.min(bottom, b.y + b.h * .5), 1.3); f.x += Math.sin(t / 2) * .3; }
-        else if (habit === 'dig') { f.doing = o.kind === 'arch' || o.kind === 'log' ? `cleaning out a home by ${it}` : `digging a pit by ${it}`; const way_ = sit < 0 ? -1 : 1; if (toward(mid + way_ * (b.w * .4 + 8), SAND + 4 - art.h / 2, 1.8) < 16) { ty += peck * .4; f.dir = -way_; if (t % 4 === 0) bits.push({ is: 'sand', x: f.x + f.dir * art.w * .4, y: SAND + 6, vx: -f.dir * (1 + Math.random()), vy: -1.2 - Math.random(), until: t + 12 }); } }
+        else if (habit === 'dig') { f.doing = o.kind === 'arch' || o.kind === 'log' ? `cleaning out a home by ${it}` : `digging a pit by ${it}`; const way_ = sit < 0 ? -1 : 1; if (toward(mid + way_ * (b.w * .4 + 8), foot(f.x, 1.5) - art.h / 2, 1.8) < 16) { ty += peck * .4; f.dir = -way_; if (t % 4 === 0) bits.push({ is: 'sand', x: f.x + f.dir * art.w * .4, y: foot(f.x, 2), vx: -f.dir * (1 + Math.random()), vy: -1.2 - Math.random(), until: t + 12 }); } }
         else { // nibbling, tugging and cleaning: up close, with small pecks
           f.doing = habit === 'clean' ? `cleaning ${o.group === 'plant' ? 'a leaf of ' : ''}${it}` : habit === 'tug' ? `tugging at ${it}` : `nibbling at ${it}`;
           const from = sit < 0 ? -1 : 1, d = toward(mid + from * (Math.min(b.w * .3, 40) + art.w * .3), Math.min(bottom, Math.max(top, float ? roofY + 6 : b.y + b.h * .42)), 1.8);
@@ -340,7 +371,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     for (const b of bubbles) { b.y -= b.stone ? 3 : 1.2; b.x += Math.sin((t + b.r * 9) / 6) * .7 - flow * 1.6; }
     bubbles = bubbles.filter(b => b.y > TOP + dip + 5 && b.x > -4);
     for (const f of flakes) {
-      const down = f.y < SAND + 6, live = f.food === 'daphnia' || f.food === 'brine';
+      const down = f.y < foot(f.x, 2), live = f.food === 'daphnia' || f.food === 'brine';
       if (down) f.y += FOODS[f.food].fall * (f.food === 'daphnia' ? (t + f.k) % 9 < 3 ? -1.4 : 1.6 : 1);
       if (down) f.x += Math.sin(t / (live ? 3 : 7) + f.k) * (live ? 1.1 : f.food === 'flake' ? .6 : .15);
     }
@@ -353,14 +384,14 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   }
 
   /* ----- drawing ----- */
-  const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) sheet[y * W + x] = v; };
+  const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) { sheet[y * W + x] = v; veil[y * W + x] = 0; } };
   // The part of a picture that is really drawn: left, top, right, bottom.
   const tight = s => s.tight ??= s.d.reduce((a, v, k) => v ? [Math.min(a[0], k % s.w), Math.min(a[1], k / s.w | 0), Math.max(a[2], k % s.w), Math.max(a[3], k / s.w | 0)] : a, [s.w, s.h, 0, 0]);
   const HEART = [[1, 2, 4, 5], [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [2, 3, 4], [3]];
   function paint() {
-    const light = !still && state.peek && state.peek.until > t ? state.peek.light : lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
+    const light = lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
     const look = tank.looks[tank.at], tea = look.theme === 'black', line = color ? c.white : night ? 2 : 1, back = color ? tea ? c.t2 : night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
-    const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool);
+    const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool[0]); veil.set(pool[1]);
     const surface = TOP + Math.round(dip);
     if (dip > 0) for (let y = TOP; y < surface; y++) sheet.copyWithin(y * W, W * 2, W * 3);
     if (q.w >= 50) { const thick = Math.min(.42, (q.w - 40) / 140); for (let y = surface; y < SAND; y++) for (let x = 0; x < W; x++) if (tone(x + 1, y + 2, thick) === 1) sheet[y * W + x] = color ? c['olive+'] : ink; }
@@ -377,8 +408,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     // Plants sway row by row, so one picture gives a new pose in every frame. The wave runs along the tank from left to right.
     const swayOf = (i, s) => { const k = t * Math.PI / 36 - i.x * 5 + i.id, float = FLOATS.has(i.kind), foot = float ? s.line : s.h - 3; return j => { const d = foot - j; return float ? d < 0 ? Math.sin(k - d / 9) * Math.min(3, -d / 7) : 0 : Math.sin(k + d / 26) * Math.min(6, Math.max(0, d) / 14); }; };
     const put = i => {
-      const b = box(i), wiggle = i.shake > t ? Math.round(Math.sin(t * 2) * 1.6) : 0;
-      stamp(shapeOf(i), b.x + wiggle, b.y, { night, swap: i.group === 'plant', lean: look.theme === 'stream' && i.group === 'plant' && !FLOATS.has(i.kind) ? -9 - Math.sin(t / 9 + i.x * 20) * 2.5 : 0, sway: !still && i.group === 'plant' ? swayOf(i, shapeOf(i)) : null });
+      const b = box(i), deep = !still && i === state.held ? 9 : i.y, wiggle = i.shake > t ? Math.round(Math.sin(t * 2) * 1.6) : 0;
+      stamp(shapeOf(i), b.x + wiggle, b.y, { night, swap: i.group === 'plant', lean: look.theme === 'stream' && i.group === 'plant' && !FLOATS.has(i.kind) ? -9 - Math.sin(t / 9 + i.x * 20) * 2.5 : 0, sway: !still && i.group === 'plant' ? swayOf(i, shapeOf(i)) : null, form: color, far: color && deep < 3.5 && !FLOATS.has(i.kind) });
       if (still || i !== state.held && i.id !== state.pick && !state.mark?.has(i.id)) return;
       const [l, u, w, h] = tight(shapeOf(i)), x0 = b.x + l - 4, x1 = b.x + w + 4, y0 = b.y + u - 4, y1 = b.y + h + 4;
       for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) dot(x, y, (x + t) % 6 < 3 ? mark : clear);
@@ -395,6 +426,10 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (i.guest && t % 16 < 11) for (const d of [-9, 0, 9]) for (let k = 0; k < 6; k++) for (const e of [0, 1]) dot(Math.round(f.x + d * (1 + k * .12)) + e, Math.round(y - 4 - k + Math.abs(d) / 4), mark);
     };
     const things = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y), moving = still ? here().filter(i => i.group === 'fish') : swimmers();
+    if (color) { // shadows first, so everything else lies on top of them
+      for (const i of things) { const b = box(i), [l, , w] = tight(shapeOf(i)), rx = (w - l) / 2 + 3, x = b.x + (l + w) / 2; if (FLOATS.has(i.kind)) shadow(x, foot(x, 7), rx, 6, .4); else shadow(x + rx * .14, b.y + b.h - 3, rx * 1.12, Math.max(3, Math.min(10, rx * .2)), 1, 2); }
+      for (const i of moving) { const f = fishAt(i); if (f.on) continue; const s = shapeOf(i), way = wayOf(i), y = foot(f.x, way === 'low' || way === 'cling' ? 3.6 : way === 'walk' ? deepAt(f.x, f.y + s.h / 2) : 6), up = Math.max(0, Math.min(1, (y - f.y - s.h / 2) / (SAND - TOP))); shadow(f.x, y, s.w * (.34 + up * .1), Math.max(2, s.w * .06), .95 - up * .6); }
+    }
     moving.filter(i => fishAt(i).behind).forEach(i => show(i));
     const mine = tank.eggs.filter(e => e.tank === tank.at), front = e => { const o = things.find(i => i.id === e.on); return o && o.y >= 6; };
     things.filter(i => i.y < 6).forEach(put); mine.filter(e => !front(e)).forEach(eggs);
@@ -418,7 +453,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       else for (const k of [0, 1]) dot(x + k, y, color ? c.dune : mark);
     }
     if (q.a > 25) film(q.a, color ? c.green : ink, color ? c.leaf : ink);
-    if (state.ring) { const { x, y } = state.ring; for (let k = 0; k < 64; k++) { const r = k / 32 * Math.PI; if ((k + t) % 8 < 5) for (const e of [15, 16]) dot(Math.round(x + Math.cos(r) * e), Math.round(y + Math.sin(r) * e), mark); } }
+    if (state.ring) { const { x, y } = state.ring; for (let k = 0; k < 256; k++) { const r = k / 128 * Math.PI; if (((k >> 2) + t) % 8 < 5) for (const e of [state.ring.r ?? 15, (state.ring.r ?? 15) + 1]) dot(Math.round(x + Math.cos(r) * e), Math.round(y + Math.sin(r) * e), mark); } }
     return light;
   }
   // Green film on the inside of the glass, in soft patches that grow from the edges. Wiped squares stay clear.
@@ -429,7 +464,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     for (let y = TOP + 3; y < H; y++) for (let x = 0; x < W; x++) { const n = patch(x, y) - .62 + a / 215; if (n > 0 && !wiped.has((y / CELL | 0) * 999 + (x / CELL | 0)) && tone(x, y, Math.min(.4, n * 1.2)) === 1) sheet[y * W + x] = mix(x * 131 + y * 71) < .75 ? light : dark; }
   }
   // Wipes around a point. Returns the share of the film that is gone.
-  function wipe(x, y, r = 24) {
+  const brush = () => Math.max(42, H * .15);
+  function wipe(x, y, r = brush()) {
     const a = tank.water[tank.at].a;
     for (let gy = 0; gy <= H / CELL; gy++) for (let gx = 0; gx <= W / CELL; gx++) if (Math.hypot((gx + .5) * CELL - x, (gy + .5) * CELL - y) < r) wiped.add(gy * 999 + gx);
     let all = 0, gone = 0;
@@ -437,41 +473,44 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (Math.random() < .5) bubbles.push({ x, y, r: 2 + Math.floor(Math.random() * 3) });
     return all ? gone / all : 1;
   }
+  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) out[k] = p[veil[k] << 8 | sheet[k]]; } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   function draw() {
     if (!img) return;
-    const p = PALETTES[paint()];
-    for (let k = 0; k < W * H; k++) screen[k] = p[sheet[k]];
+    develop(paint(), screen);
     g.putImageData(img, 0, 0);
   }
 
   // A small still picture of another tank, for the shelf. Everything is swapped out for a moment and put back.
   const minis = new Map();
   function mini(at, el) {
-    const kept = [W, H, SAND, sheet, swim, dip, tank.at, waters], S = size(at);
+    const kept = [W, H, SAND, sheet, veil, swim, dip, tank.at, waters], S = size(at);
     if (!minis.has(at)) minis.set(at, { swim: new Map(), waters: new Map() });
     const m = minis.get(at);
-    [W, H, SAND, sheet, swim, dip, waters] = [S.w, S.h, S.h - 44, new Uint8Array(S.w * S.h), m.swim, 0, m.waters]; still = true; tank.at = at;
+    [W, H, SAND, sheet, veil, swim, dip, waters] = [S.w, S.h, S.h - 44, new Uint8Array(S.w * S.h), new Uint8Array(S.w * S.h), m.swim, 0, m.waters]; still = true; tank.at = at;
     try {
       for (const i of here()) if (i.group === 'fish') { const f = fishAt(i); f.x += f.dir * (wayOf(i) === 'cling' ? 0 : 3); f.beat += 1; if (f.x < 30 || f.x > W - 30) f.dir = f.x < 30 ? 1 : -1; }
-      const p = PALETTES[paint()], ctx = el.getContext('2d');
+      const light = paint(), ctx = el.getContext('2d');
       if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
       const data = ctx.createImageData(W, H), dots = new Uint32Array(data.data.buffer);
-      for (let k = 0; k < W * H; k++) dots[k] = p[sheet[k]];
+      develop(light, dots);
       ctx.putImageData(data, 0, 0);
-    } finally { [W, H, SAND, sheet, swim, dip, tank.at, waters] = kept; still = false; }
+    } finally { [W, H, SAND, sheet, veil, swim, dip, tank.at, waters] = kept; still = false; }
   }
 
   return {
-    state, step, draw, mini, fishAt, box, nest, shapeOf, swimmers, wipe,
+    state, step, draw, foot: (x, d) => foot(x * W, d), deepAt, brush,
+    // A new animal goes in where the water was tapped.
+    drop(i, p) { const f = fishAt(i), low = !['school', 'play', 'roam'].includes(wayOf(i)); f.x = Math.max(12, Math.min(W - 12, p.x)); f.y = Math.max(TOP + 12, Math.min(foot(p.x, low ? 3 : 0) - 8, p.y)); f.vy = 2; f.doing = 'just moved in'; for (let k = 0; k < 6; k++) bubbles.push({ x: f.x + Math.random() * 24 - 12, y: f.y + Math.random() * 10 - 5, r: 2 + Math.floor(Math.random() * 3) }); },
+    mini, fishAt, box, nest, shapeOf, swimmers, wipe,
     get W() { return W; }, get H() { return H; }, get SAND() { return SAND; }, get busy() { return dipping > 0; },
     resize(wide, high) {
       if (wide === W && high === H && img) return;
       for (const f of swim.values()) { f.x *= wide / W; f.y *= high / H; f.gx = 0; }
-      W = wide; H = high; SAND = H - 44; sheet = new Uint8Array(W * H); waters.clear(); bubbles = []; flakes = []; bits = [];
+      W = wide; H = high; SAND = H - 44; sheet = new Uint8Array(W * H); veil = new Uint8Array(W * H); waters.clear(); bubbles = []; flakes = []; bits = [];
       view.width = W; view.height = H; img = g.createImageData(W, H); screen = new Uint32Array(img.data.buffer);
     },
-    clear(all = true) { if (all) swim.clear(); bubbles = []; flakes = []; bits = []; leaving = []; lure = null; wiped.clear(); dipping = dip = 0; Object.assign(state, { pick: null, held: null, ghost: null, ring: null, air: null, peek: null, mark: null }); },
-    peek(light) { state.peek = { light, until: t + 75 }; }, get t() { return t; },
+    clear(all = true) { if (all) swim.clear(); bubbles = []; flakes = []; bits = []; leaving = []; lure = null; wiped.clear(); dipping = dip = 0; Object.assign(state, { pick: null, held: null, ghost: null, ring: null, air: null, mark: null }); },
+    get t() { return t; },
     forget: id => swim.delete(id), adopt(from, id) { const f = swim.get(from); if (f) swim.set(id, f); swim.delete(from); },
     leave(i) { leaving.push({ i, f: { ...fishAt(i), on: null } }); }, stay() { leaving = []; },
     call(x, y, hold = false) { lure = { x, y, hold, until: t + (hold ? 40 : 45) }; if (!hold || !lure) for (const f of swim.values()) f.close = 0; }, calm() { lure = null; for (const f of swim.values()) f.close = 0; },
