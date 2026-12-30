@@ -356,6 +356,13 @@
     </header>
     <div class="body">
       <div id="aqua-frame"><canvas id="aqua-tank" width="352" height="192" role="img" aria-label="Your aquarium"></canvas></div>
+      <div class="aqua-tanks">
+        <button type="button" class="button" id="aqua-prev" aria-label="Previous tank" hidden>←</button>
+        <p id="aqua-where"></p>
+        <button type="button" class="button" id="aqua-next" aria-label="Next tank" hidden>→</button>
+        <button type="button" class="button" id="aqua-lamp" hidden></button>
+        <button type="button" class="button" id="aqua-tint"></button>
+      </div>
       <div class="aqua-bar">
         <p><strong id="aqua-bubbles"></strong> <span id="aqua-rate"></span></p>
         <span id="aqua-day"></span>
@@ -367,7 +374,7 @@
       <div id="aqua-groups" class="switch" role="group" aria-label="Show">
         <button type="button" data-group="fish" aria-pressed="true">Fish</button>
         <button type="button" data-group="plant" aria-pressed="false">Plants</button>
-        <button type="button" data-group="rock" aria-pressed="false">Rocks</button>
+        <button type="button" data-group="rock" aria-pressed="false">Decor</button>
         <button type="button" data-group="mine" aria-pressed="false">Mine</button>
         <button type="button" data-group="book" aria-pressed="false">Book</button>
       </div>

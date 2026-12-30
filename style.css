@@ -56,6 +56,17 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .aqua-call { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .8rem; padding:.55rem .5rem .55rem .9rem; border:var(--line); border-radius:4px; background:var(--dots) }
 .aqua-call p { flex:1 1 12rem; padding:.3rem .6rem; background:var(--paper); border-radius:2px }
 #aqua-book { display:grid; gap:.9rem }
+.aqua-tanks { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .6rem }
+.aqua-tanks p { flex:1 1 auto; font:400 1rem Pixel,sans-serif; -webkit-text-stroke:.45px currentColor }
+#aqua-prev, #aqua-next { min-width:2.75rem; padding:0 .6rem }
+.files .wide { width:auto; padding:0 .6rem; font:400 1rem Pixel,sans-serif }
+#aqua-book .button { justify-self:start }
+.fish-page { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.4rem 1.4rem; align-items:start }
+.fish-looks { grid-row:1/3; display:grid; gap:.6rem }
+.fish-looks canvas { width:144px; height:152px; image-rendering:pixelated; border:var(--line); border-radius:4px }
+.fish-page dl { margin:0; display:grid; gap:.1rem }
+.fish-page dt { color:var(--soft); font-size:.92rem }
+.fish-page dd { margin:0 0 .55rem }
 .aqua-bar, .aqua-news { display:flex; align-items:center; gap:.5rem 1rem }
 .aqua-bar p { flex:1 }
 .aqua-bar strong { font:400 1.1rem Pixel,sans-serif; -webkit-text-stroke:.45px currentColor }
@@ -349,6 +360,11 @@ input:disabled { border-style:dashed; color:var(--soft) }
   #clock span { display:none }
   .tool .body { grid-template-columns:minmax(0,1fr) }
   .aqua-bar { flex-wrap:wrap; gap:.5rem }
+  .aqua-bar .button, .aqua-tanks .button { padding:.35rem .6rem }
+  .aqua-tanks { gap:.4rem }
+  .aqua-tanks p { flex-basis:100%; order:-1 }
+  .fish-page { grid-template-columns:minmax(0,1fr) }
+  .fish-looks { grid-row:auto; grid-auto-flow:column; justify-content:start }
   .switch button { padding:0 .2rem }
   .aqua-bar p { flex:1 0 100% }
   .aqua-bar #aqua-day { flex:1 }

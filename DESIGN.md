@@ -24,7 +24,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 - Use one ink on paper and no accent color, so controls work on any wallpaper (inferred).
 - Errors are paper text on an ink block, so they stand out without a new color (inferred).
 - Watermark, pen and QR colors belong to the user's file. Do not use them in the interface.
-- The aquarium uses the same ink and paper and nothing else (owner). Shades are made of dots.
+- The aquarium has two looks: pure ink and paper, with shades made of dots, and pastel. The owner is comparing them. The pastels live in `tank-art.js` and stay inside the tank and its pictures.
 - The BOREDOMS logo is a black (`--ink`) block with white letters at the bottom left, so it contrasts with every wallpaper (owner). The favicon matches boredoms.id (owner).
 
 ## Type
@@ -71,13 +71,17 @@ Every tool has the same order: title, file or input, options, then a footer with
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
+- Freshwater only (owner): guppies, tetras, corydoras, shrimp, and three rare visitors. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
 - It is for relaxing: nothing dies, hunger has no penalty, and removing something gives bubbles back with an Undo.
-- Time is real. Fish take 3 days to grow, plants 5, moss on rocks 10. A return visit adds up to 3 extra hours, feeding adds 2 for fish every 4 hours, and a new day gives 20 bubbles.
-- Wild fish come by while you are away, about one every 8 hours, and wait until you answer. A rare one stays for one hour a day, at a time shown in the book.
-- One new fish in 12 is a shadow: the same fish with black and white swapped. It makes double bubbles.
-- `tank-art.js` computes every picture, so a fish can be any size and grows a pixel at a time. Shapes get an ink edge and a paper halo, which keeps them readable on dotted water.
+- Time is real. Animals take 3 days to grow, plants 5, moss on decor 10. A return visit adds up to 3 extra hours, feeding adds 2 every 4 hours, and a new day gives 20 bubbles.
+- A tank holds 12 animals, 10 plants and 6 pieces of decor. There are up to 10 tanks (owner). They open as the book fills: `OPENS` in `aquarium.js` lists how many kinds each one needs.
+- Animals are happy with enough of their own kind in the same tank, following their real habits, and then make half again as many bubbles.
+- Tetras school, corydoras stay low and dash up for air, shrimp walk and hop.
+- Wild visitors come while you are away, about one every 8 hours, and wait until you answer. A rare one stays for one hour a day, at a time shown in the book.
+- One new animal in 12 is a shadow, a dark version that makes double bubbles.
+- By night (18:00 to 6:00) the tank goes dark, and a lamp button appears.
+- `tank-art.js` computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
 - One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
-- By night (18:00 to 6:00) the water turns black and plants turn white.
 - The tank is saved in this browser only. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text

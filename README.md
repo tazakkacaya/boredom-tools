@@ -1,7 +1,7 @@
 # Boredom Tools
 
 Compress, organize, merge, split, watermark and sign PDFs, and convert between PDF and images. Make QR codes for links, Wi-Fi and WhatsApp.
-There is also a small idle aquarium, saved in the browser.
+There is also a small idle freshwater aquarium, saved in the browser. Its fish facts were checked against Wikipedia, FishBase, Seriously Fish and Fishkeeper.
 Static site. All processing happens in the browser.
 
 Changing the interface? Read [DESIGN.md](DESIGN.md) first.
