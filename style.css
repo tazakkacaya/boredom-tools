@@ -87,6 +87,12 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .aqua-tip { display:grid; max-width:15rem; padding:.25rem .55rem; line-height:1.25; pointer-events:none }
 .aqua-near[hidden], .aqua-tip[hidden] { display:none }
 .aqua-tip small { color:var(--soft); font-weight:700 }
+.sex { font-weight:900; font-size:1.3rem; margin-right:.7rem }
+.one > .family { flex:1 1 13rem; font-size:.95rem }
+.family ul { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:0 .8rem }
+.family li { display:flex; align-items:center; gap:.35rem }
+.family li .ico { width:1.05rem; height:1.05rem }
+.family .done { color:var(--soft) }
 .short { display:none }
 .goal-row { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:.4rem 1.5rem; align-items:start }
 .goal-row .strip { grid-auto-columns:minmax(6.5rem,1fr) }

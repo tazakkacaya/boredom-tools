@@ -4,6 +4,7 @@ import { fishLong, fishShape } from './art-fish.js';
 import { plantShape, rockShape } from './art-plants.js';
 import { trophyShape } from './art-trophies.js';
 import * as A from './tank-awards.js';
+import * as F from './tank-family.js';
 import * as R from './tank-rules.js';
 import { crumb, dayColors, makeScene, plain, TOP } from './tank-scene.js';
 
@@ -42,7 +43,7 @@ function picture(shape, { unknown = false, w = 96, h = 72 } = {}) {
   return el;
 }
 // Large fish shrink a little so they fit.
-const portrait = (kind, look = 0, wide = 92, high = 70) => { const draw = L => fishShape(kind, L, 0, R.tank.color, look), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
+const portrait = (kind, look = 0, wide = 92, high = 70, state = 0) => { const draw = L => fishShape(kind, L, 0, R.tank.color, look, state), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
 const drawn = (group, kind, o) => (group === 'plant' ? plantShape : rockShape)(kind, { ...o, color: R.tank.color });
 // The largest size that fits the space, so its pixels stay whole.
 function thumb(group, kind, wide = 94, high = 70, shape = 1) {
@@ -93,6 +94,16 @@ export function setupAquarium() {
     const won = A.award();
     if (won.length) { const names = won.map(([name, n]) => n ? `${name} ${A.ROMAN[n - 1]}` : name), pay = won.reduce((n, w) => n + w[2], 0); news(`${won.length > 1 ? `${won.length} trophies` : 'Trophy'}: ${won.length > 4 ? `${names.slice(0, 3).join(', ')} and ${won.length - 3} more` : listed(names)}. +${pay.toLocaleString('en')} bubbles.`); R.save(); row(); }
     levelUp();
+  }
+  // What happened in the families: at most one line for each kind of news.
+  function families(all) {
+    const say_ = (is, one, many) => { const some = all.filter(e => e.is === is); if (!some.length) return; const by = new Map(); for (const e of some) by.set(e.kind, (by.get(e.kind) ?? 0) + (e.n || 1)); const names = [...by].slice(0, 3), more = by.size - names.length; news(many(names.map(([k, n]) => one(k, n)), more > 0 ? [plural(more, 'more kind')] : [], new Set(some.map(e => e.at)))); }, where = at => at.size === 1 ? ` in tank ${[...at][0] + 1}` : '', name = k => plain((FISH[k] ?? R.PLANTS[k]).name);
+    say_('born', (k, n) => `${n} ${name(k)}`, (n, more, at) => `New babies${where(at)}: ${listed([...n, ...more])}.`);
+    say_('laid', k => name(k), (n, more, at) => `New eggs${where(at)}: ${listed([...n, ...more])}.`);
+    say_('carry', k => name(k), (n, more, at) => `Expecting young${where(at)}: ${listed([...n, ...more])}.`);
+    say_('eaten', k => name(k), (n, more, at) => `Eggs were eaten${where(at)}: ${listed([...n, ...more])}. Moss, bushy plants or leaf litter hide them.`);
+    say_('sprout', k => name(k), (n, more, at) => `Small new plants${where(at)}: ${listed([...n, ...more])}.`);
+    if (all.length) { if (page === 'shelf' && !moving) paper(); if (open === 'pick' || open === 'tools') render(); }
   }
   const gain = (what, points) => { R.earn(what, points); check(); };
   function reached(is, test) {
@@ -164,12 +175,14 @@ export function setupAquarium() {
     return box;
   }
   function render() {
+    const had = tray.contains(document.activeElement);
     tray.hidden = !open || !!page;
     if (!tray.hidden) {
       const from = inner.firstElementChild?.scrollLeft ?? 0, same = inner.dataset.at === `${open}${cat}${toolTab}`, [head, ...body] = TRAYS[open]();
       top.replaceChildren(...[head].flat(), close()); inner.replaceChildren(...body); inner.dataset.at = `${open}${cat}${toolTab}`;
       if (same && inner.firstElementChild) inner.firstElementChild.scrollLeft = from;
     }
+    if (had && !tray.contains(document.activeElement)) win.focus({ preventScroll: true }); // keys keep working after a tile is gone
     if (!item) st.ghost = null;
     beside(); row();
   }
@@ -228,15 +241,16 @@ export function setupAquarium() {
   /* ----- care ----- */
   const trimmable = i => i.group === 'plant' && part(i) === 1 && Date.now() - i.cut > 3 * R.DAY;
   const pool = () => T().water[T().at];
-  const SORTS = ['kind', 'age', 'mood'];
+  const SORTS = ['kind', 'age', 'mood', 'family'];
+  const rank = i => i.carry ? 4 : F.eggsOf(i) ? 3 : F.ready(i) ? 2 : F.wayOf(i.kind) ? 1 : 0;
   function toolsTray() {
     const all = here(), head = tabs({ care: 'Tools', mine: 'Who lives here' }, toolTab, k => { toolTab = k; });
     if (toolTab === 'mine') {
       if (!all.length) return [head, make('p', 'This tank is empty. Press Shop to put something in.', 'one')];
       const sort = button(() => { order = (order + 1) % SORTS.length; render(); top.querySelector('.sort').focus({ preventScroll: true }); }, 'flat sort', `Sorted by ${SORTS[order]}`), feel = i => R.happy(i) ? 'Happy' : FISH[i.kind].group === 1 ? 'Wants to be alone' : `Wants ${FISH[i.kind].group - R.company(i)} more`;
       if (order) { // one tile for every animal
-        const fish = all.filter(i => i.group === 'fish').sort((a, b) => order === 1 ? a.born - b.born : R.happy(a) - R.happy(b) || a.trust - b.trust);
-        return [[head, sort], strip(fish.map(i => { const b = button(() => choose(i, true), '', picture(portrait(i.kind, i.special)), make('span', i.called || named(i)), small(order === 1 ? `${years(i)} old` : feel(i))); b.dataset.kind = i.kind; return b; }))];
+        const fish = all.filter(i => i.group === 'fish').sort((a, b) => order === 1 ? a.born - b.born : order === 2 ? R.happy(a) - R.happy(b) || a.trust - b.trust : rank(b) - rank(a));
+        return [[head, sort], strip(fish.map(i => { const b = button(() => choose(i, true), '', picture(portrait(i.kind, i.special)), make('span', `${i.called || named(i)} ${i.sex ? '♀' : '♂'}`), small(order === 1 ? `${years(i)} old` : order === 2 ? feel(i) : i.carry ? 'Expecting' : F.eggsOf(i) ? 'Has eggs' : F.ready(i) ? 'Ready to breed' : F.wayOf(i.kind) ? i.rest > Date.now() ? 'Resting' : 'Not ready yet' : 'Does not breed')); b.dataset.kind = i.kind; return b; }))];
       }
       const kinds = [...new Set(all.map(i => i.kind))], some = kinds.map(k => all.filter(i => i.kind === k)).sort((a, b) => ['fish', 'plant', 'rock'].indexOf(a[0].group) - ['fish', 'plant', 'rock'].indexOf(b[0].group));
       return [[head, sort], strip(some.map(same => {
@@ -256,6 +270,8 @@ export function setupAquarium() {
       ...holds('cut') && cuts.length > 1 ? [tile(() => { trim(cuts); }, 'cut', `Trim all ${cuts.length}`, 'In this tank')] : [],
       tile(hold_('hand', 'Hold it on the water and move slowly. Fish come and follow. Arrow keys work too.'), 'hand', 'Calling hand', 'Fish follow it', true, holds('hand')),
       tile(() => { scene.air(scene.W * (.2 + Math.random() * .6)); run(); reached('stone'); tell('Bubbles are rising from the floor. Playful fish swim through them.'); }, 'bubble', 'Bubble stone', 'For playing'),
+      tile(() => { const t = T(), on = t.breeding[t.at] = !t.breeding[t.at]; R.save(); render(); refocus('[data-tool=heart]'); tell(on ? 'Breeding is on in this tank. Ready pairs start by themselves.' : 'Breeding is off in this tank. Eggs that are there still hatch.'); }, 'heart', 'Breeding', T().breeding[T().at] ? 'On in this tank' : 'Off in this tank'),
+      tile(() => { const t = T(), on = t.spread[t.at] = !t.spread[t.at]; R.save(); render(); refocus('[data-tool=plant]'); tell(on ? 'Grown plants make a small one beside them about once a week, until the tank is full.' : 'Plants in this tank stop making small ones.'); }, 'plant', 'Baby plants', T().spread[T().at] ? 'On in this tank' : 'Off in this tank'),
       tile(() => photo(), 'photo', 'Take a photo', 'Saves a picture'),
       up ? tile(() => enlarge(), 'grow', unlocked(up) ? `Grow to ${up.litres} litres` : `${size().litres} litre tank`, unlocked(up) ? `${R.used()} of ${size().litres} L used${TEST ? '' : `, ${up.price.toLocaleString('en')}`}` : `Bigger at level ${up.level}`, unlocked(up) && (TEST || T().bubbles >= up.price)) : tile(() => tell(`This is the largest tank. ${R.used()} of ${size().litres} litres are used.`), 'grow', '450 litre tank', `${R.used()} L used`),
     ], true)];
@@ -367,6 +383,7 @@ export function setupAquarium() {
     tell(`${spec(ref).name} sold${TEST ? '' : ` for ${plural(paid, 'bubble')}`}.`, true); removed = () => { t.bag.splice(at, 0, ref); t.bubbles -= paid; return `${spec(ref).name} is back in your backpack.`; }; undo.focus({ preventScroll: true });
   }
   function stash(i, e) {
+    if (T().eggs.some(o => o.on === i.id)) return tell('There are eggs on it. Wait until they hatch.');
     const t = T(), at = t.items.indexOf(i), kept = { group: i.group, kind: i.kind, size: i.size, shape: i.shape, grown: i.grown, cut: i.cut ?? 0, done: i.done === true, ...i.own && { own: true } };
     t.items.splice(at, 1); t.bag.unshift(kept); if (st.pick === i.id) st.pick = null; if (open === 'pick') { open = before; before = null; } R.save(); render(); run();
     tell(`${spec(i).name} is in your backpack.`, true); removed = () => { t.bag.splice(t.bag.indexOf(kept), 1); t.items.splice(at, 0, i); return `${spec(i).name} is back in the tank.`; }; if (!e.detail) undo.focus({ preventScroll: true });
@@ -404,11 +421,11 @@ export function setupAquarium() {
     if (paused) scene.draw();
   }
   const full = (g, k) => `${g !== 'fish' ? `This tank has room for ${size()[g]} ${GROUPS[g].many}. ` : !R.bigEnough(k) ? `${FISH[k].name} needs a tank of ${FISH[k].minTank} litres or more, and this one holds ${size().litres}. ` : count('fish') >= R.MOST ? `${R.MOST} animals is the most for one tank. ` : `Not enough room: it needs ${plural(FISH[k].room, 'litre')}, and ${Math.max(0, size().litres - R.used())} are free. `}${T().sizes[T().at] < SIZES.length - 1 ? 'You can make the tank bigger under Tools.' : 'Try another tank.'}`;
+  // The shop sells the sex that is missing, so a pair takes two fish and not luck.
+  const partner = k => { const same = here().filter(i => i.kind === k), girls = same.filter(i => i.sex).length; return girls * 2 < same.length ? 1 : girls * 2 > same.length ? 0 : Math.random() < .5 ? 1 : 0; };
   // Every new fish goes through here, bought or not. The first of each look pays a bonus.
   function welcome(k, look, grown, wild = false) {
-    const t = T(), bit = 2 ** look, isNew = !((t.book[k] ?? 0) & bit), i = { id: t.next++, tank: t.at, group: 'fish', kind: k, grown, x: .5, y: 1, trait: Math.floor(Math.random() * TRAITS.length), trust: 0, born: Date.now() - (grown ? R.YEAR * .4 : 0), ...grown && { done: false }, ...look && { special: look }, ...wild && { wild: true } };
-    t.items.push(i); t.book[k] = (t.book[k] ?? 0) | 1 | bit;
-    if (isNew) { t.bubbles += R.NEW_KIND; gain('new', look ? R.POINTS.color : R.POINTS.kind); }
+    const [i, isNew] = R.join(k, look, { grown, born: Date.now() - (grown ? R.YEAR * .4 : 0), ...wild && { wild: true }, sex: partner(k) }); check();
     return [i, isNew ? ` New in your book: +${R.NEW_KIND} bubbles.` : ''];
   }
   function buy(at) {
@@ -418,7 +435,7 @@ export function setupAquarium() {
     if (from === 'cut') { if (!--t.cuttings[k]) delete t.cuttings[k]; } else if (from === 'bag') t.bag.splice(t.bag.indexOf(ref), 1); else if (!TEST) t.bubbles -= s.price;
     if (group === 'fish') {
       const look = R.randomLook(k), [i, bonus] = welcome(k, look, 0);
-      tell(`${look ? `Lucky, a special look: ${named(i)}. It makes double bubbles.` : `${s.name}: a ${TRAITS[i.trait][0]} baby moved in.`}${bonus}`);
+      tell(`${look ? `Lucky, a special look: ${named(i)}. It makes double bubbles.` : `${s.name}: a ${TRAITS[i.trait][0]} young ${i.sex ? 'female' : 'male'} moved in.`}${bonus}`);
     } else {
       const i = { grown: TEST ? GROUPS[group].hours : 0, cut: 0, ...ref, id: t.next++, tank: t.at, group, kind: k, x: .5, y: BACK.has(k) ? 2 : 6, size: z, shape, ...from === 'cut' && { own: true } }, others = here().filter(o => o.group !== 'fish');
       const gap = x => Math.min(1, ...others.map(o => Math.abs(o.x - x)));
@@ -465,6 +482,13 @@ export function setupAquarium() {
   const hearts = i => `${'♥'.repeat(Math.floor(i.trust / 3))}${'♡'.repeat(4 - Math.floor(i.trust / 3))}`;
   // What an animal wants next, in a few words.
   const needs = i => `${R.happy(i) ? 'Happy' : FISH[i.kind].group === 1 ? 'Wants to be the only one of its kind' : `Wants ${FISH[i.kind].group - R.company(i)} more of its kind`}${R.mood() ? ', and cleaner water' : ''}${R.atHome(i) ? '. At home in this theme' : ''}`;
+  // How its family is doing: one line, and the checklist while something is still missing.
+  function family(i) {
+    const box = make('div', '', 'family'), now = F.status(i), ways = F.wayOf(i.kind);
+    box.append(make('b', 'Family'));
+    if (now) box.append(make('p', now)); if (!ways || i.carry || F.eggsOf(i)) return box;
+    const list = make('ul'); for (const [text, ok] of F.needs(i.kind, i.tank)) { const li = make('li', '', ok ? 'done' : ''); li.append(icon(ok ? 'tick' : 'box'), make('span', text)); li.setAttribute('aria-label', `${text}: ${ok ? 'yes' : 'not yet'}`); list.append(li); } box.append(list); return box;
+  }
   function pickTray() {
     const i = chosen(), one = make('div', '', 'one'), text = make('div'), acts = make('div', '', 'acts');
     if (!i) { open = before; before = null; return open ? TRAYS[open]() : ['', '']; }
@@ -475,15 +499,16 @@ export function setupAquarium() {
       name.value = i.called ?? ''; name.placeholder = 'Give it a name'; name.maxLength = 16; name.setAttribute('aria-label', 'Its name'); name.onchange = () => { i.called = name.value.trim(); if (!i.called) delete i.called; R.save(); }; name.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') name.blur(); };
       const doing = make('p'); doing.id = 'aqua-doing';
       text.append(doing, make('p', `${needs(i)}. Makes about ${plural(Math.round(R.makes(i) * 24), 'bubble')} a day.`), make('p', `${R.age(i) * 365 < 1 ? 'New today' : `${years(i)} old`}, ${grown ? R.old(i) ? 'an old fish' : 'grown' : `${Math.floor(part(i) * 100)}% grown`}. ${s.name.includes('shrimp') ? 'They' : 'This kind can'} live ${s.life[0]} to ${s.life[1]} years.`, 'soft'), make('p', fav.length ? `Loves the ${listed([...new Set(fav.map(o => plain(spec(o).name)))])} here.` : `Would love ${listed(s.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name)))}.`, 'soft'));
-      one.append(picture(portrait(i.kind, i.special, 120, 90), { w: 120, h: 92 }), text);
+      one.append(picture(portrait(i.kind, i.special, 120, 90, i.carry ? 1 : 0), { w: 120, h: 92 }), text, family(i));
       acts.append(tool_('next', 'Next animal', () => { const looks = new Set(), stops = here().filter(o => o.group === 'fish' && !looks.has(named(o)) && looks.add(named(o))); choose(stops[(stops.findIndex(o => named(o) === named(i)) + 1) % stops.length], true); [...inner.querySelector('.acts').children][0].focus({ preventScroll: true }); }), tool_('book', 'Facts', () => read(i.kind)));
       if (TEST) acts.append(tool_('mood', `Personality: ${TRAITS[i.trait][0]}. Try the next one`, change(o => { o.trait = (o.trait + 1) % TRAITS.length; scene.fishAt(o).gx = 0; })));
       if (R.opened() > 1) acts.append(tool_('move', 'Move to another tank', () => { moving = i; go('shelf'); }));
-      if (grown) acts.append(tool_('river', `Release it into the river for ${plural(reward(i), 'bubble')}`, e => release([i], e), `Release, +${reward(i)}`)); else acts.append(tool_('back', TEST ? 'Remove it' : i.wild ? 'Let it go again' : `Give it back for ${plural(s.price, 'bubble')}`, e => remove(i, e), i.wild ? 'Let go' : 'Give back'));
+      if (grown) acts.append(tool_('river', `Release it into the river for ${plural(reward(i), 'bubble')}`, e => release([i], e), `Release, +${reward(i)}`)); else acts.append(tool_('back', TEST ? 'Remove it' : i.wild || i.bred ? 'Let it go' : `Give it back for ${plural(s.price, 'bubble')}`, e => remove(i, e), i.wild || i.bred ? 'Let go' : 'Give back'));
       if (grown && same.length > 1) acts.append(button(e => release(same, e), 'flat', `All ${same.length}, +${same.reduce((sum, o) => sum + reward(o), 0)}`));
       one.append(acts); const trust = make('span', hearts(i), 'soft'); label(trust, `Trust: ${Math.floor(i.trust / 3)} of 4 hearts. Let it follow your finger to grow it`); trust.setAttribute('role', 'img');
       setTimeout(watch);
-      return [[make('b', named(i)), name, trust, make('span', '', 'cats')], one];
+      const sex = make('span', i.sex ? '♀' : '♂', 'sex'); label(sex, i.sex ? 'Female' : 'Male'); sex.setAttribute('role', 'img');
+      return [[make('b', named(i)), sex, name, trust, make('span', '', 'cats')], one];
     }
     one.append(picture(drawn(i.group, i.kind, { shape: i.shape, size: i.size, moss: part(i), grow: part(i), room: 120 }), { w: 140, h: 96 }), text);
     const fans = Object.values(FISH).filter(f => f.loves.includes(i.kind)).slice(0, 4).map(f => plain(f.name));
@@ -496,7 +521,7 @@ export function setupAquarium() {
   // Dragging has a keyboard twin: arrow keys move the selected plant or piece.
   tray.onkeydown = near.onkeydown = e => { const i = chosen(), by = { ArrowLeft: [-.01, 0], ArrowRight: [.01, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!by || !i || i.group === 'fish') return; e.preventDefault(); place(i, i.x + by[0], i.y + by[1]); R.save(); run(); beside(); };
   function remove(i, e) {
-    const t = T(), at = t.items.indexOf(i), paid = TEST || i.wild ? 0 : spec(i).price;
+    const t = T(), at = t.items.indexOf(i), paid = TEST || i.wild || i.bred ? 0 : spec(i).price;
     t.items.splice(at, 1); scene.forget(i.id); t.bubbles += paid;
     gone([{ i, at }], paid, {}, `${i.called || named(i)} is gone.${!paid ? '' : ` You got ${plural(paid, 'bubble')} back.`}`, e);
   }
@@ -555,8 +580,8 @@ export function setupAquarium() {
     const box = make('div', '', 'checks'), check = (text, more, on, act) => { const l = make('label'), i = make('input'), w = make('span', text); i.type = 'checkbox'; i.checked = on; i.onchange = () => act(i.checked); w.append(small(more)); l.append(i, w); return l; };
     box.append(check('Color', 'Off means pure black and white', T().color, on => { T().color = on; R.save(); row(); run(); }), ...R.nightTime() ? [check('Lamp', 'On from 18:00 to 23:00, or as long as you like', R.lampOn(), light)] : [], check('Moving picture', 'Off pauses the fish. They still grow', !paused, on => { paused = !on; run(); }));
     if (!TEST) return [make('b', 'More'), box];
-    const tests = make('div', '', 'checks'), later = (days, text) => button(() => { const dead = R.skip(days); st.pick = null; scene.clear(false); R.save(); render(); run(); farewell(dead, `${upper(text)} went by.`); check(); }, 'button', `Skip ${text}`);
-    tests.append(check('Everything open', 'Off shows the shop at your level', T().free, on => { T().free = on; R.save(); render(); }), button(() => { const n = level(); if (n < R.MAX) { T().xp = R.LEVELS[n]; levelUp(); R.save(); render(); } }, 'button', 'Next level'), button(() => { const at = [null, 12, 20, 2], t = T(); t.hour = at[(at.indexOf(t.hour) + 1) % 4]; t.lamp = null; R.save(); render(); run(); }, 'button', `Time: ${{ 12: 'day', 20: 'evening', 2: 'night' }[T().hour] ?? 'real'}`), later(1, 'a day'), later(7, 'a week'), later(365, 'a year'), button(() => { if (T().at >= R.showrooms) return tell('This tank has no playtest setup.'); R.fill(T().at); scene.clear(); fit(); R.save(); render(); run(); tell('This tank is back to its playtest setup.'); }, 'button', 'Reset this tank'));
+    const tests = make('div', '', 'checks'), later = (days, text) => button(() => { const { gone: dead, happened } = R.skip(days); st.pick = null; scene.clear(false); R.save(); render(); run(); farewell(dead, `${upper(text)} went by.`); families(happened); check(); }, 'button', `Skip ${text}`);
+    tests.append(check('Everything open', 'Off shows the shop at your level', T().free, on => { T().free = on; R.save(); render(); }), button(() => { const n = level(); if (n < R.MAX) { T().xp = R.LEVELS[n]; levelUp(); R.save(); render(); } }, 'button', 'Next level'), button(() => { const at = [null, 12, 20, 2], t = T(); t.hour = at[(at.indexOf(t.hour) + 1) % 4]; t.lamp = null; R.save(); render(); run(); }, 'button', `Time: ${{ 12: 'day', 20: 'evening', 2: 'night' }[T().hour] ?? 'real'}`), button(() => { const e = F.startOne(T().at); if (!e) return tell('Nobody here can breed. It takes a grown pair and the right plant or cave.'); R.save(); families([e]); render(); run(); }, 'button', 'Start a family'), later(1, 'a day'), later(7, 'a week'), later(365, 'a year'), button(() => { if (T().at >= R.showrooms) return tell('This tank has no playtest setup.'); R.fill(T().at); scene.clear(); fit(); R.save(); render(); run(); tell('This tank is back to its playtest setup.'); }, 'button', 'Reset this tank'));
     return [make('b', 'More, with playtest tools'), box, tests];
   }
   // An animal that reached old age gets a quiet goodbye, and a place in the book.
@@ -586,7 +611,7 @@ export function setupAquarium() {
       const S = size(at), el = make('canvas'), w = Math.min(wide, Math.round(S.w * z)), ok = !moving || at !== moving.tank && R.fits(moving.group, moving.kind, at), fish = count('fish', at), care = t.water[at].w >= 80 || t.water[at].a >= 75;
       el.style.width = `${w}px`; el.style.aspectRatio = `${S.w}/${S.h}`; el.setAttribute('aria-hidden', 'true');
       const words = make('span', `Tank ${at + 1}`); words.append(small(moving ? at === moving.tank ? 'It lives here' : ok ? 'Has room' : 'No room for it' : care ? 'Needs some care' : fish ? `${plural(fish, 'animal')}, ${S.litres} L` : `Empty, ${S.litres} L`));
-      const b = can(button(() => { if (!ok) return tell(at === moving.tank ? 'It lives here already.' : moving.group === 'fish' && !R.bigEnough(moving.kind, at) ? `${named(moving)} needs ${FISH[moving.kind].minTank} litres or more.` : 'That tank is full.'); if (moving) { const i = moving; i.tank = at; scene.forget(i.id); R.save(); enter(at); tell(`${i.called || named(i)} moved to tank ${at + 1}.`); } else enter(at); }, '', el, words), ok);
+      const b = can(button(() => { if (!ok) return tell(at === moving.tank ? 'It lives here already.' : moving.group === 'fish' && !R.bigEnough(moving.kind, at) ? `${named(moving)} needs ${FISH[moving.kind].minTank} litres or more.` : 'That tank is full.'); if (moving) { const i = moving; if (T().eggs.some(e => e.on === i.id || F.guards(e).includes(i))) return tell('It has eggs here. Wait until they hatch.'); i.tank = at; scene.forget(i.id); R.save(); enter(at); tell(`${i.called || named(i)} moved to tank ${at + 1}.`); } else enter(at); }, '', el, words), ok);
       if (at === t.at) b.setAttribute('aria-current', 'true');
       put(b, w); minis.push([at, el]);
     }
@@ -640,7 +665,7 @@ export function setupAquarium() {
     for (let n = 0; n <= R.looksOf(kind); n++) { const has = known & 2 ** n, fig = make('figure'); fig.append(picture(portrait(kind, n, 140, 104), { unknown: !has, w: 144, h: 108 }), make('figcaption', has ? n ? R.nameOf(kind, n) : f.name : 'Not found yet')); looks.append(fig); }
     if (known) {
       const fav = Object.entries(FOODS).filter(([k]) => R.loves(kind, k)).map(([, v], k) => k ? v.name.toLowerCase() : v.name);
-      add('Species', f.species); add('Comes from', f.from); add('Size', f.size); add('Lives', `${f.life[0]} to ${f.life[1]} years, in real time here too`); add('Personality', f.nature); add('With others', f.others); add('Favorite things', upper(listed(f.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name))))); if (fav.length) add('Favorite food', listed(fav)); add('Good to know', f.fact);
+      add('Species', f.species); add('Comes from', f.from); add('Size', f.size); add('Lives', `${f.life[0]} to ${f.life[1]} years, in real time here too`); add('Personality', f.nature); add('With others', f.others); add('Favorite things', upper(listed(f.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name))))); if (fav.length) add('Favorite food', listed(fav)); add('Good to know', f.fact); add('Family', F.wayOf(kind) ? `${{ pregnant: 'The mother gives birth to live young.', 'carrying eggs': 'The mother carries the eggs under her tail.', 'keeping eggs in her mouth': 'The mother keeps the eggs in her mouth until they can swim.' }[F.WAY_WORDS(kind).carry] ?? { dad: 'The father guards the eggs.', both: 'Both parents guard the eggs.' }[F.WAY_WORDS(kind).guard] ?? 'The eggs are left alone, so others may eat them.'} Needs: ${plain(F.WAY_WORDS(kind).need)}.${T().kin[kind] ? ' You have bred it.' : ''}` : F.WHY_NOT[kind]);
       add('In your tank', `${f.group === 1 ? 'Happy as the only one of its kind.' : `Happy when at least ${f.group} live together.`} An adult takes ${plural(f.room, 'litre')}${f.minTank > 60 ? `, in a tank of ${f.minTank} litres or more` : ''}.${T().river[kind] ? ` You released ${T().river[kind]}.` : ''}`);
       if (R.looksOf(kind)) add('Other looks', 'One new arrival in 12 looks different and makes double bubbles. Some are varieties, others are close relatives.');
     } else add('How to find it', `The shop sells it from level ${f.level}. It may also come by as a wild visitor.`);
@@ -695,7 +720,7 @@ export function setupAquarium() {
     const i = holds('sponge') || holds('hand') ? null : under(p), fish = i && i.group === 'fish' && !tool;
     view.style.cursor = tool ? CURSOR[tool.is] : i ? fish ? 'pointer' : 'grab' : '';
     tip.hidden = !fish || i.id === st.pick; if (tip.hidden) return;
-    const words = i.guest ? 'A wild visitor' : needs(i); if (tip.dataset.at !== `${i.id}${words}`) { tip.dataset.at = `${i.id}${words}`; tip.replaceChildren(make('b', i.called || named(i)), small(words)); }
+    const words = i.guest ? 'A wild visitor' : i.carry ? F.status(i) : needs(i); if (tip.dataset.at !== `${i.id}${words}`) { tip.dataset.at = `${i.id}${words}`; tip.replaceChildren(make('b', `${i.called || named(i)}${i.guest ? '' : i.sex ? ' ♀' : ' ♂'}`), small(words)); }
     const r = stage.getBoundingClientRect(), x = e.clientX - r.x + 14, y = e.clientY - r.y + 18; tip.style.left = `${Math.min(x, r.width - tip.offsetWidth - 4)}px`; tip.style.top = `${y + tip.offsetHeight > r.height ? y - tip.offsetHeight - 30 : y}px`;
   });
   view.addEventListener('pointerleave', () => { tip.hidden = true; if (st.ghost) { st.ghost = null; aimed = null; if (paused) scene.draw(); } });
@@ -716,9 +741,9 @@ export function setupAquarium() {
   function arrive() {
     const isNew = R.reload(), t = T();
     t.at = Math.min(t.at, R.opened() - 1);
-    seen = level(); A.refresh(); if (isNew && TEST) A.award(); // the finished tanks bring their trophies along
+    seen = level(); A.refresh(); if (isNew && TEST) { for (let at = 0; at < R.showrooms; at++) for (let n = 0; n < 2; n++) F.startOne(at); A.award(); } // the finished tanks bring families and trophies along
     seen = level();
-    const { away, earned, gift, gone: dead } = R.advance(true);
+    const { away, earned, gift, happened, gone: dead } = R.advance(true);
     gain('visit'); R.save(); looked.clear();
     if (dead.length) return farewell(dead);
     if (isNew && TEST) tell('Playtest: seven tanks to look at, and everything is free. Press Tanks to see them all.');
@@ -732,9 +757,10 @@ export function setupAquarium() {
       if (w === 2) news.push('The water needs a change.');
       tell(news.join(' ') || 'Welcome back.');
     }
+    families(happened);
     if (!R.canSave) tell('This browser blocks saving, so your tanks will be gone when you close the page.');
   }
-  setInterval(() => { if (!isOpen || document.hidden) return; const { gone: dead } = R.advance(false); A.refresh(); check(); R.save(); if (dead.length) farewell(dead); if (open === 'pick' && !chosen() || open === 'feed' && !tray.contains(document.activeElement)) render(); else row(); if (paused && !st.held && !page) scene.draw(); }, 10000);
+  setInterval(() => { if (!isOpen || document.hidden) return; const { gone: dead, happened } = R.advance(false); A.refresh(); families(happened); check(); R.save(); if (dead.length) farewell(dead); if (open === 'pick' && !chosen() || open === 'feed' && !tray.contains(document.activeElement)) render(); else row(); if (paused && !st.held && !page) scene.draw(); }, 10000);
   document.addEventListener('visibilitychange', () => { if (!isOpen || document.hidden || Date.now() - T().last < HOUR / 4) return; arrive(); render(); run(); });
   // Another tab changed the same tanks: follow it instead of overwriting it.
   addEventListener('storage', e => { if (e.key !== R.KEY || !isOpen || st.held) return; R.reload(); tell(''); render(); if (page) paper(); run(); });

@@ -131,14 +131,15 @@ const REACH = {
   fork: p => (.42 + .58 * sin(PI / 2 * min(1, p / .7)) ** 1.6) * (p > .7 ? 1 - ((p - .7) / .3) ** 2 * .5 : 1),
   fan: p => 1 - .32 * p ** 5, moon: p => 1 - .1 * p ** 6, paddle: p => .9 + .1 * p - .4 * p ** 7,
 };
-function fish(s, L, frame, color, variety) {
+// state 1: a mother with a round belly.
+function fish(s, L, frame, color, variety, state) {
   // A variety may change anything about its form. Its long stretches the fins, and its belly replaces pale.
   if (variety) s = { ...s, ...variety, long: s.long, pale: variety.belly ?? s.pale };
-  const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1), grow = st.fin * (variety?.long ?? 1), up0 = profile(B.up), down0 = profile(B.down);
+  const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1), grow = st.fin * (variety?.long ?? 1), up0 = profile(B.up), flat0 = profile(B.down), down0 = state ? u => flat0(u) + .125 * Math.exp(-(((u - .43) / .2) ** 2)) : flat0;
   // Deep fish are round already, so Storybook does not blow them up as much.
   const deep = s.body === 'discus' || s.body === 'angel', wide = deep ? 1 + (fat - 1) * .25 : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
   const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1), body = L * (1 - s.tail), fan = L * s.fan * (grow + 1) / 2 * 1.12, reach = f => f ? f[2] * L * grow : 0;
-  const cy = ceil(max(max(...B.up.map(p => p[1])) * L * wide + reach(s.top) * .95, max(...B.down.map(p => p[1])) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = deep ? 1 + (st.trail - 1) * .22 : st.trail, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
+  const cy = ceil(max(max(...B.up.map(p => p[1])) * L * wide + reach(s.top) * .95, (max(...B.down.map(p => p[1])) + (state ? .12 : 0)) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = deep ? 1 + (st.trail - 1) * .22 : st.trail, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
   // Discus, angelfish and gouramis hold the body still and row with their side fins.
   const glides = deep || s.body === 'gourami' || s.body === 'pearl', phase = frame * PI / 4, bend = x => { const k = max(0, (nose - x) / L); return sin(phase + k * 3.4) * L * .062 * st.wave * k ** 1.8 * .1; }; // almost still from the side: swimSide does the swinging
   const mark = variety?.mark ?? s.mark, swap = variety?.swap;
@@ -179,7 +180,7 @@ function fish(s, L, frame, color, variety) {
   const column = Array.from({ length: g.w }, (_, x) => { const u = clamp((x - root) / body, 0, 1); return [bend(x), up(u), down(u)]; });
   each(g, (x, y) => {
     const [sway, above, below] = column[x], v = y - cy - sway, u = (x - root) / body;
-    if (u >= 0 && u <= 1) { const h = v < 0 ? above : below; if (abs(v) <= h) return tint(shaded(mark(u, v / max(1, h), x, y, round(x - root) + 200, round(v) + 200), v / max(1, h), x, y)); }
+    if (u >= 0 && u <= 1) { const h = v < 0 ? above : below; if (abs(v) <= h) return state && hypot((u - .27) * 2.4, v / max(1, h) - .45) < .2 ? E(1, 'edge') : tint(shaded(mark(u, v / max(1, h), x, y, round(x - root) + 200, round(v) + 200), v / max(1, h), x, y)); }
     // Fins ripple too, more toward their tips.
     for (const f of fins) if (f && v * f.dir > 0) { const out = clamp((abs(v) - (f.dir < 0 ? above : below)) / f.h, 0, 1), fx = x + sin(phase - out * 3) * L * .035 * out; if (!inside(f, fx, v)) continue; const cell = tint(finPaint(f, fx, v, f.dir > 0 ? s.pale : undefined), true); if (cell) return cell; }
     return x < root + start ? tint(tailAt(x, v)) : 0;
@@ -217,7 +218,7 @@ const SHRIMP = {
   bamboo: { long: 62, legs: 'brown', fans: 'tan', skin: (s, v, x, y) => v < -.55 ? E(2, 'cream') : abs(v - .15) < .12 && s > .12 ? E(1, 'bark') : both(x, y, .22, 'tan', 'brown', v < 0 ? .7 : .4) },
   vampire: { long: 72, fat: 1.35, stout: true, legs: 'slate', fans: 'shade', skin: (s, v, x, y) => both(x, y, .3 - v * .25, v > .45 ? 'stone' : 'shade', v > .2 ? 'grey' : 'slate', .55 - v * .5) },
 };
-function shrimp(s, L, frame, color, variety) {
+function shrimp(s, L, frame, color, variety, state) {
   if (variety) s = { ...s, ...variety, long: s.long };
   const phase = frame * PI / 4, skin = variety?.skin ?? s.skin, swap = variety?.swap;
   const g = grid(L * 1.62 + 5 + ceil(L * .08), L * .86 + 2), oy = L * .1, tint = cell => { const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return variety?.pale && (cell & 7) === 1 ? cell + 1 : cell; };
@@ -251,6 +252,8 @@ function shrimp(s, L, frame, color, variety) {
     const joint = t < .56 && t > .05 && (t * 9 % 1) < (L < 30 ? .22 : .14);
     return joint ? darker(cell) - (variety?.pale || (cell & 7) === 1 ? 0 : 1) : v < -.35 && v > -.75 && t > .15 && t < .9 ? lighter(cell) : cell;
   });
+  // A mother carries her eggs under her tail and fans them.
+  if (state) for (let k = 0; k < 11; k++) { const [x, y] = at(.2 + (k % 6) * .062), py = y + thick(.3) + 1 + (k > 5 ? 2 : 0) + sin(phase * 2 + k) * .5, tone_ = s.legs === 'white' ? 'tan' : 'gold'; put(g, x, py, E(2, k % 3 ? tone_ : 'yellow+')); put(g, x + 1, py, E(2, tone_)); if (L > 26) put(g, x, py + 1, E(1, `${tone_}-`)); }
   line(g, head[0] - 2, head[1] - thick(.9) * .7, head[0] + L * .08, head[1] - thick(.9) - L * .02, tint(E(1, 'edge')));
   const [ax, ay] = at(.89), hx = floor(ax) + .5, ey = floor(ay - thick(.89) * .3) + .5;
   for (const a of [-.5, .5]) for (const b of [-.5, .5]) put(g, hx + a, ey + b, a > 0 && b < 0 ? E(2, 'white') : E(1, 'coal'));
@@ -260,7 +263,8 @@ function shrimp(s, L, frame, color, variety) {
 
 export const fishLong = kind => (FORMS[kind] ?? SHRIMP[kind]).long;
 // frame runs from 0 to 7. look is 0 for the usual one, or 1 and up for a variety from the list.
-export function fishShape(kind, long, frame = 0, color = false, look = 0) {
+// state: 1 for a mother that carries her young or eggs.
+export function fishShape(kind, long, frame = 0, color = false, look = 0, state = 0) {
   const L = max(12, round(long)), variety = look ? VARIETY[kind]?.[look - 1] : undefined;
-  return once(`${kind}/${L}/${frame}/${color}/${variety ? look : 0}`, () => FORMS[kind]?.draw ? FORMS[kind].draw(L, frame, color, variety) : FORMS[kind] ? fish(FORMS[kind], L, frame, color, variety) : shrimp(SHRIMP[kind], L, frame, color, variety));
+  return once(`${kind}/${L}/${frame}/${color}/${variety ? look : 0}/${state}`, () => FORMS[kind]?.draw ? FORMS[kind].draw(L, frame, color, variety, state) : FORMS[kind] ? fish(FORMS[kind], L, frame, color, variety, state) : shrimp(SHRIMP[kind], L, frame, color, variety, state));
 }

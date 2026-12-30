@@ -1,4 +1,5 @@
 // Small goals and trophies: what they ask for, how far along the player is, and what they pay. Nothing here touches the page.
+import { breeders } from './tank-family.js';
 import * as R from './tank-rules.js';
 
 /* ---------- small goals ---------- */
@@ -51,6 +52,7 @@ export const TROPHIES = {
   days: { name: 'Regular', what: 'days visited', at: [3, 10, 30, 100, 365], now: counted('days') },
   guests: { name: 'Open house', what: 'wild visitors kept', at: [1, 5, 15, 40, 100], now: counted('guests') },
   home: { name: 'Right at home', what: 'animals in the theme they like, at once', at: [5, 15, 40, 80, 150], now: () => mine().filter(R.atHome).length },
+  breeder: { name: 'Breeder', what: 'kinds bred', at: [1, 5, 15, 30, breeders], now: () => Object.keys(R.tank.kin).filter(k => R.own(R.FISH, k)).length },
   life: { name: 'Long lives', what: 'animals that lived a full life', at: [1, 5, 15, 40, 100], now: counted('life') },
 };
 const reach = n => ({ name: `Level ${n}`, what: `Reach level ${n}`, met: () => R.level() >= n, level: n });

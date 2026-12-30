@@ -80,6 +80,8 @@ Every tool has the same order: title, file or input, options, then a footer with
 - A tank has a theme, floor, light and backdrop (`THEMES`, `FLOORS`, `LIGHTS`). Each is paid once. Matching helps a little, and not matching never costs anything.
 - Food, scissors, sponge and the calling hand are held, and every tap uses them until they are put away (owner). Choosing one does nothing by itself.
 - Plants and decor taken out of a tank go to the backpack, and placing them again is free (owner). Their buttons stand beside them, not in the tray.
+- `tank-family.js` holds breeding and baby plants. A pair starts by itself when its checklist is met (owner). Live young and carried eggs take 3 days, laid eggs 1 to 2, then the parents rest a week. Other fish may eat eggs, never babies. Breeding waits when a tank is full, and each tank can switch it off.
+- Eggs know what they lie on by number, so a piece with eggs cannot be put away or moved to another tank.
 - Fish swing their tail sideways, seen as shorter and longer (`swimSide`), and never up and down (owner).
 - Bigger fish need bigger tanks (owner): `minTank` in `fish-facts.js`. Stocking is in litres, `room` per adult. A tank is 60, 120, 240 or 450 litres, and there are up to 10.
 - The ecosystem is two values shown only as words (owner: simple): water and glass. Fish and food cloud the water, plants clear it, light grows algae, shrimp and plecos graze it. Neglect makes fish slower and gives fewer bubbles, never illness. The numbers in `flow()` are the game's own.

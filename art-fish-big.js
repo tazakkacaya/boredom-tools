@@ -27,8 +27,9 @@ const outline = pts => {
 // top, low: fins as { a, b, edge }: roots from a (front) to b (back), edge points [place, height above the body] from front to back.
 // tail: edge points [length behind the body, height], top to bottom. far: a second tail behind it.
 // side: the flapping fin { u, v, len, wide, turn }. mark(p): body color, where p.v is -1 at the back and 1 at the belly. paint(p): fin color, p.q is 0 at the root and 1 at the edge.
-function draw(s, L, frame, color) {
-  const body = L * s.body, up0 = outline(s.up), down0 = outline(s.down), up = u => up0(u) * L, down = u => down0(u) * L, phase = frame * PI / 4;
+// state 1: a mouthful of eggs under the chin.
+function draw(s, L, frame, color, state) {
+  const body = L * s.body, up0 = outline(s.up), flat0 = outline(s.down), down0 = state ? u => flat0(u) + .05 * Math.exp(-(((u - .86) / .07) ** 2)) : flat0, up = u => up0(u) * L, down = u => down0(u) * L, phase = frame * PI / 4;
   const swing = s.bend ?? .05, waves = s.speed ?? 3, stiff = s.stiff ?? 1.8, reach = x => { const k = max(0, (body - x) / L); return L * swing * (s.eel ? (.35 + .65 * k) * .35 : k ** stiff * .16); }, bend = x => sin(phase + max(0, (body - x) / L) * waves) * reach(x);
   const sheets = [], fin = (f, dir) => {
     const edgeOf = dir < 0 ? up : down, n = 10;
@@ -114,32 +115,32 @@ function draw(s, L, frame, color) {
 const scaleMark = c => hue(c) > N && hue(c) <= 2 * N ? c : darker(c);
 
 /* ---------- goldfish ---------- */
-const gold = { long: 100, body: .74, scales: .045, gill: .78, fin: 'peach', bend: .04, flow: .06, jag: .04,
-  up: [[0, .05], [.12, .062], [.35, .13], [.6, .185], [.8, .162], [.92, .11], [.98, .058], [1, 0]], down: [[0, .05], [.12, .062], [.35, .135], [.6, .175], [.8, .148], [.92, .098], [.98, .055], [1, 0]],
-  tail: [[.3, -.2], [.32, -.16], [.26, -.08], [.17, 0], [.26, .08], [.32, .16], [.3, .2]],
-  top: [{ a: .7, b: .2, edge: [[.62, .13], [.52, .15], [.38, .105], [.22, .085], [.1, .085], [.1, .045]] }],
+const gold = { long: 116, body: .76, scales: .045, gill: .78, fin: 'peach', bend: .04, flow: .06, jag: .04,
+  up: [[0, .056], [.12, .064], [.35, .115], [.58, .15], [.76, .135], [.9, .092], [.97, .054], [1, 0]], down: [[0, .056], [.12, .064], [.35, .12], [.56, .148], [.76, .128], [.9, .088], [.97, .054], [1, 0]],
+  tail: [[.25, -.17], [.28, -.14], [.23, -.07], [.15, 0], [.23, .07], [.28, .14], [.25, .17]],
+  top: [{ a: .68, b: .2, edge: [[.61, .1], [.52, .115], [.38, .08], [.24, .065], [.12, .065], [.12, .035]] }],
   low: [{ a: .58, b: .48, edge: [[.46, .12], [.4, .125], [.38, .085], [.42, .03]] }, { a: .27, b: .15, edge: [[.17, .11], [.1, .12], [.07, .075], [.1, .02]] }],
-  side: { u: .7, v: .5, len: .13, wide: .42, turn: .55 }, eye: { u: .87, v: -.22, r: .023, rim: 'gold' }, mouth: { v: .15 },
+  side: { u: .7, v: .5, len: .11, wide: .42, turn: .55 }, eye: { u: .88, v: -.2, r: .017, rim: 'gold' }, mouth: { v: .15 },
   mark: p => p.v > .5 ? pale('cream') : p.v > .3 ? dither(p, .5, pale('peach'), pale('cream')) : p.v < -.2 ? ink2(p, 'orange', .35) : dither(p, .5, pale('orange'), pale('peach')) };
 // A paper color that gets a few ink dots in black and white.
 const ink2 = (p, name, dark) => E(tone(p.x, p.y, dark), name);
-const egg = { ...gold, farFin: 'orange', long: 84, body: .6, gill: .76, bend: .045, jag: .07, flow: .08, scales: .055,
-  up: [[0, .06], [.12, .09], [.35, .215], [.6, .255], [.8, .2], [.92, .125], [.98, .065], [1, 0]], down: [[0, .06], [.12, .1], [.35, .25], [.58, .285], [.8, .215], [.92, .13], [.98, .07], [1, 0]],
+const egg = { ...gold, farFin: 'orange', long: 98, body: .6, gill: .76, bend: .045, jag: .07, flow: .08, scales: .055,
+  up: [[0, .055], [.12, .075], [.35, .165], [.56, .2], [.74, .168], [.88, .112], [.97, .058], [1, 0]], down: [[0, .055], [.12, .085], [.34, .2], [.54, .232], [.74, .182], [.88, .114], [.97, .06], [1, 0]],
   far: [[.28, -.3], [.36, -.27], [.36, -.17], [.27, -.06], [.33, .04], [.35, .12], [.27, .16]],
   tail: [[.33, -.16], [.41, -.1], [.4, 0], [.29, .08], [.38, .19], [.37, .29], [.27, .32]],
-  top: [{ a: .74, b: .28, edge: [[.62, .2], [.5, .235], [.36, .17], [.2, .12], [.1, .11], [.16, .045]] }],
+  top: [{ a: .74, b: .28, edge: [[.62, .165], [.5, .195], [.36, .14], [.2, .1], [.1, .09], [.16, .04]] }],
   back: [{ a: .3, b: .16, edge: [[.14, .1], [.04, .13], [0, .08], [.06, .03]] }],
   low: [{ a: .58, b: .46, edge: [[.46, .13], [.38, .15], [.32, .1], [.38, .02]] }, { a: .3, b: .14, edge: [[.18, .13], [.08, .17], [.02, .1], [.08, .02]] }],
-  side: { u: .7, v: .42, len: .15, wide: .42, turn: .55 }, eye: { u: .865, v: -.18, r: .028, rim: 'gold' } };
-const oranda = { ...egg, long: 92, body: .56, fin: 'peach', flow: .1, wen: 'orange',
-  up: [[0, .055], [.12, .08], [.35, .185], [.6, .225], [.8, .185], [.93, .12], [.985, .05], [1, 0]], down: [[0, .055], [.12, .09], [.35, .215], [.58, .245], [.8, .185], [.93, .11], [.985, .05], [1, 0]],
-  far: [[.3, -.3], [.42, -.26], [.46, -.14], [.33, -.03], [.45, .09], [.46, .19], [.36, .24]],
-  tail: [[.33, -.17], [.45, -.1], [.49, .02], [.33, .1], [.45, .24], [.43, .37], [.28, .41]],
-  top: [{ a: .7, b: .26, edge: [[.58, .24], [.44, .285], [.28, .21], [.12, .14], [0, .13], [.12, .05]] }],
+  side: { u: .7, v: .42, len: .15, wide: .42, turn: .55 }, eye: { u: .875, v: -.16, r: .02, rim: 'gold' } };
+const oranda = { ...egg, long: 112, body: .56, fin: 'peach', flow: .1, wen: 'orange',
+  up: [[0, .05], [.12, .068], [.35, .15], [.58, .18], [.78, .152], [.92, .1], [.985, .045], [1, 0]], down: [[0, .05], [.12, .076], [.35, .176], [.56, .2], [.78, .154], [.92, .094], [.985, .045], [1, 0]],
+  far: [[.28, -.26], [.37, -.23], [.4, -.12], [.3, -.03], [.39, .08], [.4, .16], [.32, .2]],
+  tail: [[.3, -.15], [.4, -.09], [.42, .02], [.3, .09], [.39, .2], [.37, .3], [.25, .34]],
+  top: [{ a: .7, b: .26, edge: [[.58, .19], [.45, .225], [.29, .165], [.13, .115], [.02, .105], [.12, .045]] }],
   back: [{ a: .3, b: .16, edge: [[.12, .13], [0, .19], [-.05, .11], [.05, .03]] }],
   low: [{ a: .58, b: .46, edge: [[.44, .16], [.34, .2], [.27, .13], [.37, .02]] }, { a: .3, b: .14, edge: [[.18, .17], [.04, .24], [-.04, .15], [.07, .02]] }],
-  cap: [[.72, .2, .045], [.79, .205, .05], [.87, .185, .052], [.94, .135, .052], [.985, .075, .045], [.8, .135, .055], [.9, .11, .055], [.99, .02, .034], [.8, -.1, .045], [.88, -.085, .045], [.94, -.04, .035]],
-  eye: { u: .87, v: -.2, r: .026, rim: 'gold' }, mouth: { v: .4, len: .03 } };
+  cap: [[.75, .158, .034], [.81, .16, .038], [.875, .143, .039], [.935, .106, .039], [.98, .06, .034], [.82, .11, .042], [.9, .088, .042], [.99, .018, .026], [.82, -.08, .034], [.885, -.068, .034], [.94, -.034, .027]],
+  eye: { u: .87, v: -.2, r: .02, rim: 'gold' }, mouth: { v: .4, len: .03 } };
 const calico = (red, black) => p => { const k = p.L * .1, a = cloud(p.x / k + 3, p.y / k, 4), b = cloud(p.x / (k * .32), p.y / (k * .32), 7); return b > .77 && p.v < .6 ? ink('coal') : a > red && p.v < .7 ? E(tone(p.x, p.y, .35), 'orange') : p.v < black ? dither(p, .5, pale('blue+'), pale('silver')) : pale('white'); };
 const koi = (more, name) => p => { const k = p.L * .12; return cloud(p.x / k + 4, p.y / k * .6, 21) - p.v * .22 > more && p.v < .6 ? E(tone(p.x, p.y, .45), name) : pale('white'); };
 const calicoFin = p => { const k = p.L * .045; return cloud(p.x / k, p.y / k, 11) > .74 ? ink('edge') : pale(p.q < .3 ? 'silver' : 'white'); };
@@ -242,7 +243,7 @@ const oscar = { ...cich, long: 136, body: .78, fin: 'edge', gill: .77, skin: ['s
 
 const FISH = { goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
 export const BIG_BODIES = {};
-export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety) => draw(variety ? { ...s, ...variety } : s, L, frame, color) }]));
+export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state) => draw(variety ? { ...s, ...variety } : s, L, frame, color, state) }]));
 // Real varieties. Each one replaces some parts of the usual form.
 export const BIG_VARIETY = {
   goldfish: [

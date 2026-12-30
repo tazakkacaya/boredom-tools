@@ -8,11 +8,12 @@ const METAL = { bronze: ['bark-', 'brown-', 'brown', 'peach', 'cream'], silver: 
 const RANK = Object.fromEntries(Object.keys(PASTELS).map(name => { const [r, g, b] = [1, 3, 5].map(i => parseInt(PASTELS[name].slice(i, i + 2), 16)); return [COLOR[name] + 7, clamp(floor(((r * .3 + g * .59 + b * .11) - 95) / 32), 0, 4)]; }));
 // Signs for things that are not in the tank, drawn as rows of text.
 const SIGNS = {
+  egg: ['  ###  ', ' ##### ', ' ##### ', '#######', '#######', '#######', ' ##### '],
   heart: [' ## ## ', '#######', '#######', ' ##### ', '  ###  ', '   #   '], drop: ['   #   ', '   #   ', '  ###  ', ' ##### ', '#######', '#######', ' ##### '], star: ['   #   ', '   #   ', '#######', ' ##### ', ' ##### ', '##   ##'],
   sun: ['#  #  #', ' #####  ', ' ##### ', '#######', ' ##### ', ' ##### ', '#  #  #'], can: [' ##### ', '#######', '#     #', '# ### #', '# ### #', '#     #', '#######'], bubble: ['  ###  ', ' #   # ', '#  #  #', '#     #', '#     #', ' #   # ', '  ###  '],
   tick: ['      #', '     ##', '#   ## ', '## ##  ', ' ###   ', '  #    '], ring: ['  ###  ', ' ##### ', '###  ##', '##    #', '###  ##', ' ##### ', '  ###  '], shelf: ['### ###', '# # # #', '#######', '       ', '### ###', '# # # #', '#######'], tank: ['#######', '#     #', '# ##  #', '#### ##', '# ##  #', '#    ##', '#######'],
 };
-const WHAT = { fish: ['fish', 'platy', 44], color: ['fish', 'betta', 46], raiser: ['fish', 'goldfish', 50], river: ['fish', 'zebra', 46], guests: ['fish', 'angel', 34], life: ['fish', 'cherry', 33], plants: ['plant', 'sword'], garden: ['plant', 'anubias'], decor: ['rock', 'slate'], home: ['rock', 'arch'], friend: 'heart', care: 'drop', cook: 'can', pop: 'bubble', goals: 'tick', days: 'sun',
+const WHAT = { fish: ['fish', 'platy', 44], color: ['fish', 'betta', 46], raiser: ['fish', 'goldfish', 50], river: ['fish', 'zebra', 46], guests: ['fish', 'angel', 34], life: ['fish', 'cherry', 33], plants: ['plant', 'sword'], garden: ['plant', 'anubias'], decor: ['rock', 'slate'], home: ['rock', 'arch'], friend: 'heart', breeder: 'egg', care: 'drop', cook: 'can', pop: 'bubble', goals: 'tick', days: 'sun',
   l5: ['fish', 'guppy', 42], l10: ['fish', 'cobra', 46], l15: ['fish', 'betta', 52], l20: ['fish', 'pearl', 54], l25: ['fish', 'clown', 58], l30: ['fish', 'oscar', 62, 3], house: 'tank', week: 'drop', big: 'ring', shelf: 'shelf' };
 const DIGITS = { I: ['#', '#', '#', '#', '#'], V: ['# #', '# #', '# #', '# #', ' # '], 0: ['###', '# #', '# #', '# #', '###'], 1: [' #', '##', ' #', ' #', ' #'], 2: ['## ', '  #', ' # ', '#  ', '###'], 3: ['## ', '  #', ' # ', '  #', '## '], 5: ['###', '#  ', '## ', '  #', '## '] };
 function statue(what) {
