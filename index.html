@@ -355,22 +355,25 @@
       <h2 id="aqua-title">Aquarium</h2>
     </header>
     <div class="body">
-      <div id="aqua-frame"><canvas id="aqua-tank" width="176" height="96" role="img" aria-label="Your aquarium"></canvas></div>
+      <div id="aqua-frame"><canvas id="aqua-tank" width="352" height="192" role="img" aria-label="Your aquarium"></canvas></div>
       <div class="aqua-bar">
         <p><strong id="aqua-bubbles"></strong> <span id="aqua-rate"></span></p>
         <span id="aqua-day"></span>
         <button type="button" class="button" id="aqua-pause">Pause</button>
         <button type="button" class="button solid" id="aqua-feed">Feed fish</button>
       </div>
+      <div id="aqua-call" class="aqua-call" hidden><p id="aqua-caller" aria-live="polite"></p><button type="button" class="button solid" id="aqua-keep">Keep it</button><button type="button" class="button" id="aqua-go">Let it go</button></div>
       <div class="aqua-news"><p id="aqua-say" aria-live="polite"></p><button type="button" class="button" id="aqua-undo" hidden>Undo</button></div>
       <div id="aqua-groups" class="switch" role="group" aria-label="Show">
         <button type="button" data-group="fish" aria-pressed="true">Fish</button>
         <button type="button" data-group="plant" aria-pressed="false">Plants</button>
         <button type="button" data-group="rock" aria-pressed="false">Rocks</button>
-        <button type="button" data-group="mine" aria-pressed="false">My tank</button>
+        <button type="button" data-group="mine" aria-pressed="false">Mine</button>
+        <button type="button" data-group="book" aria-pressed="false">Book</button>
       </div>
       <div id="aqua-shelf" class="shelf"></div>
       <ol id="aqua-list" class="files" hidden></ol>
+      <div id="aqua-book" hidden></div>
     </div>
   </div>
 

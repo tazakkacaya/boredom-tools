@@ -1,71 +1,97 @@
-// A small idle game. The tank grows in real time, also while the site is closed, and nothing in it can die.
+// A small idle game in black and white. The tank grows in real time, also while the site is closed, and nothing in it can die.
+import { fishLong, fishShape, mix, plantShape, rockShape, tone } from './tank-art.js';
+
 const $ = s => document.querySelector(s);
-const W = 176, H = 96, SAND = 80, TOP = 9, HOUR = 36e5, KEY = 'aquarium';
-const INK = '#2f2f2a';
+const H = 192, SAND = 162, TOP = 16, HOUR = 36e5, KEY = 'aquarium';
+let W = 352; // the tank is as wide as the window allows, so positions are saved as a share of it
 
 /* ---------- what you can put in ---------- */
-// Drawn as rows of letters; each letter is a color in the thing's own palette, and "k" is ink.
-const FRY = ['b.aa.', '.baka', 'b.aa.'];
-const YOUNG = ['b...aa..', 'bb.aaaa.', '.baaaaka', 'bb.awwa.', 'b...aa..'];
-const FISH = {
-  guppy: { name: 'Guppy', price: 10, rate: 1, colors: { a: '#f2a65a', b: '#e4572e', w: '#ffe3bd' }, art: ['bb...aaaa..', 'bbb.aaaaaa.', '.bbaaaaakaa', '.bbaaaaaaaa', 'bbb.awwwwa.', 'bb...aaa...'] },
-  tetra: { name: 'Neon tetra', price: 25, rate: 1.5, colors: { a: '#dfe9ee', b: '#e0383e', c: '#25c5e8', w: '#ffffff' }, art: ['b..aaaaa..', 'bbacccccka', 'bbbbbbaaaa', 'b..bbbaa..'] },
-  gold: { name: 'Goldfish', price: 50, rate: 2.5, colors: { a: '#ff9a1f', b: '#ffc14d', w: '#ffe0a3' }, art: ['......bbb.....', 'bb...bbbbb....', 'bbb.aaaaaaaa..', '.bbaaaaaaaaaa.', '..baaaaaaaakaa', '.bbaaaaaaaaaaa', 'bbb.aawwwwwaa.', 'bb...awwwwa...', '......b.b.....'] },
-  clown: { name: 'Clownfish', price: 100, rate: 4, colors: { a: '#ff7a2f', b: '#d9541a', w: '#ffffff' }, art: ['.....bbb.....', 'aa..aaawaaa..', 'aaawaaawwaaa.', '.aawaaawwaaka', '.aawaaawwaaaa', 'aaawaaawwaaa.', 'aa..aaawaaa..', '.....bb......'] },
-  angel: { name: 'Angelfish', price: 200, rate: 7, colors: { a: '#fff3c9', b: '#e8c547', s: '#5a4a78', w: '#ffffff' }, art: ['....b.......', '....bb......', '....bbb.....', '....abaaa...', 'b..aasaaaa..', 'bb.aasaasaa.', '.bbaasaasaka', '.bbaasaasaaa', 'bb.aasaasaa.', 'b..aasaaaa..', '....abaaa...', '....bbb.....', '....bb......', '....b.......'] },
-  puffer: { name: 'Pufferfish', price: 350, rate: 11, colors: { a: '#e9c46a', b: '#c98f2b', s: '#8a6a22', w: '#fffaf0' }, art: ['.....s..s....', '...aaaaaaa...', '..aasaaasaa..', 'bb.aaaaaaaaa.', '.baasaasaakaa', '.baaaaaaaaaaa', 'bb.wwwwwwwwa.', '..wwwwwwwww..', '...wwwwwww...', '.....s..s....'] },
+// rate: bubbles an hour for a baby; twice that when young, three times when grown.
+const SHOP = {
+  guppy: { name: 'Guppy', price: 10, rate: 1 },
+  tetra: { name: 'Neon tetra', price: 25, rate: 1.5 },
+  gold: { name: 'Goldfish', price: 50, rate: 2.5 },
+  clown: { name: 'Clownfish', price: 100, rate: 4 },
+  angel: { name: 'Angelfish', price: 200, rate: 7 },
+  puffer: { name: 'Pufferfish', price: 350, rate: 11 },
 };
+// Not for sale: these turn up by themselves. The price is what you get back if you remove one.
+const WILD = {
+  koi: { name: 'Koi', price: 20, rate: 3 },
+  cat: { name: 'Catfish', price: 20, rate: 3, low: true },
+  horse: { name: 'Seahorse', price: 25, rate: 4, slow: true },
+  jelly: { name: 'Moon jelly', price: 25, rate: 4, slow: true, drift: true },
+  turtle: { name: 'Sea turtle', price: 40, rate: 6 },
+  angler: { name: 'Anglerfish', price: 40, rate: 6, low: true },
+};
+const RARE = {
+  whale: { name: 'Whale shark', price: 80, rate: 14, slow: true },
+  oar: { name: 'Oarfish', price: 80, rate: 14, slow: true },
+  manta: { name: 'Manta ray', price: 80, rate: 14 },
+};
+const FISH = { ...SHOP, ...WILD, ...RARE };
 const PLANTS = {
-  grass: { name: 'Seagrass', price: 5, tall: 17, wide: 15 },
-  kelp: { name: 'Kelp', price: 15, tall: 56, wide: 13 },
-  leaf: { name: 'Broadleaf', price: 30, tall: 28, wide: 19 },
-  red: { name: 'Red bush', price: 45, tall: 24, wide: 17 },
-  coral: { name: 'Coral', price: 80, tall: 22, wide: 23 },
-  lily: { name: 'Water lily', price: 160, tall: 0, wide: 19 },
+  grass: { name: 'Seagrass', price: 5 }, kelp: { name: 'Kelp', price: 15 }, leaf: { name: 'Broadleaf', price: 30 },
+  red: { name: 'Dark fern', price: 45 }, coral: { name: 'Coral', price: 80 }, lily: { name: 'Water lily', price: 160 },
 };
-const GREY = { a: '#a3a8ad', l: '#cdd1d4', s: '#767c84' };
 const ROCKS = {
-  pebble: { name: 'Pebbles', price: 5, colors: GREY, art: ['...lla.....', '.laaaaas...', 'laaaalaass.', 'aasaaaaasss'] },
-  stone: { name: 'Stone', price: 15, colors: GREY, art: ['.....llaa.......', '...llaaaaas.....', '..laaaaaaass....', '.laaaaasaaass...', '.laaaaaaaaaassa.', 'laaaaaaaaaaassaa', 'laaasaaaaaaasssa', 'aaaaaaaaaaaassss', 'aaaaaaasaaasssss', 'saaaasssaassssss'] },
-  shell: { name: 'Shell', price: 35, colors: { a: '#f7b7a3', l: '#ffe5d4', s: '#d98873' }, art: ['....l....', '..lalal..', '.lalalal.', 'lalalalal', '.alalala.', '..alala..', '...sss...'] },
-  arch: { name: 'Stone arch', price: 70, colors: { a: '#b59f86', l: '#d8c5ad', s: '#846f59' }, art: ['......llllaaaa........', '....llaaaaaaaaaas.....', '...laaaaaaaaaaaass....', '..laaaaaaaaaaaaaass...', '..laaaaaaaaaaaaaasss..', '.laaaaaa.....aaaasss..', '.laaaas.......aaaasss.', '.laaaas.......aaaasss.', 'laaaaas........aaasss.', 'laaaas.........aaaasss', 'laaaas.........aaaasss', 'laaaass........aaaasss', 'laaaaass......aaaaasss', 'aaaaaasss.....aaaaasss'] },
-  castle: { name: 'Castle', price: 180, colors: { a: '#c9b8d8', l: '#ebe1f3', s: '#9682ab' }, art: ['a.a.a.......a.a.a', 'aaaaa.......aaaaa', '.laas.......laas.', '.laas.a.a.a.laas.', '.lkas.aaaaa.lkas.', '.lkasaaaaaaalkas.', '.laasaaaaaaalaas.', '.laaaaaaaaaaaaas.', '.laaaaakkkaaaaas.', '.laakaakkkaakaas.', '.laaaakkkkkaaaas.', '.laaaakkkkkaaaas.', 'laaaaakkkkkaaaass'] },
+  pebble: { name: 'Pebbles', price: 5 }, stone: { name: 'Stone', price: 15 }, shell: { name: 'Shell', price: 35 },
+  arch: { name: 'Stone arch', price: 70 }, castle: { name: 'Castle', price: 180 },
 };
 // hours: time until fully grown. Rocks do not grow, moss does.
 const GROUPS = {
-  fish: { kinds: FISH, hours: 72, max: 12, one: 'fish', many: 'fish' },
-  plant: { kinds: PLANTS, hours: 120, max: 14, one: 'plant', many: 'plants' },
-  rock: { kinds: ROCKS, hours: 240, max: 10, one: 'rock', many: 'rocks' },
+  fish: { kinds: FISH, shop: SHOP, hours: 72, max: 16, many: 'fish' },
+  plant: { kinds: PLANTS, shop: PLANTS, hours: 120, max: 14, many: 'plants' },
+  rock: { kinds: ROCKS, shop: ROCKS, hours: 240, max: 10, many: 'rocks' },
 };
-const VISIT = 3, FEED_EVERY = 4, FEED_GROWTH = 2, GIFT = 20, IDLE_CAP = 72;
+const VISIT = 3, FEED_EVERY = 4, FEED_GROWTH = 2, GIFT = 20, IDLE_CAP = 72, NEW_KIND = 25, SHADOW = 1 / 12, CALLER_EVERY = 8;
 
 /* ---------- saved tank ---------- */
 const today = (t = Date.now()) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const fresh = () => {
   const now = Date.now();
-  return { born: now, last: now, day: today(now), fed: 0, bubbles: 30, next: 4, items: [
-    { id: 1, group: 'fish', kind: 'guppy', grown: 24, x: 88, y: 0 },
-    { id: 2, group: 'plant', kind: 'grass', grown: 30, x: 38, y: 5 },
-    { id: 3, group: 'rock', kind: 'pebble', grown: 0, x: 128, y: 6 },
+  return { v: 2, born: now, last: now, day: today(now), fed: 0, bubbles: 30, next: 4, guest: null, met: 0, book: { guppy: 1 }, items: [
+    { id: 1, group: 'fish', kind: 'guppy', grown: 24, x: .5, y: 0 },
+    { id: 2, group: 'plant', kind: 'grass', grown: 30, x: .22, y: 5 },
+    { id: 3, group: 'rock', kind: 'pebble', grown: 0, x: .74, y: 6 },
   ] };
 };
 const num = (v, or) => Number.isFinite(v) ? v : or;
+const own = Object.hasOwn;
 function read(text) {
   const raw = JSON.parse(text), base = fresh();
   if (!Array.isArray(raw?.items)) return base;
-  const items = raw.items.filter(i => i && Object.hasOwn(GROUPS, i.group) && Object.hasOwn(GROUPS[i.group].kinds, i.kind))
-    .map((i, n) => ({ id: n + 1, group: i.group, kind: i.kind, grown: Math.max(0, num(i.grown, 0)), x: Math.min(W - 8, Math.max(8, num(i.x, 88))), y: Math.min(12, Math.max(1, num(i.y, 5))) }));
-  return { born: num(raw.born, base.born), last: num(raw.last, base.last), day: num(raw.day, 0), fed: num(raw.fed, 0), bubbles: Math.max(0, num(raw.bubbles, 0)), next: items.length + 1, items };
+  const scale = raw.v === 2 ? 1 : 176; // the first version counted in its own pixels
+  const items = raw.items.filter(i => i && own(GROUPS, i.group) && own(GROUPS[i.group].kinds, i.kind))
+    .map((i, n) => ({ id: n + 1, group: i.group, kind: i.kind, grown: Math.max(0, num(i.grown, 0)), x: Math.min(.97, Math.max(.03, num(i.x / scale, .5))), y: Math.min(12, Math.max(1, num(i.y, 5))), ...i.shadow === true && i.group === 'fish' && { shadow: true } }));
+  // Book: 1 means found, 2 means its shadow was found too.
+  const book = Object.fromEntries(Object.keys(FISH).filter(k => raw.book && own(raw.book, k)).map(k => [k, raw.book[k] === 2 ? 2 : 1]));
+  for (const i of items) if (i.group === 'fish') book[i.kind] = Math.max(book[i.kind] ?? 0, i.shadow ? 2 : 1);
+  const guest = raw.guest && own(FISH, raw.guest.kind) ? { kind: raw.guest.kind, shadow: raw.guest.shadow === true } : null;
+  return { v: 2, born: num(raw.born, base.born), last: num(raw.last, base.last), day: num(raw.day, 0), fed: num(raw.fed, 0), met: num(raw.met, 0), bubbles: Math.max(0, num(raw.bubbles, 0)), next: items.length + 1, guest, book, items };
 }
 let tank, canSave = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tank)); canSave = true; } catch { canSave = false; } };
 const load = () => { try { const text = localStorage.getItem(KEY); return text ? read(text) : null; } catch { return null; } };
 
-const spec = i => GROUPS[i.group].kinds[i.kind];
+const spec = i => FISH[i.kind] ?? GROUPS[i.group].kinds[i.kind];
+const named = i => i.shadow ? `Shadow ${spec(i).name.toLowerCase()}` : spec(i).name;
 const part = i => Math.min(1, i.grown / GROUPS[i.group].hours);
 const stage = i => part(i) < 1 / 3 ? 0 : part(i) < 1 ? 1 : 2;
-const income = () => tank.items.reduce((sum, i) => i.group === 'fish' ? sum + spec(i).rate * (stage(i) + 1) : sum, 0);
+const income = () => tank.items.reduce((sum, i) => i.group === 'fish' ? sum + spec(i).rate * (stage(i) + 1) * (i.shadow ? 2 : 1) : sum, 0);
 const count = group => tank.items.filter(i => i.group === group).length;
+const pick = kinds => { const k = Object.keys(kinds); return k[Math.floor(Math.random() * k.length)]; };
+
+// Once a day a rare visitor stays for one hour, at the same local time for everyone.
+function rareToday(now = Date.now()) {
+  const day = today(now), d = new Date(day), n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), hour = 8 + Math.floor(mix(n * 53 + 11) * 14);
+  return { day, hour, kind: Object.keys(RARE)[n % 3], here: new Date(now).getHours() === hour && tank.met !== day };
+}
+// The visitor in the tank right now, if there is one.
+function visitor() {
+  const rare = rareToday();
+  return rare.here ? { kind: rare.kind, shadow: false, rare: true } : tank.guest;
+}
 
 // Moves the tank to the present. A return visit adds up to three extra hours of growth.
 function advance(visit) {
@@ -74,172 +100,142 @@ function advance(visit) {
   tank.bubbles += earned;
   const extra = visit ? Math.min(VISIT, away) : 0;
   for (const i of tank.items) i.grown += away + extra;
+  if (!tank.guest && Math.random() < away / CALLER_EVERY) tank.guest = { kind: pick(WILD), shadow: Math.random() < SHADOW };
   let gift = 0;
   if (tank.day !== today(now)) { tank.day = today(now); tank.bubbles += gift = GIFT; }
   return { away, earned, gift };
 }
 
 /* ---------- drawing ---------- */
-const mix = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return ((n ^ n >>> 15) >>> 0) / 2 ** 32; };
-const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-const made = new Map();
-// Turns letters into a picture with an ink outline, one pixel larger on every side.
-function sprite(name, art, colors, moss = 0) {
-  const key = `${name}/${moss}`;
-  if (made.has(key)) return made.get(key);
-  const w = Math.max(...art.map(r => r.length)), h = art.length, c = canvas(w + 2, h + 2), g = c.getContext('2d');
-  const at = (x, y) => (art[y]?.[x] ?? '.') !== '.';
-  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
-    if (at(x, y)) {
-      // Moss starts on surfaces that face up and creeps down.
-      let depth = 0;
-      while (depth < 4 && at(x, y - depth - 1)) depth++;
-      const green = moss && art[y][x] !== 'k' && depth < 4 && mix(x * 71 + y * 13 + 5) < moss * (1 - depth / 4);
-      g.fillStyle = green ? (depth ? '#4c8f3f' : '#79b851') : art[y][x] === 'k' ? INK : colors[art[y][x]];
-    } else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) g.fillStyle = INK;
-    else continue;
-    g.fillRect(x + 1, y + 1, 1, 1);
+// The whole tank is one sheet of ink (1) and paper (0), so it can never be anything but black and white.
+const INK = [47, 47, 42], PAPER = [253, 250, 243];
+let sheet = new Uint8Array(W * H);
+function stamp(s, x, y, { flip = false, shadow = false, night = false, swap = false } = {}) {
+  x = Math.round(x); y = Math.round(y);
+  for (let j = 0; j < s.h; j++) {
+    const row = y + j;
+    if (row < 0 || row >= H) continue;
+    for (let i = 0; i < s.w; i++) {
+      let v = s.d[j * s.w + i];
+      const col = x + (flip ? s.w - 1 - i : i);
+      if (!v || col < 0 || col >= W) continue;
+      if (v === 3) { if (shadow || !night) sheet[row * W + col] = 0; continue; }
+      if (shadow || (swap && night)) v = 3 - v;
+      sheet[row * W + col] = v === 1 ? 1 : 0;
+    }
   }
-  made.set(key, c);
+}
+const waters = new Map();
+function water(night) {
+  const key = `${W}/${night}`;
+  if (waters.has(key)) return waters.get(key);
+  const s = new Uint8Array(W * H);
+  const edge = x => SAND + Math.round(Math.sin(x / 38) * 3 + Math.sin(x / 13) * 1.2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const deep = (y - TOP) / (SAND - TOP), slant = (x + y * .45) % 118, ray = slant > 30 && slant < 48 || slant > 70 && slant < 78;
+    let dark;
+    if (y > edge(x)) dark = mix(x * 97 + y * 389) > .93 ? 1 : night ? .3 : y > H - 7 ? .16 : 0;
+    else if (y === edge(x)) dark = night ? 0 : 1;
+    else if (y < TOP) dark = night ? (mix(x * 31 + y * 7) > .992 ? 0 : 1) : 0;
+    else dark = night ? .84 + deep * .2 - (ray ? .09 * (1 - deep) : 0) : .01 + deep * .2 - (ray ? .09 * (1 - deep * .6) : 0);
+    s[y * W + x] = tone(x, y, dark) === 1 ? 1 : 0;
+  }
+  waters.set(key, s);
+  return s;
+}
+// A small picture for the shop and the book.
+function picture(shape, { shadow = false, unknown = false } = {}) {
+  const w = 72, h = 60, c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d'), img = g.createImageData(w, h);
+  const ox = Math.floor((w - shape.w) / 2), oy = Math.floor((h - shape.h) / 2);
+  for (let j = 0; j < shape.h; j++) for (let i = 0; i < shape.w; i++) {
+    let v = shape.d[j * shape.w + i];
+    const x = ox + i, y = oy + j;
+    if (!v || v === 3 && !shadow || x < 0 || y < 0 || x >= w || y >= h) continue;
+    v = v === 3 ? 2 : unknown ? tone(x, y, .5) : shadow ? 3 - v : v;
+    img.data.set([...(v === 1 ? INK : PAPER), 255], (y * w + x) * 4);
+  }
+  g.putImageData(img, 0, 0);
+  c.setAttribute('aria-hidden', 'true');
   return c;
 }
-const fishArt = (kind, s) => sprite(`${kind}${s}`, [FRY, YOUNG, FISH[kind].art][s], FISH[kind].colors);
-const rockArt = i => sprite(i.kind, spec(i).art, spec(i).colors, Math.round(part(i) * 10) / 10);
-
-// Plants are drawn pixel by pixel, so a few hours already make them a little taller.
-function plant(g, kind, id, x, base, grow, t) {
-  const px = (dx, dy, color, w = 1, h = 1) => { g.fillStyle = color; g.fillRect(Math.round(x + dx), Math.round(base - dy), w, h); };
-  const sway = dy => Math.round(Math.sin(t / 9 + dy / 9 + id * 1.7) * Math.min(2, dy / 14));
-  const tall = Math.max(2, Math.round((kind === 'lily' ? base - TOP - 1 : PLANTS[kind].tall) * (.12 + .88 * grow)));
-  if (kind === 'grass') {
-    for (let b = 0; b < 8; b++) {
-      const high = Math.max(2, Math.round(tall * (.55 + .45 * mix(id * 31 + b)))), lean = (b - 3.5) / 9;
-      for (let y = 0; y < high; y++) px((b - 3.5) * 1.5 + lean * y * .5 + sway(y * 2), y, b % 2 ? '#3f8f4f' : '#6cc06a', 1);
-    }
-  } else if (kind === 'kelp') {
-    for (const [dx, k, dark, light] of [[-3, .72, '#2f7a4d', '#3f9a5c'], [2, 1, '#3f8f4f', '#74c365']]) {
-      for (let y = 0; y < tall * k; y++) {
-        const s = dx + sway(y);
-        px(s, y, dark, 2);
-        if (y % 6 === 3) px(s + 2, y, light, 3, 2);
-        if (y % 6 === 0 && y) px(s - 3, y, light, 3, 2);
-      }
-    }
-  } else if (kind === 'leaf' || kind === 'red') {
-    const [dark, mid, light] = kind === 'leaf' ? ['#27704a', '#3fa05f', '#8fd67a'] : ['#8f2742', '#c8415a', '#f08a86'];
-    for (let y = 0; y < tall; y++) px(sway(y), y, dark);
-    for (let y = tall - 1, n = 0; y > 1; y -= 4, n++) {
-      const reach = Math.min(kind === 'leaf' ? 7 : 6, 2 + n * 1.6), side = n % 2 ? 1 : -1;
-      for (const d of [side, -side]) for (let r = 1; r <= reach; r++) {
-        const up = Math.round(Math.sin(r / reach * Math.PI) * 2) - (d === side ? 0 : 1);
-        px(d * r + sway(y), y + up, r > reach - 2 ? light : mid, 1, 2);
-      }
-    }
-    if (grow === 1) { const s = sway(tall); px(s - 1, tall + 1, '#fff3c9', 3); px(s, tall + 2, '#fff3c9', 1, 3); px(s, tall + 1, '#ffc14d'); }
-  } else if (kind === 'coral') {
-    const branch = (bx, by, dir, len, depth) => {
-      for (let s = 0; s < len; s++) px(bx + dir * s * .55, by + s, s === len - 1 && !depth ? '#ffd0dc' : dir > 0 ? '#e0678c' : '#f58bab', 2, 1);
-      if (depth) for (const d of [-1, 1]) branch(bx + dir * len * .55, by + len - 1, d * (1.1 - depth * .1), len * .72, depth - 1);
-    };
-    const depth = grow < .3 ? 0 : grow < .65 ? 1 : 2, len = tall / [1, 1.72, 2.24][depth];
-    if (depth) for (const d of [-1.2, 0, 1.2]) branch(d, 0, d, Math.max(2, len * (d ? .8 : 1)), depth);
-    else branch(0, 0, 0, tall, 0);
-  } else {
-    for (let y = 0; y < tall; y++) px(sway(y), y, y % 7 < 3 ? '#4d9a58' : '#357a48');
-    const s = sway(tall);
-    if (grow < 1) { px(s - 2, tall, '#6cc06a', 5); px(s - 1, tall + 1, '#8fd67a', 3); return; }
-    px(s - 9, tall, '#3f8f4f', 19); px(s - 8, tall + 1, '#6cc06a', 17);
-    px(s - 3, tall + 2, '#f7a8c4', 7); px(s - 2, tall + 3, '#ffd9e6', 5); px(s - 4, tall + 3, '#f7a8c4'); px(s + 4, tall + 3, '#f7a8c4'); px(s, tall + 4, '#ffd042', 1, 2);
-  }
-}
-
-const SKIES = { day: ['#c4ebf7', '#a2dcf1', '#80c8e8', '#63b2dc', '#4e9ccd'], night: ['#51689f', '#435889', '#364873', '#2b3a61', '#233052'] };
-const backdrops = {};
-function backdrop(name) {
-  if (backdrops[name]) return backdrops[name];
-  const c = canvas(W, H), g = c.getContext('2d'), sky = SKIES[name], band = (H - TOP) / sky.length;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    // Each color fades into the next through a checker pattern.
-    const at = Math.max(0, y - TOP) / band, b = Math.min(sky.length - 1, Math.floor(at)), rest = at - b;
-    const next = rest > .85 ? (x + y) % 2 === 0 : rest > .6 && x % 4 === (y % 2) * 2 && y % 2 === 0;
-    g.fillStyle = y < TOP - 1 ? (name === 'day' ? '#eef9fc' : '#7486b5') : y === TOP - 1 ? '#ffffff' : sky[Math.min(sky.length - 1, b + next)];
-    g.fillRect(x, y, 1, 1);
-  }
-  const [light, mid, dark] = name === 'day' ? ['#f6e6b4', '#ead39a', '#cfb274'] : ['#a99f8c', '#94896f', '#776c56'];
-  for (let x = 0; x < W; x++) {
-    const top = SAND + Math.round(Math.sin(x / 19) * 1.5 + Math.sin(x / 7) * .6);
-    for (let y = top; y < H; y++) { g.fillStyle = y === top ? light : mix(x * 97 + y * 389) > .93 ? dark : y > H - 5 && (x + y) % 2 ? dark : mid; g.fillRect(x, y, 1, 1); }
-  }
-  return backdrops[name] = c;
-}
+const portrait = kind => fishShape(kind, Math.min(fishLong(kind), kind === 'horse' ? 26 : 62));
 
 /* ---------- the window ---------- */
 export function setupAquarium() {
+  const pack = c => new Uint32Array(new Uint8ClampedArray([...c, 255]).buffer)[0], DARK = pack(INK), LIGHT = pack(PAPER);
+  let img, screen;
   const win = $('#aquarium'), view = $('#aqua-tank'), g = view.getContext('2d');
-  const say = $('#aqua-say'), undo = $('#aqua-undo'), shelf = $('#aqua-shelf'), list = $('#aqua-list'), feed = $('#aqua-feed'), pause = $('#aqua-pause');
+  const say = $('#aqua-say'), undo = $('#aqua-undo'), call = $('#aqua-call'), book = $('#aqua-book'), shelf = $('#aqua-shelf'), list = $('#aqua-list'), feed = $('#aqua-feed'), pause = $('#aqua-pause');
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const swim = new Map(); // where each fish is right now; not worth saving
   let t = 0, bubbles = [], flakes = [], paused = calm.matches, open = false, frame = 0, drawn = 0, held = null, group = 'fish', removed = null, glow = null;
 
+  // The visitor swims along with the others but is not part of the saved tank yet.
+  const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, group: 'fish', kind: v.kind, shadow: v.shadow, grown: 48, guest: true }; };
+  const swimmers = () => { const g = guest(), all = tank.items.filter(i => i.group === 'fish'); return g ? [...all, g] : all; };
+  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame)
+    : i.group === 'plant' ? plantShape(i.kind, i.id, part(i), t % 72 / 6 | 0, SAND + i.y * 2 - TOP - 1) : rockShape(i.kind, part(i));
   const fishAt = i => {
-    if (!swim.has(i.id)) swim.set(i.id, { x: 20 + mix(i.id * 7 + tank.born % 997) * (W - 40), y: 22 + mix(i.id * 13 + 3) * 44, dir: mix(i.id) > .5 ? 1 : -1, speed: .35 + mix(i.id * 5) * .4, aim: 20 + mix(i.id * 3) * 46 });
+    const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0);
+    if (!swim.has(i.id)) swim.set(i.id, { x: W * (.15 + mix(seed + tank.born % 997) * .7), y: 45 + mix(seed + 3) * 85, dir: mix(seed + 5) > .5 ? 1 : -1, speed: .6 + mix(seed + 9) * .7, aim: 40 + mix(seed + 1) * 95 });
     return swim.get(i.id);
   };
   function step() {
     t++;
-    for (const i of tank.items) if (i.group === 'fish') {
-      const f = fishAt(i), art = fishArt(i.kind, stage(i)), side = art.width / 2 + 2;
+    for (const i of swimmers()) {
+      const f = fishAt(i), s = spec(i), art = shapeOf(i), side = Math.min(W / 2, art.w / 2 + 3), slow = s.slow ? .45 : 1;
       const food = flakes.length && flakes.reduce((a, b) => Math.hypot(a.x - f.x, a.y - f.y) < Math.hypot(b.x - f.x, b.y - f.y) ? a : b);
       if (food) {
-        if (Math.abs(food.x - f.x) > 3) f.dir = Math.sign(food.x - f.x);
-        f.x += Math.sign(food.x - f.x) * Math.min(1.5, Math.abs(food.x - f.x));
-        f.y += Math.sign(food.y - f.y) * Math.min(1, Math.abs(food.y - f.y));
-        if (Math.hypot(food.x - f.x, food.y - f.y) < 5) flakes.splice(flakes.indexOf(food), 1);
+        const dx = food.x - f.x, dy = food.y - f.y;
+        if (Math.abs(dx) > 6) f.dir = Math.sign(dx);
+        f.x += Math.sign(dx) * Math.min(2.8, Math.abs(dx));
+        f.y += Math.sign(dy) * Math.min(1.9, Math.abs(dy));
+        if (Math.hypot(dx, dy) < 9) flakes.splice(flakes.indexOf(food), 1);
       } else {
-        f.x += f.dir * f.speed;
-        if (Math.random() < .012) f.aim = 20 + Math.random() * 48;
+        f.x += f.dir * f.speed * slow;
+        if (Math.random() < .012) f.aim = s.low ? SAND - 34 + Math.random() * 30 : TOP + 14 + Math.random() * (SAND - TOP - 30);
         if (Math.random() < .004) f.dir *= -1;
-        f.y += Math.sign(f.aim - f.y) * Math.min(.25, Math.abs(f.aim - f.y));
+        f.y += Math.sign(f.aim - f.y) * Math.min(s.drift ? .7 : .45, Math.abs(f.aim - f.y));
       }
       if (f.x < side) { f.x = side; f.dir = 1; } else if (f.x > W - side) { f.x = W - side; f.dir = -1; }
-      f.y = Math.min(SAND - art.height / 2, Math.max(TOP + art.height / 2 + 1, f.y));
-      if (bubbles.length < 6 && Math.random() < .004) bubbles.push({ x: f.x + f.dir * side, y: f.y, r: Math.random() < .5 ? 1 : 2 });
+      f.y = Math.min(SAND + 2 - art.h / 2, Math.max(TOP + art.h / 2 + 1, f.y));
+      if (bubbles.length < 7 && Math.random() < .004) bubbles.push({ x: f.x + f.dir * art.w / 2, y: f.y, r: 2 + Math.floor(Math.random() * 3) });
     }
-    for (const b of bubbles) { b.y -= .45; b.x += Math.sin((t + b.r * 9) / 6) * .25; }
-    bubbles = bubbles.filter(b => b.y > TOP + 2);
-    for (const f of flakes) f.y = Math.min(SAND + 2, f.y + .35);
+    for (const b of bubbles) { b.y -= .8; b.x += Math.sin((t + b.r * 9) / 6) * .45; }
+    bubbles = bubbles.filter(b => b.y > TOP + 4);
+    for (const f of flakes) f.y = Math.min(SAND + 4, f.y + .65);
     if (glow && t > glow.until) glow = null;
   }
+  const box = i => { const s = shapeOf(i); return { x: Math.round(i.x * W - s.w / 2), y: SAND + i.y * 2 - s.h + 3, w: s.w, h: s.h }; };
+  const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) sheet[y * W + x] = v; };
   function draw() {
-    const hour = new Date().getHours();
-    g.drawImage(backdrop(hour >= 6 && hour < 18 ? 'day' : 'night'), 0, 0);
-    const still = tank.items.filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y);
+    const hour = new Date().getHours(), night = hour < 6 || hour >= 18;
+    sheet.set(water(night));
+    for (let x = 0; x < W; x++) { const y = TOP + Math.round(Math.sin(x / 11 + t / 7) * .8 + Math.sin(x / 27 - t / 13)); dot(x, y, night ? 0 : 1); dot(x, y + 1, night ? 0 : x % 5 < 2 ? 1 : 0); }
     const put = i => {
-      const base = SAND + i.y;
-      if (i.group === 'plant') plant(g, i.kind, i.id, i.x, base, part(i), t);
-      else { const c = rockArt(i); g.drawImage(c, Math.round(i.x - c.width / 2), base - c.height + 2); }
-      if (i === held || i.id === glow?.id) { const b = box(i); g.fillStyle = '#ffffff'; for (let x = b.x; x < b.x + b.w; x += 3) { g.fillRect(x, b.y, 2, 1); g.fillRect(x, b.y + b.h, 2, 1); } for (let y = b.y; y < b.y + b.h; y += 3) { g.fillRect(b.x, y, 1, 2); g.fillRect(b.x + b.w, y, 1, 2); } }
+      const b = box(i);
+      stamp(shapeOf(i), b.x, b.y, { night, swap: i.group === 'plant' });
+      if (i !== held && i.id !== glow?.id) return;
+      for (let x = b.x; x <= b.x + b.w; x++) for (const y of [b.y, b.y + b.h]) dot(x, y, (x + t) % 6 < 3 ? 1 : 0);
+      for (let y = b.y; y <= b.y + b.h; y++) for (const x of [b.x, b.x + b.w]) dot(x, y, (y + t) % 6 < 3 ? 1 : 0);
     };
+    const still = tank.items.filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y);
     still.filter(i => i.y < 6).forEach(put);
-    for (const i of tank.items) if (i.group === 'fish') {
-      const f = fishAt(i), c = fishArt(i.kind, stage(i)), x = Math.round(f.x), y = Math.round(f.y + Math.sin((t + i.id * 20) / 7));
-      g.save(); g.translate(x, y); g.scale(f.dir, 1);
-      g.drawImage(c, -Math.floor(c.width / 2), -Math.floor(c.height / 2)); g.restore();
+    for (const i of swimmers()) {
+      const f = fishAt(i), s = shapeOf(i, (t + Math.abs(i.id) * 3 >> (spec(i).slow ? 2 : 1)) % 4), y = f.y - s.h / 2 + Math.sin((t + i.id * 20) / 9) * 1.4;
+      stamp(s, f.x - s.w / 2, y, { flip: f.dir < 0, shadow: i.shadow, night });
+      // Three short lines over a visitor say "look at me".
+      if (i.guest && t % 16 < 11) for (const d of [-6, 0, 6]) for (let k = 0; k < 4; k++) for (const e of [0, 1]) dot(Math.round(f.x + d * (1 + k * .15)) + e, Math.round(y - 4 - k + Math.abs(d) / 4), night ? 0 : 1);
     }
     still.filter(i => i.y >= 6).forEach(put);
-    g.fillStyle = '#b5532a';
-    for (const f of flakes) g.fillRect(Math.round(f.x), Math.round(f.y), 2, 1);
+    for (const f of flakes) for (let k = 0; k < 3; k++) { dot(Math.round(f.x) + k, Math.round(f.y), night ? 0 : 1); dot(Math.round(f.x) + 1, Math.round(f.y) + 1, night ? 0 : 1); }
     for (const b of bubbles) {
       const x = Math.round(b.x), y = Math.round(b.y), r = b.r;
-      g.fillStyle = '#ffffff';
-      g.fillRect(x - r + 1, y - r, 2 * r - 1, 1); g.fillRect(x - r + 1, y + r, 2 * r - 1, 1); g.fillRect(x - r, y - r + 1, 1, 2 * r - 1); g.fillRect(x + r, y - r + 1, 1, 2 * r - 1);
+      for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) { const d = Math.hypot(j, k); if (d <= r + .2) dot(x + k, y + j, (d > r - .8) !== night ? 1 : 0); }
     }
+    for (let k = 0; k < W * H; k++) screen[k] = sheet[k] ? DARK : LIGHT;
+    g.putImageData(img, 0, 0);
   }
-  const box = i => {
-    if (i.group === 'rock') { const c = rockArt(i); return { x: Math.round(i.x - c.width / 2) - 1, y: SAND + i.y - c.height + 1, w: c.width + 1, h: c.height + 1 }; }
-    const s = spec(i), full = i.kind === 'lily' ? SAND + i.y - TOP : s.tall, h = Math.max(8, Math.round(full * (.12 + .88 * part(i))) + 3), w = Math.round(s.wide * (.5 + .5 * part(i)));
-    return { x: Math.round(i.x - w / 2), y: SAND + i.y - h, w, h: h + 1 };
-  };
 
   // Twelve pictures a second suits the pixel look and leaves the computer alone.
   function loop(now) {
@@ -251,11 +247,20 @@ export function setupAquarium() {
   const run = () => { if (!frame) frame = requestAnimationFrame(loop); if (paused) draw(); };
 
   // Every tank pixel covers a whole number of screen pixels, so the picture stays sharp.
+  // Phones show the tank at about one pixel each, larger windows at two, and the tank gets as wide as fits.
   function fit() {
     const room = $('#aqua-frame').clientWidth, dots = devicePixelRatio || 1;
     if (!room) return;
-    const most = Math.max(180, innerHeight * .56);
-    view.style.width = `${Math.max(1, Math.floor(Math.min(room / W, most / H) * dots)) * W / dots}px`;
+    const big = room >= 520 && innerHeight >= 600 ? 2 : room >= 400 ? 1.5 : 1, scale = Math.max(1, Math.round(big * dots)) / dots;
+    const wide = Math.max(200, Math.min(420, Math.floor(room / scale)));
+    if (wide !== W || !img) {
+      for (const f of swim.values()) f.x *= wide / W;
+      W = wide; sheet = new Uint8Array(W * H); waters.clear(); bubbles = []; flakes = [];
+      view.width = W; view.height = H;
+      img = g.createImageData(W, H); screen = new Uint32Array(img.data.buffer);
+    }
+    view.style.width = `${W * scale}px`; view.style.height = `${H * scale}px`;
+    if (open) draw();
   }
   new ResizeObserver(fit).observe($('#aqua-frame'));
   addEventListener('resize', fit);
@@ -278,17 +283,18 @@ export function setupAquarium() {
     const hungry = Date.now() - tank.fed >= FEED_EVERY * HOUR && count('fish') > 0;
     feed.setAttribute('aria-disabled', !hungry);
     view.setAttribute('aria-label', `Your aquarium: ${count('fish')} fish, ${plural(count('plant'), 'plant')}, ${plural(count('rock'), 'rock')}`);
-    if (group !== 'mine') for (const b of shelf.children) b.setAttribute('aria-disabled', tank.bubbles < +b.dataset.price || count(group) >= GROUPS[group].max);
+    showCaller();
+    if (own(GROUPS, group)) for (const b of shelf.children) b.setAttribute('aria-disabled', tank.bubbles < +b.dataset.price || count(group) >= GROUPS[group].max);
   }
   function showShelf() {
     document.querySelectorAll('#aqua-groups button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === group));
-    shelf.hidden = group === 'mine'; list.hidden = group !== 'mine';
+    shelf.hidden = !own(GROUPS, group); list.hidden = group !== 'mine'; book.hidden = group !== 'book';
     if (group === 'mine') return showList();
-    shelf.replaceChildren(...Object.entries(GROUPS[group].kinds).map(([kind, s]) => {
-      const b = document.createElement('button'), pic = canvas(30, 30), c = pic.getContext('2d'), name = document.createElement('span'), cost = document.createElement('small');
-      b.type = 'button'; b.dataset.price = s.price; pic.setAttribute('aria-hidden', 'true');
-      if (group === 'plant') plant(c, kind, 1, 15, 28, kind === 'kelp' ? .42 : kind === 'lily' ? 1 : .85, 0);
-      else { const art = group === 'fish' ? fishArt(kind, 2) : sprite(kind, s.art, s.colors); c.drawImage(art, Math.floor((30 - art.width) / 2), group === 'fish' ? Math.floor((30 - art.height) / 2) : 29 - art.height); }
+    if (group === 'book') return showBook();
+    shelf.replaceChildren(...Object.entries(GROUPS[group].shop).map(([kind, s]) => {
+      const b = document.createElement('button'), name = document.createElement('span'), cost = document.createElement('small');
+      const pic = picture(group === 'fish' ? portrait(kind) : group === 'plant' ? plantShape(kind, 1, kind === 'kelp' ? .42 : kind === 'lily' ? 1 : .9, 0, 34) : rockShape(kind));
+      b.type = 'button'; b.dataset.price = s.price;
       name.textContent = s.name; cost.textContent = plural(s.price, 'bubble');
       b.append(pic, name, cost);
       b.onclick = () => buy(kind);
@@ -298,41 +304,89 @@ export function setupAquarium() {
   }
   function showList() {
     list.replaceChildren(...tank.items.map(i => {
-      const li = document.createElement('li'), label = document.createElement('span'), name = spec(i).name;
+      const li = document.createElement('li'), label = document.createElement('span'), name = named(i);
       label.textContent = `${name}: ${state(i)}`;
       const button = (text, title, act) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.title = title; b.setAttribute('aria-label', `${title}: ${name}`); b.onclick = act; return b; };
       li.append(label);
-      if (i.group !== 'fish') li.append(button('←', 'Move left', () => nudge(i, -6)), button('→', 'Move right', () => nudge(i, 6)));
+      if (i.group !== 'fish') li.append(button('←', 'Move left', () => nudge(i, -.03)), button('→', 'Move right', () => nudge(i, .03)));
       li.append(button('✕', 'Remove', e => remove(i, e)));
       return li;
     }));
     if (!tank.items.length) { const li = document.createElement('li'); li.textContent = 'Your tank is empty. Pick a fish, plant or rock to start again.'; list.append(li); }
     numbers();
   }
-  const place = (i, x, y) => { i.x = Math.round(Math.min(W - 8, Math.max(8, x))); i.y = Math.round(Math.min(12, Math.max(1, y))); };
+  function showBook() {
+    const found = Object.keys(tank.book).length, rare = rareToday(), at = h => `${String(h).padStart(2, '0')}:00`;
+    const intro = document.createElement('p'), cards = document.createElement('ul');
+    intro.textContent = `You have found ${found} of ${Object.keys(FISH).length} fish. ${rare.here ? 'A rare visitor is here now.' : `Today's rare visitor comes between ${at(rare.hour)} and ${at(rare.hour + 1)}.`}`;
+    cards.className = 'shelf';
+    cards.append(...Object.entries(FISH).map(([kind, s]) => {
+      const li = document.createElement('li'), name = document.createElement('span'), note = document.createElement('small'), known = tank.book[kind];
+      name.textContent = known ? s.name : 'Unknown';
+      note.textContent = known === 2 ? 'Shadow found too' : known ? 'Found' : own(SHOP, kind) ? 'In the shop' : own(WILD, kind) ? 'Wild visitor' : 'Rare visitor';
+      li.append(picture(portrait(kind), { unknown: !known, shadow: known === 2 }), name, note);
+      return li;
+    }));
+    book.replaceChildren(intro, cards);
+    numbers();
+  }
+  // Every new fish goes through here, bought or not. The first of its kind pays a bonus.
+  function welcome(kind, shadow, grown) {
+    const isNew = !tank.book[kind], firstShadow = shadow && tank.book[kind] !== 2, i = { id: tank.next++, group: 'fish', kind, grown, x: .5, y: 1, ...shadow && { shadow } };
+    tank.items.push(i);
+    tank.book[kind] = Math.max(tank.book[kind] ?? 0, shadow ? 2 : 1);
+    if (isNew || firstShadow) tank.bubbles += NEW_KIND;
+    return isNew || firstShadow ? ` New in your book: +${NEW_KIND} bubbles.` : '';
+  }
+  let called = '';
+  function showCaller() {
+    const v = visitor(), key = v ? `${v.kind}${v.shadow}${v.rare ? 'r' : ''}` : '';
+    call.hidden = !v;
+    if (key === called) return;
+    called = key; swim.delete(-1); swim.delete(-2);
+    if (v) $('#aqua-caller').textContent = v.rare ? `Rare visitor: ${named(v)}. It stays until ${String(rareToday().hour + 1).padStart(2, '0')}:00.` : `Wild visitor: ${named(v)}.`;
+  }
+  function answer(keep, e) {
+    const v = visitor();
+    if (!v) return;
+    if (keep && count('fish') >= GROUPS.fish.max) return tell(`The tank has room for ${GROUPS.fish.max} fish. Remove one first.`);
+    if (v.rare) tank.met = rareToday().day; else tank.guest = null;
+    const from = swim.get(v.rare ? -2 : -1);
+    let text = `The ${named(v).toLowerCase()} swam away.`;
+    if (keep) { const bonus = welcome(v.kind, v.shadow, 48); if (from) swim.set(tank.next - 1, from); text = `The ${named(v).toLowerCase()} is staying.${bonus}`; }
+    save(); showShelf(); run(); tell(text);
+    if (!e.detail) $('#aqua-groups [aria-pressed=true]').focus();
+  }
+  $('#aqua-keep').onclick = e => answer(true, e);
+  $('#aqua-go').onclick = e => answer(false, e);
+  const place = (i, x, y) => { i.x = Math.min(.97, Math.max(.03, x)); i.y = Math.round(Math.min(12, Math.max(1, y))); };
   function nudge(i, by) { place(i, i.x + by, i.y); glow = { id: i.id, until: t + 15 }; save(); run(); }
 
   function buy(kind) {
     const G = GROUPS[group], s = G.kinds[kind], short = Math.ceil(s.price - tank.bubbles);
     if (count(group) >= G.max) return tell(`The tank has room for ${G.max} ${G.many}. Remove one first.`);
     if (short > 0) return tell(`${s.name} costs ${s.price}. You need ${plural(short, 'more bubble', 'more bubbles')}.`);
-    const i = { id: tank.next++, group, kind, grown: 0, x: 88, y: 5 };
-    if (group !== 'fish') {
+    tank.bubbles -= s.price;
+    let text;
+    if (group === 'fish') {
+      const shadow = Math.random() < SHADOW, bonus = welcome(kind, shadow, 0);
+      text = `${shadow ? `Lucky: a shadow ${s.name.toLowerCase()}. It makes double bubbles.` : `A baby ${s.name.toLowerCase()} moved in. It is fully grown in 3 days.`}${bonus}`;
+    } else {
       // The emptiest of a few random spots.
-      const others = tank.items.filter(o => o.group !== 'fish'), gap = x => Math.min(W, ...others.map(o => Math.abs(o.x - x)));
-      const spots = Array.from({ length: 12 }, () => 12 + Math.random() * (W - 24)).sort((a, b) => gap(b) - gap(a));
-      place(i, spots[0], 2 + Math.random() * 9);
+      const i = { id: tank.next++, group, kind, grown: 0, x: .5, y: 5 }, others = tank.items.filter(o => o.group !== 'fish');
+      const gap = x => Math.min(1, ...others.map(o => Math.abs(o.x - x)));
+      place(i, Array.from({ length: 12 }, () => .07 + Math.random() * .86).sort((a, b) => gap(b) - gap(a))[0], 2 + Math.random() * 9);
       glow = { id: i.id, until: t + 40 };
+      tank.items.push(i);
+      text = `${s.name} added. Drag it to where you want it.`;
     }
-    tank.bubbles -= s.price; tank.items.push(i);
-    save(); numbers(); run();
-    tell(group === 'fish' ? `A baby ${s.name.toLowerCase()} moved in. It is fully grown in 3 days.` : `${s.name} added. Drag it to where you want it.`);
+    save(); numbers(); run(); tell(text);
   }
   function remove(i, e) {
     const at = tank.items.indexOf(i), price = spec(i).price;
     tank.items.splice(at, 1); swim.delete(i.id); tank.bubbles += price;
     save(); showList(); run();
-    tell(`${spec(i).name} removed. You got ${plural(price, 'bubble')} back.`, true);
+    tell(`${named(i)} removed. You got ${plural(price, 'bubble')} back.`, true);
     removed = { i, at, price };
     if (!e.detail) undo.focus();
   }
@@ -340,7 +394,7 @@ export function setupAquarium() {
     const { i, at, price } = removed;
     tank.items.splice(at, 0, i); tank.bubbles = Math.max(0, tank.bubbles - price);
     save(); if (group === 'mine') showList(); run();
-    tell(`${spec(i).name} is back.`); numbers();
+    tell(`${named(i)} is back.`); numbers();
     $('#aqua-groups [aria-pressed=true]').focus();
   };
   document.querySelectorAll('#aqua-groups button').forEach(b => { b.onclick = () => { group = b.dataset.group; showShelf(); }; });
@@ -351,7 +405,7 @@ export function setupAquarium() {
     if (left > 0) return tell(`Your fish are full. Feed them again in ${wait(left)}.`);
     tank.fed = Date.now();
     for (const i of tank.items) if (i.group === 'fish') i.grown += FEED_GROWTH;
-    if (!paused) flakes = Array.from({ length: 6 + count('fish') * 2 }, () => ({ x: 16 + Math.random() * (W - 32), y: TOP + 1 + Math.random() * 4 }));
+    if (!paused) flakes = Array.from({ length: 6 + count('fish') * 2 }, () => ({ x: 24 + Math.random() * (W - 48), y: TOP + 3 + Math.random() * 8 }));
     save(); numbers(); run();
     tell(`Fed. Your fish grew ${FEED_GROWTH} extra hours.`);
   };
@@ -361,24 +415,23 @@ export function setupAquarium() {
 
   /* ----- touching the tank ----- */
   const point = e => { const r = view.getBoundingClientRect(); return { x: (e.clientX - r.x) / r.width * W, y: (e.clientY - r.y) / r.height * H }; };
-  const inside = (p, b, pad = 2) => p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad;
+  const inside = (p, b, pad = 3) => p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad;
   const thingAt = p => {
-    const near = tank.items.filter(i => i.group === 'fish').map(i => ({ i, f: fishAt(i), c: fishArt(i.kind, stage(i)) }))
-      .find(({ f, c }) => inside(p, { x: f.x - c.width / 2, y: f.y - c.height / 2, w: c.width, h: c.height }));
-    return near?.i ?? tank.items.filter(i => i.group !== 'fish' && inside(p, box(i))).sort((a, b) => b.y - a.y)[0];
+    const near = swimmers().reverse().find(i => { const f = fishAt(i), s = shapeOf(i); return inside(p, { x: f.x - s.w / 2, y: f.y - s.h / 2, w: s.w, h: s.h }); });
+    return near ?? tank.items.filter(i => i.group !== 'fish' && inside(p, box(i))).sort((a, b) => b.y - a.y)[0];
   };
   view.addEventListener('pointerdown', e => {
     if (e.button || held) return;
-    const p = point(e), pop = bubbles.findIndex(b => Math.hypot(b.x - p.x, b.y - p.y) < 7);
+    const p = point(e), pop = bubbles.findIndex(b => Math.hypot(b.x - p.x, b.y - p.y) < 11);
     if (pop >= 0) { bubbles.splice(pop, 1); tank.bubbles++; save(); numbers(); return run(); }
     const i = thingAt(p);
     if (!i) return;
-    tell(`${spec(i).name}: ${state(i)}.`);
+    tell(i.guest ? `${named(i)} is only visiting. Keep it and it joins your tank.` : `${named(i)}: ${state(i)}.`);
     if (i.group === 'fish') return;
     held = i;
     view.setPointerCapture(e.pointerId);
-    const dx = i.x - p.x, dy = i.y - p.y;
-    const move = m => { const q = point(m); place(i, q.x + dx, q.y + dy); if (paused) draw(); };
+    const dx = i.x * W - p.x, dy = i.y * 2 - p.y;
+    const move = m => { const q = point(m); place(i, (q.x + dx) / W, (q.y + dy) / 2); if (paused) draw(); };
     view.addEventListener('pointermove', move);
     view.addEventListener('lostpointercapture', () => { view.removeEventListener('pointermove', move); held = null; save(); run(); }, { once: true });
     run();
@@ -397,11 +450,15 @@ export function setupAquarium() {
       if (away >= 1) news.push(`Everything grew while you were away for ${wait(away, Math.floor)}.`);
       if (Math.floor(earned)) news.push(`Your fish made ${plural(Math.floor(earned), 'bubble')}.`);
       if (gift) news.push(`Daily gift: ${gift} bubbles.`);
+      const v = visitor();
+      if (v) news.push(v.rare ? 'A rare visitor is here.' : 'A wild fish came by.');
       tell(news.join(' ') || 'Welcome back.');
     }
     if (!canSave) tell('This browser blocks saving, so this tank will be gone when you close the page.');
   }
-  const refresh = () => { if (group === 'mine') { if (!list.contains(document.activeElement)) showList(); } numbers(); };
+  const refresh = () => {
+    if (group === 'book') showBook();
+    if (group === 'mine') { if (!list.contains(document.activeElement)) showList(); } numbers(); };
   setInterval(() => { if (!open || document.hidden) return; advance(false); save(); refresh(); if (paused && !held) draw(); }, 10000);
   document.addEventListener('visibilitychange', () => {
     if (!open || document.hidden || Date.now() - tank.last < HOUR / 4) return;

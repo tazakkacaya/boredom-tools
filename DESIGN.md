@@ -24,7 +24,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 - Use one ink on paper and no accent color, so controls work on any wallpaper (inferred).
 - Errors are paper text on an ink block, so they stand out without a new color (inferred).
 - Watermark, pen and QR colors belong to the user's file. Do not use them in the interface.
-- The aquarium picture has its own small palettes in `aquarium.js`. They stay inside the tank and its shop pictures; the buttons and text around it are ink on paper.
+- The aquarium uses the same ink and paper and nothing else (owner). Shades are made of dots.
 - The BOREDOMS logo is a black (`--ink`) block with white letters at the bottom left, so it contrasts with every wallpaper (owner). The favicon matches boredoms.id (owner).
 
 ## Type
@@ -71,9 +71,13 @@ Every tool has the same order: title, file or input, options, then a footer with
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
-- It is for relaxing: nothing dies, hunger has no penalty, and removing something gives its full price back with an Undo.
+- It is for relaxing: nothing dies, hunger has no penalty, and removing something gives bubbles back with an Undo.
 - Time is real. Fish take 3 days to grow, plants 5, moss on rocks 10. A return visit adds up to 3 extra hours, feeding adds 2 for fish every 4 hours, and a new day gives 20 bubbles.
-- One tank pixel is always a whole number of screen pixels. Fish and rocks are letter grids with an automatic ink outline; plants are drawn by code so they can grow pixel by pixel.
+- Wild fish come by while you are away, about one every 8 hours, and wait until you answer. A rare one stays for one hour a day, at a time shown in the book.
+- One new fish in 12 is a shadow: the same fish with black and white swapped. It makes double bubbles.
+- `tank-art.js` computes every picture, so a fish can be any size and grows a pixel at a time. Shapes get an ink edge and a paper halo, which keeps them readable on dotted water.
+- One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
+- By night (18:00 to 6:00) the water turns black and plants turn white.
 - The tank is saved in this browser only. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text
