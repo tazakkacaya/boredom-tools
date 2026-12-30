@@ -50,10 +50,11 @@ svg { flex:none; width:1.7rem; height:1.7rem; shape-rendering:crispEdges }
 textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; color:inherit; background:var(--paper); border:var(--line); border-radius:3px; resize:vertical; user-select:text; -webkit-user-select:text }
 /* The tank is drawn in the same ink and paper as the windows. */
 #aquarium { grid-template:auto minmax(0,1fr)/minmax(0,1fr); top:1rem; left:1.5rem; width:min(66rem,100% - 11rem); max-height:calc(100% - 2rem) }
-#aquarium .body { position:relative; display:flex; align-items:stretch; gap:.6rem; padding:1rem 1rem .7rem }
 #aquarium[data-size='2'], #aquarium[data-size='3'] { width:min(78rem,100% - 11rem) } /* leaves the desktop icons free */
-#aqua-frame { flex:none; display:flex; overflow-x:auto; padding:1.5px }
+#aquarium .body { container:tank/inline-size; display:flex; align-items:stretch; gap:.4rem; padding:1rem 1rem .5rem }
+#aqua-frame { display:flex; overflow-x:auto; padding:1.5px }
 #aqua-tank { flex:none; display:block; margin:0 auto; image-rendering:pixelated; outline:var(--line); border-radius:2px; touch-action:pan-x pan-y }
+#aqua-tank:focus-visible { outline:4px solid var(--ink) }
 .ico { flex:none; width:1.5rem; height:1.5rem; shape-rendering:crispEdges }
 .button .ico { margin-right:.5rem }
 .button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
@@ -62,63 +63,89 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .flat[aria-expanded=true], .flat[aria-pressed=true] { background:var(--ink); color:var(--paper) }
 .flat:active { translate:1px 1px }
 .flat[aria-disabled=true] { color:var(--soft) }
-@media (hover:hover) { .flat:not([aria-expanded=true],[aria-pressed=true],[aria-disabled=true]):hover { box-shadow:inset 0 0 0 2px var(--ink) } }
-.aqua-stage { position:relative; display:grid; grid-template-columns:minmax(0,1fr) }
-.aqua-bar, .aqua-tools, .aqua-main, .aqua-nav, .aqua-money, .aqua-call, .aqua-toast { display:flex; align-items:center }
-.aqua-bar { gap:.3rem .8rem }
-.aqua-main { margin-left:auto; gap:.2rem }
+.aqua-bar, .aqua-main, .aqua-money, .aqua-call, .aqua-note, .aqua-page header, .aqua-tray header { display:flex; align-items:center }
+.aqua-bar { gap:.2rem .7rem }
+.aqua-level { gap:.6rem }
+.level { width:4rem; height:.55rem; border:var(--line); border-radius:3px; overflow:hidden }
+.level i { display:block; height:100%; background:currentColor }
 .aqua-money { gap:.35rem }
-.aqua-money strong { font-weight:900; font-size:1.1rem }
-.aqua-toast, .aqua-pick { position:absolute; z-index:1; background:var(--paper); border:var(--line); border-radius:4px }
-.aqua-toast { left:.8rem; top:.8rem; max-width:min(26rem,100% - 1.6rem); gap:.4rem; padding:.1rem .3rem .1rem .8rem; min-height:2.75rem; line-height:1.3; transition:opacity .2s }
-.aqua-toast p { padding:.3rem .5rem .3rem 0 }
-.aqua-toast.gone { opacity:0; visibility:hidden }
-.aqua-pick { left:.8rem; bottom:.8rem; display:flex; align-items:center; gap:.3rem 1rem; padding:.2rem .3rem .2rem .8rem }
-.aqua-pick p { line-height:1.3 }
-.aqua-pick > div:first-child { width:15rem }
-#aqua-name { font-weight:900 }
-.aqua-nav span { white-space:nowrap }
-#aqua-doing, .aqua-panel small, .aqua-panel .soft { color:var(--soft); font-size:.92rem }
-/* Beside the open drawer, not under it. */
-@media (min-width:62.01rem) {
-  #aquarium:has(#aqua-panel:not([hidden])) :is(.aqua-pick,.aqua-toast) { max-width:calc(100% - 22.6rem); flex-wrap:wrap }
+.aqua-money b, .aqua-level b { font-weight:900; white-space:nowrap }
+.aqua-note { flex:1 1 0; min-width:0; min-height:2.75rem; line-height:1.25; font-size:.95rem }
+.aqua-note p { transition:opacity .2s }
+.aqua-note.gone p { opacity:0 }
+.aqua-main { gap:.1rem }
+/* In a narrow window messages get a line of their own. */
+@container tank (max-width:60rem) {
+  .aqua-bar { flex-wrap:wrap }
+  .aqua-note { order:9; flex:1 0 100%; padding:0 .5rem; min-height:1.5rem }
+  .aqua-main { margin-left:auto }
 }
-.aqua-call { gap:.3rem; padding-left:.2rem }
+.aqua-call { gap:.3rem; padding-left:.5rem }
 .aqua-call p { margin-right:auto }
-/* One drawer over the right side of the tank. On small screens it sits under the buttons instead. */
-.aqua-panel { position:absolute; z-index:2; right:1rem; top:1rem; width:min(21rem,100% - 2rem); height:var(--tall,24rem); display:grid; grid-template-rows:auto minmax(0,1fr); background:var(--paper); border:var(--line); border-radius:2px }
-.aqua-panel header { display:flex; align-items:center; padding:.15rem .2rem .15rem .4rem }
-.aqua-panel h3 { flex:1; margin:0; padding-left:.5rem; font:900 1.1rem Nunito,sans-serif; -webkit-text-stroke:0; outline-offset:-3px }
-#aqua-in { overflow:auto; padding:.2rem .9rem .9rem; display:grid; align-content:start; gap:.7rem }
-#aqua-in::-webkit-scrollbar { width:12px }
-.cats { display:flex; flex-wrap:wrap; gap:0 .1rem; margin:0 -.4rem }
-.cats button { min-height:2.75rem; padding:0 .36rem; border:0; background:none; font-size:.96rem; font-weight:800; color:var(--soft) }
+.soft, .aqua-tray small, .aqua-page small { color:var(--soft); font-size:.9rem; font-weight:700 }
+/* The tray opens below the buttons, so it never covers the tank. One row that scrolls sideways. */
+.aqua-tray { border-top:var(--line); min-height:10.4rem }
+.aqua-tray header { gap:.1rem; min-height:2.75rem }
+.aqua-tray header .cats { flex:1; display:flex; overflow-x:auto; scrollbar-width:none }
+.aqua-tray header b { padding:0 .5rem; font-weight:900 }
+.cats button { flex:none; min-height:2.75rem; padding:0 .55rem; border:0; background:none; font-weight:800; color:var(--soft) }
 .cats [aria-pressed=true] { color:var(--ink); text-decoration:underline; text-decoration-thickness:3px; text-underline-offset:5px }
-.tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.3rem }
-.tiles button { display:grid; justify-items:center; align-content:start; gap:.1rem; padding:.3rem .1rem .45rem; border:0; border-radius:4px; background:none; font-size:.92rem; font-weight:800; line-height:1.2 }
-.tiles canvas { width:96px; height:72px; max-width:100%; object-fit:contain; image-rendering:pixelated }
-.rows { list-style:none; margin:0 -.4rem; padding:0 }
-.rows li { display:flex; align-items:center }
-.rows li > button:first-child, .rows > button, .rows label { flex:1; width:100%; min-height:3.2rem; padding:.3rem .4rem; display:flex; align-items:center; gap:.7rem; border:0; border-radius:4px; background:none; text-align:left; line-height:1.25; font-weight:800 }
-.rows span { flex:1; min-width:0 }
-.rows small { display:block; font-weight:700 }
-.rows canvas { flex:none; width:64px; height:48px; object-fit:contain; image-rendering:pixelated }
-.rows [aria-disabled=true] { color:var(--soft) }
-@media (hover:hover) { .tiles button:hover, .rows button:hover, .rows label:hover { box-shadow:inset 0 0 0 2px var(--ink) } }
-.aqua-panel h4 { margin:.3rem 0 0; font-size:.92rem; color:var(--soft) }
-.one { display:grid; gap:.7rem; justify-items:stretch }
-.one > canvas { justify-self:center; max-width:100%; height:auto; image-rendering:pixelated }
-.pickers { display:grid; grid-template-columns:auto 2.75rem 1fr 2.75rem; align-items:center; text-align:center }
-.pickers b { text-align:left; padding-right:.8rem }
+.strip { display:grid; grid-auto-flow:column; grid-auto-columns:7rem; gap:.2rem; overflow-x:auto; padding:2px 2px .5rem; overscroll-behavior-x:contain }
+.strip::-webkit-scrollbar { height:12px }
+.strip.wide { grid-auto-columns:minmax(9rem,1fr) }
+.strip button, .tiles button { display:grid; justify-items:center; align-content:start; gap:.1rem; min-width:0; padding:.3rem .2rem .45rem; border:0; border-radius:4px; background:none; font-size:.92rem; font-weight:800; line-height:1.2; text-align:center }
+.strip canvas, .tiles canvas { width:80px; height:60px; max-width:100%; object-fit:contain; image-rendering:pixelated }
+.strip .ico { width:2.25rem; height:2.25rem; margin:.4rem }
+.strip [aria-disabled=true] { color:var(--soft) }
+.strip [aria-pressed=true] { background:var(--ink); color:var(--paper) }
+.strip [aria-pressed=true] small { color:inherit }
+.one { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1.4rem; padding:.2rem .4rem .5rem }
+.one > canvas { flex:none; image-rendering:pixelated; max-width:12rem; height:auto; max-height:7rem; object-fit:contain }
+.one > div:not(.pickers,.acts) { flex:1 1 17rem; display:grid; gap:.15rem; line-height:1.3 }
+.acts { display:flex; flex-wrap:wrap; align-items:center }
+.pickers { display:grid; grid-template-columns:auto 2.75rem 4.6rem 2.75rem; align-items:center; text-align:center }
+.pickers b { text-align:left; padding-right:.6rem }
 .pickers .flat { padding:0 }
-.level { height:.8rem; border:var(--line); border-radius:3px; overflow:hidden }
-.level i { display:block; height:100%; background:var(--ink) }
+.name-it { width:11rem; min-height:2.2rem; padding:0 .4rem; margin-left:-.4rem; border:0; border-bottom:2px dotted var(--ink); background:none; font-weight:900 }
+.checks { display:flex; flex-wrap:wrap; gap:.3rem 1.6rem; padding:.2rem .4rem .6rem }
+.checks label { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; font-weight:800; line-height:1.2 }
+.checks small { display:block }
+/* Pages for reading take the place of the tank, and use the free height of the screen. */
+.aqua-page { min-height:var(--tall,24rem); max-height:max(var(--tall,24rem),min(40rem,100dvh - 14rem)); display:grid; grid-template-rows:auto minmax(0,1fr); border:var(--line); border-radius:2px }
+.aqua-page header { padding:.15rem .3rem }
+.aqua-page h3 { margin:0; padding:0 .4rem; font:900 1.1rem Nunito,sans-serif; -webkit-text-stroke:0; outline-offset:-3px }
+#aqua-leaf { overflow:auto; padding:.2rem 1rem 1rem; display:grid; align-content:start; gap:.7rem }
+#aqua-leaf h4 { margin:.4rem 0 0; font-size:.95rem }
+.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(7rem,1fr)); gap:.2rem }
+.kind { display:grid; grid-template-columns:auto minmax(0,1fr); gap:1rem 2rem; align-items:start }
+.kind dl { columns:2 18rem; column-gap:2rem }
+.kind dl div { break-inside:avoid }
+.steps { margin:0; padding:0; list-style:none; display:grid; gap:.1rem }
+.steps li { display:grid; grid-template-columns:5.5rem minmax(0,1fr); gap:.6rem; padding:.45rem .5rem; border-radius:4px }
+.steps li.now { box-shadow:inset 0 0 0 2px var(--ink) }
+.steps li.later { color:var(--soft) }
+.boards { display:grid; gap:1.4rem; padding-top:.6rem }
+.board { position:relative; display:flex; align-items:flex-end; justify-content:space-evenly; gap:.5rem }
+.board::after { content:""; position:absolute; inset:auto 0 2.9rem; height:9px; background:var(--paper); border:var(--line); border-radius:2px; box-shadow:0 4px 0 -1px var(--ink) }
+.board button, .board .shut { display:grid; justify-items:center; padding:0; border:0; background:none; font-weight:800; line-height:1.2; text-align:center }
+.board canvas, .board i { display:block; max-width:100%; outline:var(--line); border-radius:2px 2px 0 0 }
+.board i { outline-style:dashed }
+.board span { height:2.9rem; padding-top:.95rem; margin-top:9px; white-space:nowrap }
+.board span small { display:block }
+.board [aria-disabled=true] { cursor:not-allowed; color:var(--soft) }
+.board [aria-disabled=true] canvas { opacity:.35 }
+@media (hover:hover) {
+  .flat:not([aria-expanded=true],[aria-pressed=true],[aria-disabled=true]):hover, .strip button:not([aria-pressed=true]):hover, .tiles button:hover { box-shadow:inset 0 0 0 2px var(--ink) }
+  .board button:not([aria-disabled=true]):hover canvas { outline-width:4px }
+}
 .link { justify-self:start; min-height:2.75rem; padding:0; border:0; background:none; font-weight:800; text-decoration:underline; text-underline-offset:3px }
-.fish-looks { display:flex; gap:.6rem }
-.fish-looks canvas { flex:0 1 auto; min-width:0; max-width:50%; height:auto; image-rendering:pixelated }
-.aqua-panel dl { margin:0; display:grid; gap:.1rem }
-.aqua-panel dt { color:var(--soft); font-size:.92rem }
-.aqua-panel dd { margin:0 0 .55rem }
+.fish-looks { display:grid; grid-template-columns:repeat(2,auto); gap:.4rem; justify-content:start }
+.fish-looks:has(> :only-child) { grid-template-columns:auto }
+.fish-looks figure { display:grid; justify-items:center; text-align:center; font-size:.9rem; line-height:1.2; max-width:10rem }
+.fish-looks canvas { max-width:100%; height:auto; image-rendering:pixelated }
+.aqua-page dl { margin:0; display:grid; gap:.1rem }
+.aqua-page dt { color:var(--soft); font-size:.92rem }
+.aqua-page dd { margin:0 0 .55rem }
 [aria-disabled=true] { cursor:not-allowed }
 .button[aria-disabled=true], .button[aria-disabled=true]:hover { background:var(--paper) !important; color:var(--soft) !important; border-style:dashed; box-shadow:none }
 .dock { position:fixed; right:1.4rem; bottom:1.4rem; z-index:9999; display:grid; gap:.9rem }
@@ -331,13 +358,8 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .tool { position:relative; left:auto; top:auto; width:auto; max-height:none; overflow:visible; translate:none !important; box-shadow:5px 5px 0 var(--ink) }
   .tool .titlebar { cursor:default !important; touch-action:auto !important }
   #aquarium[data-size] { width:auto; max-height:none; top:auto }
-  .aqua-panel { position:static; width:auto; height:auto; border-width:2px 0 0 }
-  #aqua-in { padding-inline:.2rem }
-  .aqua-panel header { padding-left:0 }
-  .aqua-panel h3 { padding-left:.2rem }
-  .tiles { grid-template-columns:repeat(auto-fill,minmax(6.2rem,1fr)) }
-  .aqua-pick { position:static; flex-wrap:wrap; margin-top:.6rem }
-  .aqua-pick > div:first-child { flex:1 1 13rem; width:auto; min-height:2.6rem }
+  .aqua-page { max-height:none; min-height:0 }
+  #aqua-leaf { overflow:visible }
   .app, .shortcuts { z-index:1 }
   .app, .full { position:relative; left:auto; top:auto; width:auto; height:auto; grid-template:auto auto auto/minmax(0,1fr); overflow:visible; translate:none !important; box-shadow:5px 5px 0 var(--ink) }
   .app .titlebar { cursor:default !important; touch-action:auto !important }
@@ -396,11 +418,13 @@ input:disabled { border-style:dashed; color:var(--soft) }
   #clock span { display:none }
   .tool .body { grid-template-columns:minmax(0,1fr) }
     #aquarium .body { padding:.7rem .7rem .5rem }
-  .aqua-bar { flex-wrap:wrap }
-  .aqua-nav { margin-left:auto }
-  .aqua-main { flex:1 0 100%; margin:0; gap:0 }
+  .aqua-money { margin-right:auto }
+  .aqua-main { order:10; flex:1 0 100%; margin:0; gap:0 }
   .aqua-main .flat { flex:1 1 0; min-width:0; flex-direction:column; gap:0; padding:.3rem 0; font-size:.88rem }
-  .aqua-toast { left:.4rem; top:.4rem; max-width:calc(100% - .8rem); font-size:.92rem }
+  .strip:not(.wide) { grid-template-rows:repeat(2,auto); grid-auto-columns:6rem }
+  .strip.wide { grid-auto-columns:9.5rem }
+  .kind { grid-template-columns:minmax(0,1fr) }
+  #aqua-leaf { padding:.2rem .5rem .8rem }
   .tool .foot .save-as { flex:1 0 100% }
   .tool .foot .button { flex:1; padding:.35rem .5rem }
   h1 { font-size:1.2rem }

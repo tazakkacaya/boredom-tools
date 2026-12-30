@@ -71,28 +71,27 @@ Every tool has the same order: title, file or input, options, then a footer with
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
-- Freshwater only (owner): guppies, tetras, corydoras, shrimp, and three rare visitors. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
-- It is for relaxing: nothing dies, hunger has no penalty, and removing something gives bubbles back with an Undo.
-- Time is real. Animals take 3 days to grow, plants 5, moss on decor 10. A return visit adds up to 3 extra hours, feeding adds 2 every 4 hours, and a new day gives 20 bubbles.
-- Stocking is measured in litres (owner). Each animal takes the `room` in `fish-facts.js`, a game value based on adult size, and babies count as adults. A tank starts at 60 litres and can grow to 120, 240 and 450: see `SIZES`. There are up to 10 tanks. They open as the book fills: `OPENS` lists how many kinds each one needs.
-- Animals are happy with enough of their own kind in the same tank, following their real habits, and then make half again as many bubbles.
-- Animals have a character (`TRAITS`) and notice each other, after real behaviour (owner): tetras school and avoid angelfish, corydoras nudge each other, bettas flare at long-tailed guppies, skirt tetras nip long fins, shrimp graze on wood and hide from large fish. Tapping one says what it is doing. Nothing gets hurt.
-- Wild visitors come while you are away, about one every 8 hours, and wait until you answer. A rare one stays for one hour a day, at a time shown in the book.
-- One new animal in 12 is a real color variety, such as an albino, and makes double bubbles (owner: no dark shadows). `VARIETY` in the `art-*.js` files lists them. Ember tetras, Endlers, panda corydoras and Sulawesi shrimp have none.
-- Decor is natural stone and wood (owner: no castle). Every plant and piece comes in 6 shapes and 5 sizes, both free to change at any time (owner). See `SHAPES` and `SCALES`.
-- Five plants float: `FLOATS`. Their roots hang from the surface, and shy fish and bettas rest in their shade.
-- There are six foods (`FOODS`). Feeding is shared by all tanks. The fans of a food grow twice as much from it, bottom food sinks, and flakes are always free, so nobody can run out.
-- By night (18:00 to 6:00) the tank goes dark, and a lamp button appears.
-- Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). See `LOOK` in the `art-*.js` files. The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
-- the `art-*.js` files computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
-- One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
-- Shrimp sizes follow real ones, measured against the 4 cm neon tetra, and their backs are nearly straight (owner).
-- Playtest is a separate free tank that starts with every kind fully grown, where each feeding is a day of growth (owner). Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
-- Grown animals can be released into the river from the Tank panel or their bar, for 12 hours of their bubbles, and 50 extra for the first of a kind (owner). Young ones are given back for what they cost. There are no eggs: new arrivals are babies (owner).
-- The tank comes first and the interface stays quiet (owner: the old one was overwhelming). Under the tank is one row of buttons without boxes. Everything else is in one drawer, closed at the start, with one panel at a time: Feed, Add, Tank, Book, More. The shop shows a picture and a name; the rest is on the page of the item. Put a new control in the drawer, not in the row.
-- Messages float over the water and leave by themselves. The bar of the selected thing shows only what fits that thing.
+- Freshwater only (owner). 50 kinds in 12 families, from guppies to oscars. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
+- Files: `tank-rules.js` holds what exists, prices, levels, water, age and saving, and never touches the page. `tank-scene.js` draws and moves one tank. `aquarium.js` is the window. `art-*.js` compute every picture.
+- It is for relaxing: hunger and neglect never kill, and removing or releasing something can be undone.
+- Growing takes game time: animals 3 days, plants 5, moss 10. Age is real time (owner): a neon tetra lives 5 to 8 years. An animal that reaches old age dies quietly and stays in the book under Remembered. Playtest can skip a week or a year.
+- Levels 1 to 20 (owner) open kinds, tank sizes and places on the shelf. `LEVELS` and `PAY` are tuned for two short visits a day, about 80 days to level 20. Bubbles never buy points, and nothing takes points away.
+- Bigger fish need bigger tanks (owner): `minTank` in `fish-facts.js`. Stocking is in litres, `room` per adult. A tank is 60, 120, 240 or 450 litres, and there are up to 10.
+- The ecosystem is two values shown only as words (owner: simple): water and glass. Fish and food cloud the water, plants clear it, light grows algae, shrimp and plecos graze it. Neglect makes fish slower and gives fewer bubbles, never illness. The numbers in `flow()` are the game's own.
+- Animals have a character (`TRAITS`), notice each other after real behaviour, and use their favorite plants and decor (`loves`) with a special gesture (`HABIT` in `tank-scene.js`), such as bubble nests, piles under wood or digging pits (owner). A small heart shows it.
+- Things to do besides feeding (owner): change water, wipe the glass, trim plants for free cuttings, lead fish with a held finger, which slowly builds trust, a bubble stone, names and photos. Never reward tapping the glass, because it disturbs real fish.
+- Varieties are real ones, and some are close relatives the owner chose, such as the black neon tetra. `VARIETY` holds a list per kind. One new animal in 12 is one, and it makes double bubbles.
+- Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
+- Fill the background like a real aquascape (owner): a pale backdrop far away, tall plants at the back, wood and stone off center, low plants in front, and open water to swim in. Backdrops stay low in contrast, so fish stay clear.
+- Decor is natural stone, wood and simple pots (owner: no castle). Every plant and piece has 6 shapes and 5 sizes, free to change at any time (owner).
+- Nothing covers the tank (owner). Under it is one row: level, bubbles, messages and six buttons. Feed, Care, Add and More open one tray below that row, one at a time. The book and the shelf are for reading and take the place of the tank. Put a new control in a tray, not in the row.
+- The shelf draws all tanks in their real proportions, alive, one redrawn at a time.
 - Controls mix pixel icons and text (owner). Icon buttons have a name for screen readers and a tooltip. Anything that spends or pays bubbles keeps a word or a number. Icons are the `a-` symbols in `index.html`, 16 by 16.
-- The tank is saved in this browser only. `tools.boredoms.id/#tank` opens it directly.
+- Everything done by dragging also works with keys: a ring in the tank moves with the arrows.
+- One tank pixel is always a whole number of screen pixels. Positions are saved as a share of the width.
+- By night (18:00 to 6:00) the tank goes dark, and a lamp button appears. Loaches and plecos wake up.
+- Playtest is a separate free shelf with six finished tanks. Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
+- Tanks are saved in this browser only. `read()` in `tank-rules.js` also loads every older format. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text
 - Text contrast is at least 4.5:1, so it is readable for more people.
