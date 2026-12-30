@@ -74,12 +74,14 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Freshwater only (owner): guppies, tetras, corydoras, shrimp, and three rare visitors. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
 - It is for relaxing: nothing dies, hunger has no penalty, and removing something gives bubbles back with an Undo.
 - Time is real. Animals take 3 days to grow, plants 5, moss on decor 10. A return visit adds up to 3 extra hours, feeding adds 2 every 4 hours, and a new day gives 20 bubbles.
-- A tank holds 12 animals, 10 plants and 6 pieces of decor. There are up to 10 tanks (owner). They open as the book fills: `OPENS` in `aquarium.js` lists how many kinds each one needs.
+- Stocking is measured in litres (owner). Each animal takes the `room` in `fish-facts.js`, a game value based on adult size, and babies count as adults. A tank starts at 60 litres and can grow to 120, 240 and 450: see `SIZES`. There are up to 10 tanks. They open as the book fills: `OPENS` lists how many kinds each one needs.
 - Animals are happy with enough of their own kind in the same tank, following their real habits, and then make half again as many bubbles.
-- Tetras school, corydoras stay low and dash up for air, shrimp walk and hop.
+- Animals have a character (`TRAITS`) and notice each other, after real behaviour (owner): tetras school and avoid angelfish, corydoras nudge each other, bettas flare at long-tailed guppies, skirt tetras nip long fins, shrimp graze on wood and hide from large fish. Tapping one says what it is doing. Nothing gets hurt.
 - Wild visitors come while you are away, about one every 8 hours, and wait until you answer. A rare one stays for one hour a day, at a time shown in the book.
-- One new animal in 12 is a shadow, a dark version that makes double bubbles.
+- One new animal in 12 is a real color variety, such as an albino, and makes double bubbles (owner: no dark shadows). `VARIETY` in `tank-art.js` lists them. Ember tetras, Endlers, panda corydoras and Sulawesi shrimp have none.
+- Decor is natural stone and wood (owner: no castle).
 - By night (18:00 to 6:00) the tank goes dark, and a lamp button appears.
+- There are three fish styles in `STYLES`: Natural, Storybook and Silk. The owner is choosing one. The Style button only shows in the playtest tank.
 - `tank-art.js` computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
 - One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
 - Shrimp sizes follow real ones, measured against the 4 cm neon tetra (owner).

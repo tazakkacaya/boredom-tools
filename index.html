@@ -355,14 +355,16 @@
       <h2 id="aqua-title">Aquarium</h2>
     </header>
     <div class="body">
-      <div id="aqua-frame"><canvas id="aqua-tank" width="352" height="192" role="img" aria-label="Your aquarium"></canvas></div>
+      <div id="aqua-frame" role="group" aria-label="Aquarium view"><canvas id="aqua-tank" width="470" height="256" role="img" aria-label="Your aquarium"></canvas></div>
       <div class="aqua-tanks">
         <button type="button" class="button" id="aqua-prev" aria-label="Previous tank" hidden>←</button>
         <p id="aqua-where"></p>
         <button type="button" class="button" id="aqua-next" aria-label="Next tank" hidden>→</button>
         <button type="button" class="button" id="aqua-lamp" hidden></button>
         <button type="button" class="button" id="aqua-tint"></button>
+        <button type="button" class="button" id="aqua-look" hidden></button>
       </div>
+      <div class="aqua-size"><p id="aqua-full"></p><div class="level" aria-hidden="true"><i id="aqua-level"></i></div><button type="button" class="button" id="aqua-grow" hidden></button></div>
       <div class="aqua-bar">
         <p><strong id="aqua-bubbles"></strong> <span id="aqua-rate"></span></p>
         <span id="aqua-day"></span>
