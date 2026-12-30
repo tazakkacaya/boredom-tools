@@ -71,7 +71,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
-- Freshwater only (owner). 50 kinds in 12 families, from guppies to oscars. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
+- Freshwater only (owner). 51 kinds in 12 families, from guppies to oscars. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
 - Files: `tank-rules.js` holds what exists, prices, levels, water, age and saving, and never touches the page. `tank-scene.js` draws and moves one tank. `aquarium.js` is the window. `art-*.js` compute every picture.
 - It is for relaxing: hunger and neglect never kill, and removing or releasing something can be undone.
 - Growing takes game time: animals 3 days, plants 5, moss 10. Age is real time (owner): a neon tetra lives 5 to 8 years. An animal that reaches old age dies quietly and stays in the book under Remembered. Playtest can skip a week or a year.
@@ -82,6 +82,9 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Plants and decor taken out of a tank go to the backpack, and placing them again is free (owner). Their buttons stand beside them, not in the tray.
 - `tank-family.js` holds breeding and baby plants. A pair starts by itself when its checklist is met (owner). Live young and carried eggs take 3 days, laid eggs 1 to 2, then the parents rest a week. Other fish may eat eggs, never babies. Breeding waits when a tank is full, and each tank can switch it off.
 - Eggs know what they lie on by number, so a piece with eggs cannot be put away or moved to another tank.
+- Babies have their own drawings in `art-babies.js`, made from what real fry look like, with sources in the file (owner). The look lasts until an animal is half grown (`BABY`).
+- Plants are one stored picture that the scene shifts row by row (`swayOf`), so they move in every frame without extra memory.
+- Kissing gouramis lock lips face to face and push. It is a contest, so never show hearts for it.
 - Fish swing their tail sideways, seen as shorter and longer (`swimSide`), and never up and down (owner).
 - Bigger fish need bigger tanks (owner): `minTank` in `fish-facts.js`. Stocking is in litres, `room` per adult. A tank is 60, 120, 240 or 450 litres, and there are up to 10.
 - The ecosystem is two values shown only as words (owner: simple): water and glass. Fish and food cloud the water, plants clear it, light grows algae, shrimp and plecos graze it. Neglect makes fish slower and gives fewer bubbles, never illness. The numbers in `flow()` are the game's own.
@@ -91,9 +94,9 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
 - Fill the background like a real aquascape (owner): a pale backdrop far away, tall plants at the back, wood and stone off center, low plants in front, and open water to swim in. Backdrops stay low in contrast, so fish stay clear.
 - Decor is natural stone, wood and simple pots (owner: no castle). Every plant and piece has 6 shapes and 5 sizes, free to change at any time (owner).
-- Nothing covers the tank for long (owner): only the buttons of a selected piece and a small name label. Under it is one row: level, bubbles, goals or messages, and seven buttons. Feed, Tools, Shop, Backpack and More open one tray below that row, one at a time. The book and the shelf take the place of the tank. The row fades after half a minute of quiet.
+- Nothing covers the tank for long (owner): only the buttons of a selected piece and a small name label. Under it is one row: level, bubbles, goals or messages, and seven buttons. Feed, Tools, Shop, Backpack and More open one tray below that row, one at a time. The book and the shelf take the place of the tank. The row fades after half a minute of quiet. While a tray is open the tank stays pinned in sight, and the tray scrolls under it. Tools and foods wrap in a grid, so nothing hides to the side.
 - The shelf draws all tanks in their real proportions, alive, one redrawn at a time.
-- Controls mix pixel icons and text (owner). Icon buttons have a name for screen readers and a tooltip. Anything that spends or pays bubbles keeps a word or a number. Icons are the `a-` symbols in `index.html`, 16 by 16.
+- Controls mix pixel icons and text (owner). Buttons in the animal card and beside a piece show their name in text, because touch has no tooltip. Anything that spends or pays bubbles keeps a word or a number. Icons are the `a-` symbols in `index.html`, 16 by 16.
 - Everything done by dragging also works with keys: a ring in the tank moves with the arrows.
 - One tank pixel is always a whole number of screen pixels. Positions are saved as a share of the width.
 - From 18:00 the lamp of the tank is on until 23:00, or as long as the player likes. Then it is dark or moonlit. Loaches and plecos wake up.

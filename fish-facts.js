@@ -114,6 +114,8 @@ export const FISH = {
     loves: ['salvinia', 'leaf'] }, // floating plants and tall stems that reach the surface
   // en.wikipedia.org/wiki/Pearl_gourami, SF trichopodus-leerii, life SF (8 or more), GEN (6 to 8), seatech (5 to 8)
   // group 2 is a game choice: SF gives no number and says males are territorial
+  // en.wikipedia.org/wiki/Kissing_gourami, animaldiversity.org (Helostoma temminkii), fishtankadvisor.com for the tank size
+  kisser: { name: 'Kissing gourami', family: 'gourami', price: 5960, day: 300, group: 3, room: 35, minTank: 240, loves: ['boulder', 'lettuce'], life: [5, 7], level: 25, species: 'Helostoma temminckii', from: 'Mainland Southeast Asia, Sumatra, Java and Borneo', size: 'Up to 30 cm in nature, usually 15 to 20 cm in tanks', nature: 'Calm most of the day, and busy grazing algae with its lips.', others: 'Two of them press their open mouths together. It is a contest of strength and not affection.', fact: 'Its lips carry tiny horny teeth, so it can scrape algae from stones and leaves. The pink form was bred by people, and wild ones are green.' },
   pearl: { name: 'Pearl gourami', family: 'gourami', price: 1330, day: 183, group: 2, room: 15, species: 'Trichopodus leerii', from: 'Lowland swamps of Thailand, Malaysia, Sumatra and Borneo', size: 'About 12 cm', nature: 'One of the most peaceful gouramis. Two males may argue over space.', others: 'A gentle neighbor. Rough or rushing fish make it hide.', fact: 'Its species name honors Van Leer, the army doctor who collected it in Palembang, Sumatra.',
     life: [5, 8], minTank: 120, level: 20, zone: 'top',
     loves: ['lettuce', 'frogbit'] }, // the male builds his bubble nest among floating plants

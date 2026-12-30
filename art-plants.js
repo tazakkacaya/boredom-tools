@@ -14,24 +14,24 @@ export const PLANT_SIZE = { grass: [54, 40], moss: [30, 24], kelp: [52, 150], cr
 const CROWN = [u => (1 - u * u * .8) ** .7, u => .32 + .68 * sin(clamp((u + 1.1) / 1.75, 0, 1.1) * PI / 2) ** 1.6, u => max(1 - ((u + .5) / .62) ** 2 * .6, .72 - ((u - .55) / .6) ** 2 * .5, .3), u => max(.28, 1 - abs(u + .1) ** 1.1 * 1.05), u => .3 + .7 * sin(clamp((1.05 - u) / 1.6, 0, 1.15) * PI / 2) ** 2, u => max(.35, .8 + .2 * sin(u * 5 + 1) - max(0, abs(u) - .7) * 1.4)];
 const SPILL = { crinum: 44, bolbitis: 26 }; // extra room for leaves that reach far to the side
 export const FLOATS = new Set(['duck', 'salvinia', 'frogbit', 'redroot', 'lettuce']);
-// room is the way up to the surface, for the lily. phase runs from 0 to 11 and sways the plant.
+// room is the way up to the surface, for the lily. The scene makes it sway.
 // The result of a floating plant has line, the row that sits on the water.
-export function plantShape(kind, { shape = 0, size = 2, grow = 1, phase = 0, room = 180, color = false } = {}) {
+export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, color = false } = {}) {
   const z = SCALES[size], [wide, full] = PLANT_SIZE[kind], tall = max(5, round((full * z || room) * (.12 + .88 * grow))), floats = FLOATS.has(kind);
-  return once(`${kind}/${shape}/${size}/${tall}/${phase}/${grow === 1}/${color}`, () => {
+  return once(`${kind}/${shape}/${size}/${tall}/${grow === 1}/${color}`, () => {
     const g = grid((wide + (SPILL[kind] ?? 0)) * z + 30, tall + 24), cx = g.w / 2, ground = floats ? 13 : g.h - 1, dark = E(1, 'leaf'), stem = E(1, 'green'), k = z ** .6;
     const R = n => mix(shape * 977 + n * 61 + 17), pickN = (n, a, b) => a + floor(R(n) * (b - a + 1));
-    const sway = dy => sin(phase * PI / 6 + dy / 26 + shape * 1.7) * min(6, abs(dy) / 14), dot = (dx, dy, v) => put(g, cx + dx, ground - dy, v);
+    const sway = dy => sin(dy / 26 + shape * 1.7) * min(6, abs(dy) / 14), dot = (dx, dy, v) => put(g, cx + dx, ground - dy, v);
     // A leaf along a curve from (x, y), turned by angle, bending by droop, with a darker vein.
     const leaf = (x, y, angle, len, fat, droop, v, vein = true, wavy = 0) => { let px = x, py = y; for (let i = 0; i <= len; i += .5) { const t = i / len, a = angle - droop * t, w = fat * sin(PI * t ** .75) ** .8 * (1 + wavy * sin(i * 1.3)); px += cos(a) * .5; py += sin(a) * .5; for (let q = -w; q <= w; q += .5) dot(px - sin(a) * q, py + cos(a) * q, v); if (vein && t > .05 && t < .85 && w > 1.2) dot(px, py, darker(v) - (v & 1 ? 0 : 1)); } return [px, py]; };
     const stalk = (x, high, lean, v, thick = 1) => { const at = y => x + lean * y + sway(y); for (let y = 0; y < high; y += .6) for (let q = 0; q < thick; q++) dot(at(y) + q, y, v); return at; };
     const flower = (x, y, petal) => { for (let a = -6; a <= 6; a++) for (let b = -6; b <= 6; b++) { const r = hypot(a, b), q = abs(sin(atan2(b, a) * 2.5)); if (r < 3 + 3.2 * q) dot(x + a, y + b, r < 1.8 ? E(1, 'orange') : r > 5 ? E(2, petal) : E(2, `${petal}+`)); } };
     const pad = (x, y, rx, ry, v) => { for (let a = -rx; a <= rx; a++) for (let b = -ry; b <= ry; b++) if ((a / rx) ** 2 + (b / ry) ** 2 <= 1) dot(x + a, y + b, b < -ry * .3 ? darker(v) : v); };
-    const root = (x, len, v) => { for (let y = 0; y < len; y += .8) dot(x + sin(phase * PI / 6 + y / 6 + x) * min(2.5, y / 7), -y, v); };
+    const root = (x, len, v) => { for (let y = 0; y < len; y += .8) dot(x + sin(y / 6 + x) * min(2.5, y / 7), -y, v); };
     // A few stems of different heights, spread around the middle.
     const stems = (n, gap, low) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * gap * k + (R(i + 20) - .5) * gap * .5, high: tall * (i === floor(R(9) * n) ? 1 : lerp(low, .92, R(i + 30))), lean: (i - (n - 1) / 2) * .05 + (R(i + 40) - .5) * .12, i }));
     // Tools for the bushes. A blade is a leaf with a dark lower edge, so leaves stay apart when they overlap.
-    const crown = CROWN[shape % SHAPES], spread = .45 + .55 * grow, wave = sin(phase * PI / 6 + shape);
+    const crown = CROWN[shape % SHAPES], spread = .45 + .55 * grow, wave = sin(shape);
     const blade = (x, y, angle, len, fat, droop, v, rim, wavy = 0) => { let px = x, py = y; for (let i = 0; i <= len; i += .6) { const t = i / len, a = angle - droop * t, w = fat * sin(PI * min(1, t * .94 + .06) ** .75) ** .8 * (1 + wavy * sin(i * .8)), ca = cos(a), sa = sin(a), low = ca < 0 ? 1 : -1; px += ca * .6; py += sa * .6; for (let q = -w; q <= w; q += .7) dot(px - sa * q, py + ca * q, v); if (w > .9) { dot(px - sa * low * w, py + ca * low * w, rim); if (w > 3) dot(px, py, rim); } } return [px, py]; };
     // Stems in three rows, the back row first and highest. They fan out from a narrower foot.
     const bush = (n, reach, foot = .6) => { const half = max(4, (wide * z / 2 - reach) * spread); return Array.from({ length: n }, (_, i) => { const row = i < n * .44 ? 0 : i < n * .76 ? 1 : 2, u = n < 2 ? 0 : (i * .618 + R(3)) % 1 * 2 - 1, high = max(4, tall * crown(u) * [.97, .8, .58][row] * (.88 + .12 * R(i + 200))), x = u * half; return { i, u, row, high, foot_: (2 + R(i + 280) * (row > 1 ? 7 : 14)) * k, at: y => x * (foot + (1 - foot) * (y / high) ** 1.4) + sway(y) + (R(i + 240) - .5) * 5 * (y / high) }; }); };

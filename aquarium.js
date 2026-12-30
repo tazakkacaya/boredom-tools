@@ -1,5 +1,6 @@
 // The aquarium window: buttons, tray, pages and touch. The rules are in tank-rules.js and the living picture in tank-scene.js.
 import { PASTELS, tone } from './art-core.js';
+import { BABY } from './art-babies.js';
 import { fishLong, fishShape } from './art-fish.js';
 import { plantShape, rockShape } from './art-plants.js';
 import { trophyShape } from './art-trophies.js';
@@ -44,6 +45,7 @@ function picture(shape, { unknown = false, w = 96, h = 72 } = {}) {
 }
 // Large fish shrink a little so they fit.
 const portrait = (kind, look = 0, wide = 92, high = 70, state = 0) => { const draw = L => fishShape(kind, L, 0, R.tank.color, look, state), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
+const young = (kind, look = 0) => fishShape(kind, fishLong(kind) * .5, 0, R.tank.color, look, 3);
 const drawn = (group, kind, o) => (group === 'plant' ? plantShape : rockShape)(kind, { ...o, color: R.tank.color });
 // The largest size that fits the space, so its pixels stay whole.
 function thumb(group, kind, wide = 94, high = 70, shape = 1) {
@@ -140,8 +142,13 @@ export function setupAquarium() {
   hold.onclick = e => { putAway(); if (!e.detail) main.children[0].focus({ preventScroll: true }); };
   goals.onclick = () => { putAway(false); if (page) go(null); open = open === 'goals' ? null : 'goals'; render(); };
   function putAway(draw = true) { tool = null; item = null; st.ring = null; st.mark = null; scene.calm(); view.style.cursor = ''; if (draw) { render(); run(); } }
-  // On a small screen the tank may have moved out of sight.
-  const reveal = () => { if (stage.getBoundingClientRect().top < 0 || main.getBoundingClientRect().top < 120) stage.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); };
+  // While a tray is open the tank stays pinned (see .pin in the CSS). This brings as much of the tray into view as fits below it.
+  function reveal() {
+    if (tray.hidden) return;
+    const box = win.querySelector('.body'), own = box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible', foot = own ? box.getBoundingClientRect().bottom : innerHeight, r = tray.getBoundingClientRect(), s = stage.getBoundingClientRect(), pinned = getComputedStyle(stage).position === 'sticky';
+    const roof = pinned ? (own ? box.getBoundingClientRect().top : 0) + (parseFloat(getComputedStyle(stage).top) || 0) + s.height : 60, by = Math.min(r.bottom + 8 - foot, r.top - roof);
+    if (by > 1 || r.top < roof - 1 && pinned) (own ? box : window).scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' }); else if (!pinned && s.top < 0) stage.scrollIntoView({ block: 'start' });
+  }
   function take(it) { const same = tool && tool.is === it.is && tool.food === it.food; putAway(false); if (!same) tool = it; st.mark = holds('cut') ? new Set(here().filter(trimmable).map(i => i.id)) : null; render(); run(); if (!same) reveal(); return !same; }
   const run = () => { if (!ticking) ticking = requestAnimationFrame(loop); if (paused) scene.draw(); };
   // Twelve pictures a second suits the pixel look and leaves the computer alone.
@@ -176,10 +183,10 @@ export function setupAquarium() {
   }
   function render() {
     const had = tray.contains(document.activeElement);
-    tray.hidden = !open || !!page;
+    tray.hidden = !open || !!page; win.classList.toggle('pin', !tray.hidden);
     if (!tray.hidden) {
-      const from = inner.firstElementChild?.scrollLeft ?? 0, same = inner.dataset.at === `${open}${cat}${toolTab}`, [head, ...body] = TRAYS[open]();
-      top.replaceChildren(...[head].flat(), close()); inner.replaceChildren(...body); inner.dataset.at = `${open}${cat}${toolTab}`;
+      const from = inner.firstElementChild?.scrollLeft ?? 0, at = `${open}/${cat}/${toolTab}/${item?.kind ?? ''}/${open === 'pick' ? st.pick : ''}`, same = inner.dataset.at === at, [head, ...body] = TRAYS[open]();
+      top.replaceChildren(...[head].flat(), close()); inner.replaceChildren(...body); inner.dataset.at = at; if (!same) setTimeout(reveal);
       if (same && inner.firstElementChild) inner.firstElementChild.scrollLeft = from;
     }
     if (had && !tray.contains(document.activeElement)) win.focus({ preventScroll: true }); // keys keep working after a tile is gone
@@ -198,19 +205,20 @@ export function setupAquarium() {
     const to = b.dataset.open; if (item || to !== 'tools' && to !== 'feed') putAway(false); st.pick = null; before = null; moving = null;
     if (to === 'book' || to === 'shelf') return go(page === to ? null : to);
     const was = page ? null : open; if (page) go(null); open = was === to ? null : to; toolTab = 'care'; render(); run();
-    if (open && tray.getBoundingClientRect().bottom > innerHeight) tray.scrollIntoView({ block: 'end', behavior: calm.matches ? 'auto' : 'smooth' });
   };
+  // A grid shows everything at once and wraps on a phone.
+  const all_ = (tiles, more = '') => { const s = make('div', '', `strip all ${more}`); s.append(...tiles); return s; };
   const strip = (tiles, wide) => { const s = make('div', '', `strip${wide ? ' wide' : ''}`); s.append(...tiles); return s; };
 
   const FEED_LEFT = () => R.FEED_EVERY - (Date.now() - T().fed) / HOUR, due = () => TEST ? Date.now() - T().fed > 2500 : FEED_LEFT() <= 0;
   function feedTray() {
     const full = !TEST && !due();
     return [[make('b', 'Feed'), make('p', full ? `Everyone is full. The next meal is in ${wait(FEED_LEFT())}. A pinch for fun is free.` : 'Take a food and tap the water. The first pinch feeds all your tanks.', 'soft cats')],
-      strip(Object.entries(FOODS).map(([key, f]) => {
+      all_(Object.entries(FOODS).map(([key, f]) => {
         const fans = f.fans.map(k => FAMILIES[k] ?? FISH[k].name).map((n, k) => k ? plain(n) : n), b = button(() => { if (take({ is: 'food', food: key })) hint('Tap the water to feed.'); refocus(`[data-kind=${key}]`); }, '', foodPicture(key), make('span', f.name), small(fans.length ? `Loved by ${listed(fans.map(plain))}` : 'Everyone eats them'));
         if (!TEST) b.append(small(cost(f.price)));
         b.dataset.kind = key; b.setAttribute('aria-pressed', holds('food') && tool.food === key); return b;
-      }), true)];
+      }))];
   }
   const refocus = where => inner.querySelector(where)?.focus({ preventScroll: true }), hint = text => tell(text);
   // The first pinch is the meal: it is paid once and counts for every tank. After that a pinch is only for fun.
@@ -262,19 +270,20 @@ export function setupAquarium() {
     const q = pool(), up = SIZES[T().sizes[T().at] + 1], cuts = all.filter(trimmable), soon = 20 - (Date.now() - q.changed) / HOUR;
     const tile = (act, pic, name, text, ok = true, on = null) => { const b = can(button(act, '', icon(pic), make('span', name), small(text)), ok); b.dataset.tool = pic; if (on !== null) b.setAttribute('aria-pressed', on); return b; };
     const hold_ = (is, text) => () => { if (take({ is })) hint(text); refocus(`[data-tool=${is}]`); };
-    return [head, strip([
-      tile(() => freshen(), 'care', 'Change water', soon > 0 && !TEST ? `Again in ${wait(soon)}` : `Water is ${R.word(R.WATER, q.w)}`, soon <= 0 || TEST),
+    const turn = (key, name, words) => { const l = make('label'), box = make('input'), w = make('span', name); box.type = 'checkbox'; box.checked = T()[key][T().at]; box.dataset.tool = key; box.onchange = () => { T()[key][T().at] = box.checked; R.save(); render(); top.querySelector(`[data-tool=${key}]`).focus({ preventScroll: true }); tell(words[box.checked ? 0 : 1]); }; l.append(box, w); return l; };
+    const turns = make('div', '', 'checks'); turns.append(turn('breeding', 'Breeding', ['Breeding is on in this tank. Ready pairs start by themselves.', 'Breeding is off in this tank. Eggs that are there still hatch.']), turn('spread', 'Baby plants', ['Grown plants make a small one beside them about once a week, until the tank is full.', 'Plants in this tank stop making small ones.']));
+    // What you hold comes first, then jobs that are done at once. Switches stand apart in their own row.
+    return [[head, turns], all_([
       tile(hold_('sponge', q.a < 26 ? 'The glass is clean already.' : 'Drag over the green patches.'), 'sponge', 'Sponge', `Glass is ${R.word(R.GLASS, q.a)}`, true, holds('sponge')),
       ...holds('sponge') && q.a >= 26 ? [tile(() => cleaned(), 'sponge', 'Wipe it all', 'Without dragging')] : [],
       tile(hold_('cut', cuts.length ? 'Tap a marked plant to trim it.' : 'No plant is ready yet. Grown plants can be trimmed every 3 days.'), 'cut', 'Scissors', cuts.length ? `${plural(cuts.length, 'plant')} ready` : 'Nothing to trim', true, holds('cut')),
       ...holds('cut') && cuts.length > 1 ? [tile(() => { trim(cuts); }, 'cut', `Trim all ${cuts.length}`, 'In this tank')] : [],
       tile(hold_('hand', 'Hold it on the water and move slowly. Fish come and follow. Arrow keys work too.'), 'hand', 'Calling hand', 'Fish follow it', true, holds('hand')),
+      tile(() => freshen(), 'care', 'Change water', soon > 0 && !TEST ? `Again in ${wait(soon)}` : `Water is ${R.word(R.WATER, q.w)}`, soon <= 0 || TEST),
       tile(() => { scene.air(scene.W * (.2 + Math.random() * .6)); run(); reached('stone'); tell('Bubbles are rising from the floor. Playful fish swim through them.'); }, 'bubble', 'Bubble stone', 'For playing'),
-      tile(() => { const t = T(), on = t.breeding[t.at] = !t.breeding[t.at]; R.save(); render(); refocus('[data-tool=heart]'); tell(on ? 'Breeding is on in this tank. Ready pairs start by themselves.' : 'Breeding is off in this tank. Eggs that are there still hatch.'); }, 'heart', 'Breeding', T().breeding[T().at] ? 'On in this tank' : 'Off in this tank'),
-      tile(() => { const t = T(), on = t.spread[t.at] = !t.spread[t.at]; R.save(); render(); refocus('[data-tool=plant]'); tell(on ? 'Grown plants make a small one beside them about once a week, until the tank is full.' : 'Plants in this tank stop making small ones.'); }, 'plant', 'Baby plants', T().spread[T().at] ? 'On in this tank' : 'Off in this tank'),
       tile(() => photo(), 'photo', 'Take a photo', 'Saves a picture'),
       up ? tile(() => enlarge(), 'grow', unlocked(up) ? `Grow to ${up.litres} litres` : `${size().litres} litre tank`, unlocked(up) ? `${R.used()} of ${size().litres} L used${TEST ? '' : `, ${up.price.toLocaleString('en')}`}` : `Bigger at level ${up.level}`, unlocked(up) && (TEST || T().bubbles >= up.price)) : tile(() => tell(`This is the largest tank. ${R.used()} of ${size().litres} litres are used.`), 'grow', '450 litre tank', `${R.used()} L used`),
-    ], true)];
+    ], 'tools')];
   }
   function freshen() {
     const q = pool();
@@ -328,8 +337,9 @@ export function setupAquarium() {
       if (group === 'fish' && !R.bigEnough(k)) b.append(small(`Needs ${s.minTank} litres`)); else if (!TEST) b.append(small(cost(s.price)));
       b.dataset.kind = k; return b;
     });
-    for (const k of next_) { const s = kindsOf(group)[k]; tiles.push(can(button(() => tell(`This opens at level ${s.level}. You are at level ${level()}.`), '', look ? picture({ w: 1, h: 1, d: [0] }) : picture(thumb(group, k), { unknown: true }), make('span', `Level ${s.level}`)), false)); }
-    return [tabs(Object.fromEntries(Object.entries(SHOP).map(([k, [n]]) => [k, n])), cat, k => { cat = k; }), strip(tiles, look)];
+    for (const k of next_) { const s = kindsOf(group)[k]; tiles.push(can(button(() => tell(`This opens at level ${s.level}. You are at level ${level()}.`), '', look || group === 'scene' ? Object.assign(lookPicture(group, k), { className: 'look locked' }) : picture(thumb(group, k), { unknown: true }), make('span', `Level ${s.level}`)), false)); }
+    const free = look || group === 'scene' ? null : roomFor(group);
+    return [[tabs(Object.fromEntries(Object.entries(SHOP).map(([k, [n]]) => [k, n])), cat, k => { cat = k; }), ...free ? [free] : []], strip(tiles, look)];
   }
   // Themes, floors and lights are paid once. A theme sets the water, floor, light and backdrop together.
   function dress(group, k) {
@@ -389,10 +399,16 @@ export function setupAquarium() {
     tell(`${spec(i).name} is in your backpack.`, true); removed = () => { t.bag.splice(t.bag.indexOf(kept), 1); t.items.splice(at, 0, i); return `${spec(i).name} is back in the tank.`; }; if (!e.detail) undo.focus({ preventScroll: true });
   }
 
+  // How full this tank is, in litres for animals and in pieces for the rest.
+  function roomFor(group) {
+    const fish = group === 'fish', now = fish ? R.used() : count(group), most = fish ? size().litres : size()[group], el = make('p', '', 'room soft'), meter = make('span', '', 'level'), fill = make('i');
+    meter.setAttribute('aria-hidden', 'true'); fill.style.width = `${Math.min(100, now / most * 100)}%`; meter.append(fill); el.append(meter, `${now} of ${most} ${fish ? 'litres' : group === 'plant' ? 'plants' : 'pieces'}`); return el;
+  }
+
   // One thing from the shop: what it is, its shape and size, and one button. Plants and decor can also be placed by tapping the tank.
   function itemTray() {
     const { group, kind: k } = item, s = kindsOf(group)[k], one = make('div', '', 'one'), text = make('div'), free = item.from !== 'shop';
-    const head = [label(button(() => { item = null; render(); inner.querySelector(`[data-kind=${k}]`)?.focus({ preventScroll: true }); }, 'flat', icon('prev')), item.from === 'shop' ? 'Back to the shop' : 'Back to the backpack'), make('b', s.name), make('span', '', 'cats')];
+    const head = [label(button(() => { item = null; render(); inner.querySelector(`[data-kind=${k}]`)?.focus({ preventScroll: true }); }, 'flat', icon('prev')), item.from === 'shop' ? 'Back to the shop' : 'Back to the backpack'), make('b', s.name), make('span', '', 'cats'), roomFor(group)];
     if (group === 'fish') {
       one.append(picture(portrait(k, 0, 170, 104), { w: 170, h: 108 }));
       text.append(make('p', `${s.size}. ${s.group === 1 ? 'Wants to be the only one of its kind.' : `Happy in a group of ${s.group}.`}`), make('p', `Takes ${plural(s.room, 'litre')}${s.minTank > 60 ? `, in a tank of ${s.minTank} litres or more` : ''}. Lives ${s.life[0]} to ${s.life[1]} years, in real time.`, 'soft'), make('p', `Loves ${listed(s.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name)))}.`, 'soft'));
@@ -467,7 +483,7 @@ export function setupAquarium() {
     near.hidden = !on; if (!on) { beside_ = ''; return; }
     const key = `${i.id}/${i.size}/${i.y >= 6}/${trimmable(i)}`;
     if (key !== beside_) {
-      const change = act => () => { const o = chosen(); if (!o) return; const n = [...near.children].indexOf(document.activeElement); act(o); R.save(); beside(); near.children[Math.max(0, n)]?.focus({ preventScroll: true }); run(); }, b = (name, words, act, ok = true) => can(label(button(act, 'flat', icon(name)), words), ok);
+      const change = act => () => { const o = chosen(); if (!o) return; const n = [...near.children].indexOf(document.activeElement); act(o); R.save(); beside(); near.children[Math.max(0, n)]?.focus({ preventScroll: true }); run(); }, b = (name, words, act, ok = true) => can(label(button(act, 'flat', icon(name), make('span', { minus: 'Smaller', plus: 'Larger', shape: 'Shape', behind: 'Behind', front: 'Front', cut: 'Trim', bag: 'Pack', more: 'Info' }[name])), words), ok);
       beside_ = key;
       near.setAttribute('aria-label', `${named(i)}: change it, or move it with the arrow keys`);
       near.replaceChildren(b('minus', 'Smaller', change(o => { o.size = Math.max(0, o.size - 1); }), i.size > 0), b('plus', 'Larger', change(o => { o.size = Math.min(SCALES.length - 1, o.size + 1); }), i.size < SCALES.length - 1), b('shape', 'Next shape', change(o => { o.shape = (o.shape + 1) % SHAPES; })),
@@ -475,7 +491,7 @@ export function setupAquarium() {
         b('bag', 'Put it in your backpack', e => stash(chosen(), e)), b('more', 'More about it', () => { before = open; open = 'pick'; render(); top.querySelector('button')?.focus({ preventScroll: true }); }));
     }
     // Above the piece where there is room, otherwise below its top.
-    const z = view.clientWidth / scene.W, box = scene.box(i), wide = near.offsetWidth, x = view.offsetLeft - frame.scrollLeft + (box.x + box.w / 2) * z - wide / 2, y = box.y * z - near.offsetHeight - 8;
+    const z = view.clientWidth / scene.W, box = scene.box(i), wide = near.offsetWidth, x = view.offsetLeft - frame.scrollLeft + (box.x + box.w / 2) * z - wide / 2, y = view.offsetTop + box.y * z - near.offsetHeight - 8;
     near.style.left = `${Math.max(4, Math.min(frame.clientWidth - wide - 4, x))}px`; near.style.top = `${Math.max(4, y)}px`;
   }
   frame.addEventListener('scroll', () => { if (!near.hidden) beside(); tip.hidden = true; });
@@ -487,28 +503,28 @@ export function setupAquarium() {
     const box = make('div', '', 'family'), now = F.status(i), ways = F.wayOf(i.kind);
     box.append(make('b', 'Family'));
     if (now) box.append(make('p', now)); if (!ways || i.carry || F.eggsOf(i)) return box;
-    const list = make('ul'); for (const [text, ok] of F.needs(i.kind, i.tank)) { const li = make('li', '', ok ? 'done' : ''); li.append(icon(ok ? 'tick' : 'box'), make('span', text)); li.setAttribute('aria-label', `${text}: ${ok ? 'yes' : 'not yet'}`); list.append(li); } box.append(list); return box;
+    const list = make('ul'), all = F.needs(i.kind, i.tank); if (all.every(n => n[1])) return box; for (const [text, ok] of all) { const li = make('li', '', ok ? 'done' : ''); li.append(icon(ok ? 'tick' : 'box'), make('span', text)); li.setAttribute('aria-label', `${text}: ${ok ? 'yes' : 'not yet'}`); list.append(li); } box.append(list); return box;
   }
   function pickTray() {
     const i = chosen(), one = make('div', '', 'one'), text = make('div'), acts = make('div', '', 'acts');
     if (!i) { open = before; before = null; return open ? TRAYS[open]() : ['', '']; }
-    const change = act => () => { const o = chosen(); if (!o) return; act(o); R.save(); const at = [...acts.children].indexOf(document.activeElement); render(); inner.querySelector('.acts').children[at]?.focus({ preventScroll: true }); run(); };
+    const change = act => () => { const o = chosen(); if (!o) return; act(o); R.save(); const at = [...acts.children].indexOf(document.activeElement); render(); tray.querySelector('.acts').children[at]?.focus({ preventScroll: true }); run(); };
     const tool_ = (name, words, act, more) => label(button(act, 'flat', icon(name), ...more ? [more] : []), words);
     if (i.group === 'fish') {
       const grown = part(i) === 1, same = here().filter(o => o.kind === i.kind && part(o) === 1), name = make('input', '', 'name-it'), fav = R.favorites(i), s = FISH[i.kind];
       name.value = i.called ?? ''; name.placeholder = 'Give it a name'; name.maxLength = 16; name.setAttribute('aria-label', 'Its name'); name.onchange = () => { i.called = name.value.trim(); if (!i.called) delete i.called; R.save(); }; name.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') name.blur(); };
       const doing = make('p'); doing.id = 'aqua-doing';
-      text.append(doing, make('p', `${needs(i)}. Makes about ${plural(Math.round(R.makes(i) * 24), 'bubble')} a day.`), make('p', `${R.age(i) * 365 < 1 ? 'New today' : `${years(i)} old`}, ${grown ? R.old(i) ? 'an old fish' : 'grown' : `${Math.floor(part(i) * 100)}% grown`}. ${s.name.includes('shrimp') ? 'They' : 'This kind can'} live ${s.life[0]} to ${s.life[1]} years.`, 'soft'), make('p', fav.length ? `Loves the ${listed([...new Set(fav.map(o => plain(spec(o).name)))])} here.` : `Would love ${listed(s.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name)))}.`, 'soft'));
-      one.append(picture(portrait(i.kind, i.special, 120, 90, i.carry ? 1 : 0), { w: 120, h: 92 }), text, family(i));
-      acts.append(tool_('next', 'Next animal', () => { const looks = new Set(), stops = here().filter(o => o.group === 'fish' && !looks.has(named(o)) && looks.add(named(o))); choose(stops[(stops.findIndex(o => named(o) === named(i)) + 1) % stops.length], true); [...inner.querySelector('.acts').children][0].focus({ preventScroll: true }); }), tool_('book', 'Facts', () => read(i.kind)));
-      if (TEST) acts.append(tool_('mood', `Personality: ${TRAITS[i.trait][0]}. Try the next one`, change(o => { o.trait = (o.trait + 1) % TRAITS.length; scene.fishAt(o).gx = 0; })));
-      if (R.opened() > 1) acts.append(tool_('move', 'Move to another tank', () => { moving = i; go('shelf'); }));
+      text.append(doing, make('p', `${needs(i)}.`), make('p', `${R.age(i) * 365 < 1 ? 'New today' : `${years(i)} old`}, ${grown ? R.old(i) ? 'an old fish' : 'grown' : `${Math.floor(part(i) * 100)}% grown`}. Makes about ${plural(Math.round(R.makes(i) * 24), 'bubble')} a day.`, 'soft'), make('p', fav.length ? `Loves the ${listed([...new Set(fav.map(o => plain(spec(o).name)))])} here.` : `Would love ${listed(s.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name)))}.`, 'soft'));
+      one.append(picture(part(i) < BABY ? young(i.kind, i.special) : portrait(i.kind, i.special, 120, 90, i.carry ? 1 : 0), { w: 120, h: 92 }), text, family(i));
+      acts.append(tool_('next', 'Next animal', () => { const looks = new Set(), stops = here().filter(o => o.group === 'fish' && !looks.has(named(o)) && looks.add(named(o))); choose(stops[(stops.findIndex(o => named(o) === named(i)) + 1) % stops.length], true); tray.querySelector('.acts').children[0].focus({ preventScroll: true }); }, 'Next'), tool_('book', 'Facts', () => read(i.kind), 'Facts'));
+      if (TEST) acts.append(tool_('mood', `Personality: ${TRAITS[i.trait][0]}. Try the next one`, change(o => { o.trait = (o.trait + 1) % TRAITS.length; scene.fishAt(o).gx = 0; }), 'Mood'));
+      if (R.opened() > 1) acts.append(tool_('move', 'Move to another tank', () => { moving = i; go('shelf'); }, 'Move'));
       if (grown) acts.append(tool_('river', `Release it into the river for ${plural(reward(i), 'bubble')}`, e => release([i], e), `Release, +${reward(i)}`)); else acts.append(tool_('back', TEST ? 'Remove it' : i.wild || i.bred ? 'Let it go' : `Give it back for ${plural(s.price, 'bubble')}`, e => remove(i, e), i.wild || i.bred ? 'Let go' : 'Give back'));
       if (grown && same.length > 1) acts.append(button(e => release(same, e), 'flat', `All ${same.length}, +${same.reduce((sum, o) => sum + reward(o), 0)}`));
-      one.append(acts); const trust = make('span', hearts(i), 'soft'); label(trust, `Trust: ${Math.floor(i.trust / 3)} of 4 hearts. Let it follow your finger to grow it`); trust.setAttribute('role', 'img');
+      const trust = make('span', hearts(i), 'soft trust'); label(trust, `Trust: ${Math.floor(i.trust / 3)} of 4 hearts. Let it follow your finger to grow it`); trust.setAttribute('role', 'img');
       setTimeout(watch);
       const sex = make('span', i.sex ? '♀' : '♂', 'sex'); label(sex, i.sex ? 'Female' : 'Male'); sex.setAttribute('role', 'img');
-      return [[make('b', named(i)), sex, name, trust, make('span', '', 'cats')], one];
+      return [[make('b', named(i)), sex, name, trust, acts], one];
     }
     one.append(picture(drawn(i.group, i.kind, { shape: i.shape, size: i.size, moss: part(i), grow: part(i), room: 120 }), { w: 140, h: 96 }), text);
     const fans = Object.values(FISH).filter(f => f.loves.includes(i.kind)).slice(0, 4).map(f => plain(f.name));
@@ -663,6 +679,7 @@ export function setupAquarium() {
   function kindPage() {
     const f = FISH[kind], known = T().book[kind] ?? 0, box = make('div', '', 'kind'), looks = make('div', '', 'fish-looks'), list = make('dl'), add = (term, text) => { const d = make('div'); d.append(make('dt', term), make('dd', text)); list.append(d); };
     for (let n = 0; n <= R.looksOf(kind); n++) { const has = known & 2 ** n, fig = make('figure'); fig.append(picture(portrait(kind, n, 140, 104), { unknown: !has, w: 144, h: 108 }), make('figcaption', has ? n ? R.nameOf(kind, n) : f.name : 'Not found yet')); looks.append(fig); }
+    if (known) { const fig = make('figure'); fig.append(picture(young(kind), { w: 144, h: 108 }), make('figcaption', 'As a baby')); looks.append(fig); }
     if (known) {
       const fav = Object.entries(FOODS).filter(([k]) => R.loves(kind, k)).map(([, v], k) => k ? v.name.toLowerCase() : v.name);
       add('Species', f.species); add('Comes from', f.from); add('Size', f.size); add('Lives', `${f.life[0]} to ${f.life[1]} years, in real time here too`); add('Personality', f.nature); add('With others', f.others); add('Favorite things', upper(listed(f.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name))))); if (fav.length) add('Favorite food', listed(fav)); add('Good to know', f.fact); add('Family', F.wayOf(kind) ? `${{ pregnant: 'The mother gives birth to live young.', 'carrying eggs': 'The mother carries the eggs under her tail.', 'keeping eggs in her mouth': 'The mother keeps the eggs in her mouth until they can swim.' }[F.WAY_WORDS(kind).carry] ?? { dad: 'The father guards the eggs.', both: 'Both parents guard the eggs.' }[F.WAY_WORDS(kind).guard] ?? 'The eggs are left alone, so others may eat them.'} Needs: ${plain(F.WAY_WORDS(kind).need)}.${T().kin[kind] ? ' You have bred it.' : ''}` : F.WHY_NOT[kind]);
@@ -711,6 +728,8 @@ export function setupAquarium() {
   // Touch: while something is held, the page must not scroll.
   view.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; const p = point(e.touches[0]), i = !tool && !item && under(p); if (holds('sponge') || holds('hand') || i && i.group !== 'fish') e.preventDefault(); }, { passive: false });
   view.addEventListener('touchmove', e => { if (holding) e.preventDefault(); }, { passive: false });
+  // The tray opens under the finger. Without this the same tap would also press what appears there.
+  view.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   view.addEventListener('contextmenu', e => { if (holding || e.pointerType === 'touch') e.preventDefault(); });
   // Pointing at an animal shows its name and what it needs.
   const CURSOR = { food: 'copy', cut: 'crosshair', sponge: 'cell', hand: 'grab' };

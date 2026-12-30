@@ -82,8 +82,13 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 @media (prefers-reduced-motion:reduce) { .aqua-bar, .aqua-note p { transition:none } }
 .aqua-stage { position:relative; scroll-margin-top:4rem }
 .aqua-near, .aqua-tip { position:absolute; background:var(--paper); border:var(--line); border-radius:4px }
-.aqua-near { display:flex; box-shadow:3px 3px 0 var(--ink) }
-.aqua-near .flat { padding:0 }
+.aqua-tray header .acts { flex:1; flex-wrap:nowrap; justify-content:flex-end; white-space:nowrap }
+@container tank (max-width:62rem) { .aqua-tray header:has(.acts,.room,.checks) { flex-wrap:wrap } .aqua-tray header .checks { order:9; flex:1 0 100% } .aqua-tray header .acts { order:9; flex:1 0 100%; flex-wrap:wrap; justify-content:flex-start } }
+@container tank (max-width:40rem) { .aqua-tray header .room { order:9; flex:1 0 100%; padding-bottom:.3rem } .aqua-tray header:not(:has(.cats button,p.cats)) b { flex:1 } .aqua-tray header .name-it { flex:1 1 4.5rem } .aqua-tray header .trust { order:8; flex:1 0 100%; padding:0 .5rem } }
+.aqua-near { display:flex; flex-wrap:wrap; max-width:calc(100% - 8px); width:max-content; box-shadow:3px 3px 0 var(--ink); z-index:1 }
+.aqua-near .flat { flex-direction:column; gap:0; min-width:3.4rem; padding:.2rem .15rem .3rem; font-size:.8rem; line-height:1.1 }
+/* While a tray is open the tank stays in sight, because the next step is often to tap it. */
+@media (min-height:34rem) { .pin .aqua-stage { position:sticky; top:-1rem; z-index:2; background:var(--paper); margin:-1rem 0 0; padding:1rem 0 .3rem } }
 .aqua-tip { display:grid; max-width:15rem; padding:.25rem .55rem; line-height:1.25; pointer-events:none }
 .aqua-near[hidden], .aqua-tip[hidden] { display:none }
 .aqua-tip small { color:var(--soft); font-weight:700 }
@@ -133,6 +138,11 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .strip { display:grid; grid-auto-flow:column; grid-auto-columns:7rem; gap:.2rem; overflow-x:auto; padding:2px 2px .5rem; overscroll-behavior-x:contain }
 .strip::-webkit-scrollbar { height:12px }
 .strip.wide { grid-auto-columns:minmax(9rem,1fr) }
+.strip.all { grid-auto-flow:row; grid-template-columns:repeat(auto-fit,minmax(7.4rem,1fr)); overflow:visible }
+@container tank (max-width:40rem) { .strip.tools { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+.aqua-tray header .checks { padding:0 .4rem; flex-wrap:nowrap }
+.room { display:flex; align-items:center; gap:.5rem; white-space:nowrap; padding:0 .5rem }
+.look.locked { filter:grayscale(1) contrast(.75) }
 .strip button, .tiles button { display:grid; justify-items:center; align-content:start; gap:.1rem; min-width:0; padding:.3rem .2rem .45rem; border:0; border-radius:4px; background:none; font-size:.92rem; font-weight:800; line-height:1.2; text-align:center }
 .strip canvas, .tiles canvas { width:80px; height:60px; max-width:100%; object-fit:contain; image-rendering:pixelated }
 .strip .ico { width:2.25rem; height:2.25rem; margin:.4rem }
@@ -146,7 +156,7 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .pickers { display:grid; grid-template-columns:auto 2.75rem 4.6rem 2.75rem; align-items:center; text-align:center }
 .pickers b { text-align:left; padding-right:.6rem }
 .pickers .flat { padding:0 }
-.name-it { width:11rem; min-height:2.2rem; padding:0 .4rem; margin-left:-.4rem; border:0; border-bottom:2px dotted var(--ink); background:none; font-weight:900 }
+.name-it { flex:0 1 11rem; width:11rem; min-width:0; min-height:2.2rem; padding:0 .4rem; margin-left:-.4rem; border:0; border-bottom:2px dotted var(--ink); background:none; font-weight:900 }
 .checks { display:flex; flex-wrap:wrap; gap:.3rem 1.6rem; padding:.2rem .4rem .6rem }
 .checks label { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; font-weight:800; line-height:1.2 }
 .checks small { display:block }
@@ -399,6 +409,7 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .tool .titlebar { cursor:default !important; touch-action:auto !important }
   #aquarium[data-size] { width:auto; max-height:none; top:auto; left:auto }
   .aqua-page { max-height:none; min-height:0 }
+  .pin .aqua-stage { top:var(--bar); margin-top:0; padding-top:.3rem }
   #aqua-leaf { overflow:visible }
   .app, .shortcuts { z-index:1 }
   .app, .full { position:relative; left:auto; top:auto; width:auto; height:auto; grid-template:auto auto auto/minmax(0,1fr); overflow:visible; translate:none !important; box-shadow:5px 5px 0 var(--ink) }

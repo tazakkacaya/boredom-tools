@@ -20,7 +20,7 @@ const WAYS = {
 const BREEDS = Object.fromEntries(Object.entries({
   live: ['guppy', 'cobra', 'koi', 'endler', 'molly', 'blackmolly', 'platy'], shrimp: ['cherry', 'blue', 'crystal'], lava: ['matano'], mouth: ['yellowlab'],
   scatter: ['neon', 'cardinal', 'ember', 'rummy', 'emperor', 'zebra', 'galaxy', 'giant', 'chili', 'scissor'], under: ['harlequin'], bush: ['goldfish', 'fantail', 'oranda'], glass: ['bronze', 'panda', 'pygmy', 'sterbai', 'julii'],
-  nest: ['betta', 'dwarfg', 'honey', 'pearl'], upright: ['angel', 'discus'], slab: ['ram', 'oscar'], cave: ['krib', 'convict'], den: ['bristle', 'l46'], float: ['kuhli'],
+  nest: ['betta', 'dwarfg', 'honey', 'pearl'], upright: ['angel', 'discus'], slab: ['ram', 'oscar'], cave: ['krib', 'convict'], den: ['bristle', 'l46'], float: ['kuhli', 'kisser'],
 }).flatMap(([way, kinds]) => kinds.map(k => [k, way])));
 export const wayOf = kind => BREEDS[kind], breeders = Object.keys(BREEDS).length;
 export const WHY_NOT = { clown: 'It does not breed in home tanks.', yoyo: 'It does not breed in home tanks.', pleco: 'It does not breed in home tanks.', amano: 'Its larvae need salty water.', bamboo: 'Its larvae need salty water.', vampire: 'Its larvae need salty water.' };
