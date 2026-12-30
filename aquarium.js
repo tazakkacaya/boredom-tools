@@ -1,12 +1,12 @@
 // A small idle game: freshwater tanks that grow in real time, also while the site is closed. Nothing in them can die.
 import { FAMILIES, FISH } from './fish-facts.js';
-import { COLOR, fishLong, fishShape, mix, PASTELS, plantShape, rockShape, STYLES, tone, VARIETY } from './tank-art.js';
+import { COLOR, fishLong, fishShape, mix, PASTELS, plantShape, rockShape, tone, VARIETY } from './tank-art.js';
 
 const $ = s => document.querySelector(s);
 const TOP = 24, HOUR = 36e5;
 let H = 256, SAND = 212; // the size of the tank on show; fit() sets them
-// ?playtest opens a separate tank for trying things out: free, every kind in the shop, and each feeding is a full day of growth.
-export const TEST = location.search === '?playtest';
+// Playtest is a separate tank for trying things out: free, every kind in the shop, and each feeding is a full day of growth. boot.js decides.
+export const TEST = 'playtest' in document.documentElement.dataset;
 const KEY = TEST ? 'aquarium-test' : 'aquarium';
 let W = 470; // the tank is as wide as the window allows, so positions are saved as a share of it
 
@@ -35,16 +35,27 @@ const GROUPS = {
   rock: { kinds: DECOR, shop: DECOR, hours: 240, many: 'pieces' },
 };
 const VISIT = 3, FEED_EVERY = 4, FEED_GROWTH = TEST ? 24 : 2, GIFT = 20, IDLE_CAP = 72, NEW_KIND = 25, SPECIAL = TEST ? 1 / 3 : 1 / 12, CALLER_EVERY = 8, HAPPY = 1.5;
+const RIVER = 12, FIRST = 50; // releasing a grown animal pays this many hours of its bubbles, and the first of a kind pays extra
 // Every animal has a character, which sets its pace and what it does.
 const TRAITS = [['bold', 1.15], ['shy', .85], ['curious', 1], ['lazy', .65], ['playful', 1.3], ['calm', .85]];
 // How many kinds the book needs before each tank opens. The first is there from the start.
 const OPENS = [0, 3, 5, 7, 9, 11, 13, 15, 17, 19];
 
 /* ---------- saved tank ---------- */
+const own = Object.hasOwn;
 const today = (t = Date.now()) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+// The playtest tank starts with grown animals of every kind, in groups large enough to show how they behave.
+const GROUP = { guppy: 2, cobra: 2, tuxedo: 2, endler: 2, neon: 6, cardinal: 6, ember: 6, rummy: 6, skirt: 6, bronze: 3, panda: 3, pygmy: 4, sterbai: 3, peppered: 3, cherry: 2, blue: 2, amano: 2, crystal: 2, matano: 2, betta: 1, angel: 2, discus: 2 };
+const SCENE = [['kelp', .06, 3], ['grass', .12, 9], ['seiryu', .15, 4], ['leaf', .22, 3], ['wood', .3, 5], ['red', .38, 2], ['log', .46, 5], ['grass', .52, 11], ['manzanita', .57, 3], ['sword', .66, 3], ['dragon', .73, 4], ['pebble', .8, 10], ['spider', .86, 4], ['kelp', .95, 3]];
+const everything = (at, first) => {
+  const put = (group, kind, grown, x, y, more) => ({ id: first++, tank: at, group, kind, grown, x, y, ...more });
+  return [...SCENE.map(([kind, x, y]) => own(PLANTS, kind) ? put('plant', kind, 120, x, y) : put('rock', kind, 90, x, y)),
+    ...Object.entries(GROUP).flatMap(([kind, n]) => Array.from({ length: n }, (_, k) => put('fish', kind, 72, .5, 1, { trait: first % TRAITS.length, ...k === 1 && own(VARIETY, kind) && { special: true } })))];
+};
 const fresh = () => {
   const now = Date.now();
-  return { v: 3, born: now, last: now, day: today(now), fed: 0, bubbles: 30, next: 4, guest: null, met: 0, at: 0, lamp: false, color: false, look: 'natural', sizes: OPENS.map(() => 0), book: { guppy: 1 }, items: [
+  if (TEST) { const items = everything(0, 1); return { v: 3, born: now, last: now, day: today(now), fed: 0, bubbles: 0, next: items.length + 1, guest: null, met: 0, at: 0, lamp: true, color: true, river: {}, sizes: OPENS.map((_, n) => n ? 0 : 3), book: Object.fromEntries(Object.keys(FISH).map(k => [k, own(VARIETY, k) ? 2 : 1])), items }; }
+  return { v: 3, born: now, last: now, day: today(now), fed: 0, bubbles: 30, next: 4, guest: null, met: 0, at: 0, lamp: false, color: true, river: {}, sizes: OPENS.map(() => 0), book: { guppy: 1 }, items: [
     { id: 1, tank: 0, group: 'fish', kind: 'guppy', grown: 24, x: .5, y: 0, trait: 2 },
     { id: 2, tank: 0, group: 'plant', kind: 'grass', grown: 30, x: .22, y: 5 },
     { id: 3, tank: 0, group: 'rock', kind: 'pebble', grown: 0, x: .74, y: 6 },
@@ -54,7 +65,6 @@ const fresh = () => {
 const MOVED = { tetra: 'neon', gold: 'ember', clown: 'endler', puffer: 'bronze', koi: 'cobra', cat: 'panda', horse: 'cherry', jelly: 'amano', turtle: 'blue', angler: 'skirt', whale: 'discus', oar: 'betta', manta: 'angel', coral: 'sword', shell: 'wood' };
 const RENAMED = { castle: 'seiryu' }; // the castle made way for more stones and wood
 const num = (v, or) => Number.isFinite(v) ? v : or;
-const own = Object.hasOwn;
 function read(text) {
   const raw = JSON.parse(text), base = fresh();
   if (!Array.isArray(raw?.items)) return base;
@@ -65,7 +75,7 @@ function read(text) {
   const book = Object.fromEntries(Object.keys(FISH).filter(k => raw.v === 3 && raw.book && own(raw.book, k)).map(k => [k, raw.book[k] === 2 && own(VARIETY, k) ? 2 : 1]));
   for (const i of items) if (i.group === 'fish') book[i.kind] = Math.max(book[i.kind] ?? 0, i.special ? 2 : 1);
   const guest = raw.guest && own(FISH, raw.guest.kind) ? { kind: raw.guest.kind, special: raw.guest.special === true && own(VARIETY, raw.guest.kind) } : null;
-  return { v: 3, at: Math.min(OPENS.length - 1, Math.max(0, Math.floor(num(raw.at, 0)))), lamp: raw.lamp === true, color: raw.color === true, look: own(STYLES, raw.look) ? raw.look : 'natural', sizes: OPENS.map((_, n) => SIZES[raw.sizes?.[n]] ? raw.sizes[n] : 0), born: num(raw.born, base.born), last: num(raw.last, base.last), day: num(raw.day, 0), fed: num(raw.fed, 0), met: num(raw.met, 0), bubbles: Math.max(0, num(raw.bubbles, 0)), next: items.length + 1, guest, book, items };
+  return { v: 3, at: Math.min(OPENS.length - 1, Math.max(0, Math.floor(num(raw.at, 0)))), lamp: raw.lamp === true, color: raw.color !== false, river: Object.fromEntries(Object.keys(FISH).filter(k => raw.river?.[k] > 0).map(k => [k, Math.floor(num(raw.river[k], 0))])), sizes: OPENS.map((_, n) => SIZES[raw.sizes?.[n]] ? raw.sizes[n] : 0), born: num(raw.born, base.born), last: num(raw.last, base.last), day: num(raw.day, 0), fed: num(raw.fed, 0), met: num(raw.met, 0), bubbles: Math.max(0, num(raw.bubbles, 0)), next: items.length + 1, guest, book, items };
 }
 let tank, canSave = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tank)); canSave = true; } catch { canSave = false; } };
@@ -80,6 +90,7 @@ const count = (group, at = tank.at) => tank.items.filter(i => i.group === group 
 const size = (at = tank.at) => SIZES[tank.sizes[at]];
 const used = (at = tank.at) => tank.items.reduce((sum, i) => i.group === 'fish' && i.tank === at ? sum + FISH[i.kind].room : sum, 0);
 const fits = (group, kind, at = tank.at) => group === 'fish' ? used(at) + FISH[kind].room <= size(at).litres && count('fish', at) < MOST : count(group, at) < size(at)[group];
+const reward = i => Math.round(FISH[i.kind].rate * 3 * RIVER * (i.special ? 2 : 1));
 const found = () => Object.keys(tank.book).length;
 const opened = () => OPENS.filter(n => found() >= n).length;
 // Most kinds want company of their own in the same tank; a betta wants to be the only one.
@@ -192,21 +203,21 @@ function picture(shape, { unknown = false, w = 96, h = 72 } = {}) {
   return el;
 }
 // Large fish shrink a little so they fit the card.
-const portrait = (kind, special = false, wide = 92, high = 70) => { const draw = L => fishShape(kind, L, 0, tank.color, tank.look, special), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
+const portrait = (kind, special = false, wide = 92, high = 70) => { const draw = L => fishShape(kind, L, 0, tank.color, special), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
 
 /* ---------- the window ---------- */
 export function setupAquarium() {
   let img, screen;
   const win = $('#aquarium'), view = $('#aqua-tank'), g = view.getContext('2d');
-  const say = $('#aqua-say'), undo = $('#aqua-undo'), call = $('#aqua-call'), book = $('#aqua-book'), prev = $('#aqua-prev'), next = $('#aqua-next'), lamp = $('#aqua-lamp'), tint = $('#aqua-tint'), shelf = $('#aqua-shelf'), list = $('#aqua-list'), feed = $('#aqua-feed'), pause = $('#aqua-pause'), box_ = $('#aqua-frame'), grow = $('#aqua-grow'), style = $('#aqua-look');
+  const say = $('#aqua-say'), undo = $('#aqua-undo'), call = $('#aqua-call'), book = $('#aqua-book'), prev = $('#aqua-prev'), next = $('#aqua-next'), lamp = $('#aqua-lamp'), tint = $('#aqua-tint'), shelf = $('#aqua-shelf'), list = $('#aqua-list'), feed = $('#aqua-feed'), pause = $('#aqua-pause'), box_ = $('#aqua-frame'), grow = $('#aqua-grow'), log = $('#aqua-log'), card = $('#aqua-pick');
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const swim = new Map(); // where each fish is right now; not worth saving
-  let t = 0, bubbles = [], flakes = [], paused = calm.matches, open = false, frame = 0, drawn = 0, held = null, group = 'fish', removed = null, glow = null, lure = null;
+  let t = 0, bubbles = [], flakes = [], paused = calm.matches, open = false, frame = 0, drawn = 0, held = null, group = 'fish', removed = null, glow = null, lure = null, pick = null, leaving = [], tour = -1;
 
   // The visitor swims along with the others but is not part of the saved tank yet.
   const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, group: 'fish', kind: v.kind, special: v.special, trait: 2, grown: 48, guest: true }; };
   const swimmers = () => { const g = guest(), all = here().filter(i => i.group === 'fish'); return g ? [...all, g] : all; };
-  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, tank.look, i.special)
+  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, i.special)
     : i.group === 'plant' ? plantShape(i.kind, i.id, part(i), t % 72 / 6 | 0, SAND + i.y * 3 - TOP - 1, tank.color) : rockShape(i.kind, part(i), tank.color);
   const fishAt = i => {
     const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0);
@@ -333,6 +344,10 @@ export function setupAquarium() {
     bubbles = bubbles.filter(b => b.y > TOP + 5);
     for (const f of flakes) f.y = Math.min(SAND + 6, f.y + 1);
     if (glow && t > glow.until) glow = null;
+    // Released animals swim off to the side.
+    for (const l of leaving) { l.f.dir = 1; l.f.x += 4 + l.f.speed; l.f.y += Math.sin(t / 4) * .8; l.f.beat += 1.6; }
+    leaving = leaving.filter(l => l.f.x < W + 80);
+    if (t % 5 === 0) watch();
   }
   const box = i => { const s = shapeOf(i); return { x: Math.round(i.x * W - s.w / 2), y: SAND + i.y * 3 - s.h + 3, w: s.w, h: s.h }; };
   const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) sheet[y * W + x] = v; };
@@ -358,16 +373,21 @@ export function setupAquarium() {
     };
     const still = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y);
     still.filter(i => i.y < 6).forEach(put);
-    const show = i => {
-      const f = fishAt(i), s = shapeOf(i, Math.floor(f.beat) % 8), y = f.y - s.h / 2;
+    const show = (i, f = fishAt(i)) => {
+      const s = shapeOf(i, Math.floor(f.beat) % 8), y = f.y - s.h / 2;
+      if (i.id === pick) { // a small arrow marks the animal on the card
+        const ax = Math.round(f.x), ay = Math.round(Math.max(8, y - 7 + Math.sin(t / 3) * 1.5));
+        for (let k = 0; k < 7; k++) for (let e = -6 + k; e <= 6 - k; e++) dot(ax + e, ay - 7 + k, k === 0 || Math.abs(e) >= 5 - k ? clear : mark);
+      }
       stamp(s, f.x - s.w / 2, y, { flip: f.dir < 0, night });
       // Three short lines over a visitor say "look at me".
       if (i.guest && t % 16 < 11) for (const d of [-9, 0, 9]) for (let k = 0; k < 6; k++) for (const e of [0, 1]) dot(Math.round(f.x + d * (1 + k * .12)) + e, Math.round(y - 4 - k + Math.abs(d) / 4), mark);
     };
     const climbs = i => fishAt(i).on, moving = swimmers();
-    moving.filter(i => !climbs(i)).forEach(show);
+    moving.filter(i => !climbs(i)).forEach(i => show(i));
     still.filter(i => i.y >= 6).forEach(put);
-    moving.filter(climbs).forEach(show);
+    moving.filter(climbs).forEach(i => show(i));
+    for (const l of leaving) show(l.i, l.f);
     for (const f of flakes) for (let k = 0; k < 4; k++) { dot(Math.round(f.x) + k, Math.round(f.y), color ? c.orange : mark); dot(Math.round(f.x) + 1 + (k & 1), Math.round(f.y) + 1, color ? c.orange : mark); }
     for (const b of bubbles) {
       const x = Math.round(b.x), y = Math.round(b.y), r = b.r;
@@ -437,17 +457,17 @@ export function setupAquarium() {
     $('#aqua-full').textContent = `${used()} of ${size().litres} litres taken: ${share > 1 ? 'too full' : share > .85 ? 'nearly full' : share > .5 ? 'comfortable' : 'roomy'}`;
     $('#aqua-level').style.width = `${Math.min(100, share * 100)}%`;
     grow.hidden = !next_;
-    if (next_) { grow.textContent = `${next_.litres} litres: ${TEST ? 'free' : plural(next_.price, 'bubble')}`; grow.setAttribute('aria-label', `Make this tank ${next_.litres} litres for ${TEST ? 'free' : plural(next_.price, 'bubble')}`); grow.setAttribute('aria-disabled', !TEST && tank.bubbles < next_.price); }
-    style.hidden = !TEST; style.textContent = `Style: ${STYLES[tank.look].name}`;
+    if (next_) { $('#aqua-more').textContent = `${next_.litres} L${TEST ? '' : `, ${next_.price}`}`; grow.title = `Make this tank ${next_.litres} litres`; grow.setAttribute('aria-label', `Make this tank ${next_.litres} litres for ${TEST ? 'free' : plural(next_.price, 'bubble')}`); grow.setAttribute('aria-disabled', !TEST && tank.bubbles < next_.price); }
     for (const b of [prev, next]) b.hidden = n < 2;
-    lamp.hidden = !isNight(); lamp.textContent = tank.lamp ? 'Lamp off' : 'Lamp on';
-    tint.textContent = tank.color ? 'No color' : 'Color';
+    lamp.hidden = !isNight(); lamp.setAttribute('aria-pressed', tank.lamp);
+    tint.setAttribute('aria-pressed', tank.color);
+    watch();
     showCaller();
     if (own(GROUPS, group)) for (const b of shelf.children) b.setAttribute('aria-disabled', !TEST && tank.bubbles < +b.dataset.price || !fits(group, b.dataset.kind));
   }
   function showShelf() {
     document.querySelectorAll('#aqua-groups button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === group));
-    shelf.hidden = !own(GROUPS, group); list.hidden = group !== 'mine'; book.hidden = group !== 'book';
+    shelf.hidden = !own(GROUPS, group); list.hidden = log.hidden = group !== 'mine'; book.hidden = group !== 'book';
     if (group === 'mine') return showList();
     if (group === 'book') return showBook();
     shelf.replaceChildren(...Object.entries(GROUPS[group].shop).map(([kind, s]) => {
@@ -462,25 +482,72 @@ export function setupAquarium() {
     }));
     numbers();
   }
+  const icon = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', `#a-${name}`); s.append(u); return s; };
+  // The manager: animals in one row per kind, then plants and decor one by one.
   function showList() {
-    const n = opened();
-    list.replaceChildren(...here().map(i => {
-      const li = document.createElement('li'), label = document.createElement('span'), name = named(i);
-      label.textContent = `${name}${i.group === 'fish' ? `, ${TRAITS[i.trait][0]}` : ''}: ${state(i)}`;
-      const button = (text, title, act) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.title = title; b.setAttribute('aria-label', `${title}: ${name}`); b.onclick = act; return b; };
-      li.append(label);
-      if (i.group !== 'fish') li.append(button('←', 'Move left', () => nudge(i, -.03)), button('→', 'Move right', () => nudge(i, .03)));
-      if (n > 1) {
-        // The next open tank with room for it.
-        const to = Array.from({ length: n - 1 }, (_, k) => (tank.at + 1 + k) % n).find(k => fits(i.group, i.kind, k));
-        if (to !== undefined) { const b = button(`Tank ${to + 1}`, `Move to tank ${to + 1}`, e => move(i, to, e)); b.className = 'wide'; li.append(b); }
-      }
-      li.append(button('✕', 'Remove', e => remove(i, e)));
+    const n = opened(), all = here(), sent = Object.values(tank.river).reduce((a, b) => a + b, 0);
+    log.textContent = `Release grown animals into the river for bubbles. ${sent ? `${plural(sent, 'animal')} released so far.` : `The first of each kind pays ${FIRST} extra.`}`;
+    const button = (name, title, what, act, text) => { const b = make('button'); b.type = 'button'; b.append(icon(name)); if (text) { b.append(text); b.className = 'wide'; } b.title = title; b.setAttribute('aria-label', `${title}: ${what}`); b.onclick = act; return b; };
+    const rows = [...new Set(all.filter(i => i.group === 'fish').map(i => i.kind))].map(kind => {
+      const some = all.filter(i => i.kind === kind), grown = some.filter(i => part(i) === 1), s = FISH[kind], li = make('li'), words = make('span');
+      words.append(make('b', `${s.name}${some.length > 1 ? `, ${some.length}` : ''}`), make('small', `${grown.length === some.length ? 'All grown' : grown.length ? `${grown.length} grown` : `${Math.floor(Math.max(...some.map(part)) * 100)}% grown`}, ${happy(some[0]) ? 'happy' : s.group === 1 ? 'wants to be the only one' : `${plural(s.group - some.length, 'more', 'more')} would make them happy`}`));
+      li.append(picture(portrait(kind)), words, button('find', 'Watch', s.name, () => { const at = some.findIndex(i => i.id === pick); choose(some[(at + 1) % some.length]); box_.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); }));
+      if (grown.length) li.append(button('river', `Release ${grown.length === 1 ? 'the grown one' : `all ${grown.length} grown`}`, s.name, e => release(grown, e), `+${grown.reduce((sum, i) => sum + reward(i), 0)}`));
       return li;
-    }));
-    if (!list.children.length) { const li = document.createElement('li'); li.textContent = 'This tank is empty. Pick some fish, plants or decor for it.'; list.append(li); }
+    });
+    for (const i of all.filter(i => i.group !== 'fish')) {
+      const li = make('li'), words = make('span'), name = named(i), to = n > 1 ? nextTank(i) : undefined;
+      words.append(make('b', name), make('small', state(i)));
+      li.append(words, button('prev', 'Move left', name, () => nudge(i, -.03)), button('next', 'Move right', name, () => nudge(i, .03)));
+      if (to !== undefined) li.append(button('move', `Move to tank ${to + 1}`, name, e => move(i, to, e)));
+      li.append(button('back', 'Give back', name, e => remove(i, e)));
+      rows.push(li);
+    }
+    if (!rows.length) rows.push(make('li', 'This tank is empty. Pick some fish, plants or decor for it.'));
+    list.replaceChildren(...rows);
     numbers();
   }
+  // The next open tank with room for it.
+  const nextTank = i => Array.from({ length: opened() - 1 }, (_, k) => (tank.at + 1 + k) % opened()).find(k => fits(i.group, i.kind, k));
+
+  /* ----- the card of the animal being watched ----- */
+  let shown = '';
+  function choose(i) {
+    pick = i?.id ?? null; shown = '';
+    if (i) { tell(''); const f = fishAt(i), px = f.x / W * box_.scrollWidth; if (box_.scrollWidth > box_.clientWidth + 1) box_.scrollTo({ left: px - box_.clientWidth / 2, behavior: calm.matches ? 'auto' : 'smooth' }); }
+    watch(); run();
+  }
+  function watch() {
+    const i = here().find(i => i.id === pick);
+    card.hidden = !i;
+    if (!i) { pick = null; return; }
+    const key = `${i.id}${tank.color}${i.special}`, set = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+    if (key !== shown) { shown = key; const face = $('#aqua-face'), pic = picture(portrait(i.kind, i.special)); face.width = pic.width; face.height = pic.height; face.getContext('2d').drawImage(pic, 0, 0); set('#aqua-name', named(i)); }
+    const mood = TRAITS[i.trait][0], doing = paused ? 'paused' : fishAt(i).doing || 'looking around', to = opened() > 1 ? nextTank(i) : undefined, grown = part(i) === 1, free = $('#aqua-free'), shift = $('#aqua-move'), price = TEST ? 0 : spec(i).price;
+    set('#aqua-doing', `${mood[0].toUpperCase()}${mood.slice(1)}, ${doing}`); set('#aqua-state', `${state(i)[0].toUpperCase()}${state(i).slice(1)}`);
+    $('#aqua-mood').hidden = !TEST; set('#aqua-mood span', mood); $('#aqua-mood').title = 'Try the next personality'; $('#aqua-mood').setAttribute('aria-label', `Personality: ${mood}. Try the next one`);
+    shift.hidden = to === undefined; shift.title = `Move to tank ${to + 1}`; shift.setAttribute('aria-label', `Move to tank ${to + 1}`);
+    set('#aqua-free span', grown ? `Release, +${reward(i)}` : `Give back, +${price}`);
+    free.title = grown ? 'Release it into the river' : 'Too young to release. Give it back for what it cost.';
+  }
+  $('#aqua-shut').onclick = () => { choose(null); $('#aqua-groups [aria-pressed=true]').focus(); };
+  $('#aqua-mood').onclick = () => { const i = here().find(i => i.id === pick); if (i) { i.trait = (i.trait + 1) % TRAITS.length; fishAt(i).gx = 0; fishAt(i).wait = 0; save(); watch(); } };
+  $('#aqua-move').onclick = e => { const i = here().find(i => i.id === pick); if (i) move(i, nextTank(i), e); };
+  $('#aqua-free').onclick = e => { const i = here().find(i => i.id === pick); if (i) part(i) === 1 ? release([i], e) : remove(i, e); };
+  $('#aqua-test').hidden = !TEST;
+  $('#aqua-all').onclick = () => {
+    tank.items = tank.items.filter(i => i.tank !== tank.at); tank.sizes[tank.at] = 3; tank.lamp = true; // by lamp light they stay awake in the evening too
+    const all = everything(tank.at, tank.next); tank.items.push(...all); tank.next += all.length;
+    for (const k of Object.keys(FISH)) tank.book[k] = own(VARIETY, k) ? 2 : 1;
+    swim.clear(); tour = -1; choose(null); fit(); save(); showShelf(); run(); tell('Every kind is in this tank, fully grown.');
+  };
+  // One animal of each look after another.
+  $('#aqua-tour').onclick = () => {
+    const seen = new Set(), stops = here().filter(i => i.group === 'fish' && !seen.has(named(i)) && seen.add(named(i)));
+    if (!stops.length) return tell('There are no animals in this tank.');
+    tour = (tour + 1) % stops.length; choose(stops[tour]);
+  };
+
   const make = (tag, text, className) => { const el = document.createElement(tag); if (text) el.textContent = text; if (className) el.className = className; return el; };
   let page = null; // the kind whose page is open in the book
   function showBook() {
@@ -510,6 +577,7 @@ export function setupAquarium() {
       add('Species', f.species); add('Comes from', f.from); add('Size', f.size); add('Personality', f.nature); add('Good to know', f.fact);
       add('In your tank', `${f.group === 1 ? 'Happy as the only one of its kind.' : `Happy when at least ${f.group} live together.`} Happy ones make half again as many bubbles. An adult needs ${plural(f.room, 'litre')}.`);
       add('With others', f.others);
+      if (tank.river[kind]) add('Released', `${tank.river[kind]} into the river so far.`);
       if (own(VARIETY, kind)) add('Color variety', known === 2 ? `${VARIETY[kind].name}. It makes double bubbles.` : 'Not found yet. One new arrival in 12 has a different look, and makes double bubbles.');
     } else add('How to find it', f.shop ? `It is in the shop for ${plural(f.price, 'bubble')}.` : f.family === 'rare' ? 'It visits for one hour, on one day out of three.' : 'It may come by while you are away.');
     const looks = make('div', '', 'fish-looks');
@@ -578,14 +646,14 @@ export function setupAquarium() {
   function move(i, to, e) {
     const row = here().indexOf(i);
     i.tank = to; swim.delete(i.id);
-    save(); showList(); run();
+    save(); if (group === 'mine') showList(); else numbers(); run();
     tell(`${named(i)} moved to tank ${to + 1}.`);
-    if (!e.detail) (list.children[Math.min(row, list.children.length - 1)].querySelector('.wide') ?? $('#aqua-groups [aria-pressed=true]')).focus();
+    if (!e.detail) (group === 'mine' && list.children[Math.min(row, list.children.length - 1)]?.querySelector('button') || $('#aqua-groups [aria-pressed=true]')).focus();
   }
   function go(by) {
     const n = opened();
     tank.at = (tank.at + by + n) % n;
-    bubbles = []; flakes = []; glow = null; removed = null; undo.hidden = true;
+    bubbles = []; flakes = []; leaving = []; glow = null; pick = null; tour = -1; removed = null; undo.hidden = true;
     swim.delete(-1); swim.delete(-2);
     fit(); save(); if (group === 'mine') showList(); else numbers(); run();
   }
@@ -601,21 +669,39 @@ export function setupAquarium() {
     tell(`This tank now holds ${up.litres} litres, with room for more fish, plants and decor.`);
     if (grow.hidden) $('#aqua-groups [aria-pressed=true]').focus();
   };
-  style.onclick = () => { const all = Object.keys(STYLES); tank.look = all[(all.indexOf(tank.look) + 1) % all.length]; save(); showShelf(); run(); tell(`Style: ${STYLES[tank.look].name}.`); };
   tint.onclick = () => { tank.color = !tank.color; save(); showShelf(); run(); };
   function remove(i, e) {
-    const at = tank.items.indexOf(i), price = TEST ? 0 : spec(i).price;
-    tank.items.splice(at, 1); swim.delete(i.id); tank.bubbles += price;
-    save(); showList(); run();
-    tell(`${named(i)} removed.${TEST ? '' : ` You got ${plural(price, 'bubble')} back.`}`, true);
-    removed = { i, at, price };
+    const at = tank.items.indexOf(i), paid = TEST ? 0 : spec(i).price;
+    tank.items.splice(at, 1); swim.delete(i.id); tank.bubbles += paid;
+    gone([{ i, at }], paid, {}, `${named(i)} is gone.${TEST ? '' : ` You got ${plural(paid, 'bubble')} back.`}`, e);
+  }
+  // Grown animals go to the river. The first of a kind pays extra.
+  function release(some, e) {
+    const out = [], river = {};
+    let paid = 0, bonus = 0;
+    for (const i of some) {
+      out.push({ i, at: tank.items.indexOf(i) }); tank.items.splice(tank.items.indexOf(i), 1);
+      if (!paused) leaving.push({ i, f: { ...fishAt(i), on: null } });
+      swim.delete(i.id); paid += reward(i);
+      if (!tank.river[i.kind]) bonus = FIRST;
+      tank.river[i.kind] = (tank.river[i.kind] ?? 0) + 1; river[i.kind] = (river[i.kind] ?? 0) + 1;
+    }
+    tank.bubbles += paid + bonus;
+    gone(out, paid + bonus, river, `${some.length > 1 ? `${some.length} animals swam` : `${named(some[0])} swam`} off into the river: +${plural(paid, 'bubble')}${bonus ? `, and ${bonus} for the first of its kind` : ''}.`, e);
+  }
+  function gone(out, paid, river, text, e) {
+    pick = null;
+    save(); if (group === 'mine') showList(); else numbers(); run();
+    tell(text, true); removed = { out, paid, river };
     if (!e.detail) undo.focus();
   }
   undo.onclick = () => {
-    const { i, at, price } = removed;
-    tank.items.splice(at, 0, i); tank.bubbles = Math.max(0, tank.bubbles - price);
+    const { out, paid, river } = removed;
+    for (const { i, at } of out.toReversed()) tank.items.splice(at, 0, i);
+    for (const [k, n] of Object.entries(river)) if (!(tank.river[k] -= n)) delete tank.river[k];
+    leaving = []; tank.bubbles = Math.max(0, tank.bubbles - paid);
     save(); if (group === 'mine') showList(); run();
-    tell(`${named(i)} is back.`); numbers();
+    tell(out.length > 1 ? `${out.length} animals are back.` : `${named(out[0].i)} is back.`); numbers();
     $('#aqua-groups [aria-pressed=true]').focus();
   };
   document.querySelectorAll('#aqua-groups button').forEach(b => { b.onclick = () => { group = b.dataset.group; page = null; showShelf(); }; });
@@ -630,7 +716,7 @@ export function setupAquarium() {
     save(); if (group === 'mine') showList(); else numbers(); run();
     tell(TEST ? 'Fed. Everything grew one day.' : `Fed. The fish and shrimp in ${opened() > 1 ? 'all your tanks' : 'your tank'} grew ${FEED_GROWTH} extra hours.`);
   };
-  const showPause = () => { pause.textContent = paused ? 'Play' : 'Pause'; };
+  const showPause = () => { const name = paused ? 'Play' : 'Pause'; pause.querySelector('use').setAttribute('href', `#a-${name.toLowerCase()}`); pause.title = name; pause.setAttribute('aria-label', name); };
   pause.onclick = () => { paused = !paused; showPause(); run(); };
   calm.addEventListener('change', () => { paused = calm.matches; showPause(); if (open) run(); });
 
@@ -654,7 +740,8 @@ export function setupAquarium() {
       view.setPointerCapture(e.pointerId); view.addEventListener('pointermove', pan);
       return view.addEventListener('lostpointercapture', () => view.removeEventListener('pointermove', pan), { once: true });
     }
-    tell(i.guest ? `${named(i)} is only visiting. Keep it and it joins your tank.` : i.group === 'fish' ? `${named(i)}, ${TRAITS[i.trait][0]}: ${fishAt(i).doing || 'looking around'}. It is ${state(i)}.` : `${named(i)}: ${state(i)}.`);
+    if (i.group === 'fish' && !i.guest) return choose(i);
+    tell(i.guest ? `${named(i)} is only visiting. Keep it and it joins your tank.` : `${named(i)}: ${state(i)}.`);
     if (i.group === 'fish') return;
     held = i;
     view.setPointerCapture(e.pointerId);
@@ -675,7 +762,7 @@ export function setupAquarium() {
     tank.at = Math.min(tank.at, opened() - 1);
     const { away, earned, gift } = advance(true);
     save();
-    if (isNew && TEST) tell('This is the playtest tank. Everything is free, and each feeding grows everything by one day. Your own tank is not touched.');
+    if (isNew && TEST) tell('This is the playtest tank, with every kind fully grown. Everything is free, and each feeding is a day of growth.');
     else if (isNew) tell('Welcome to your tank. Fish make bubbles, and bubbles buy more fish, shrimp and plants.');
     else {
       const news = [];

@@ -24,7 +24,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 - Use one ink on paper and no accent color, so controls work on any wallpaper (inferred).
 - Errors are paper text on an ink block, so they stand out without a new color (inferred).
 - Watermark, pen and QR colors belong to the user's file. Do not use them in the interface.
-- The aquarium has two looks: pure ink and paper, with shades made of dots, and pastel. The owner is comparing them. The pastels live in `tank-art.js` and stay inside the tank and its pictures.
+- The aquarium has two looks: pastel, which it starts with, and pure ink and paper, with shades made of dots. The pastels live in `tank-art.js` and stay inside the tank and its pictures.
 - The BOREDOMS logo is a black (`--ink`) block with white letters at the bottom left, so it contrasts with every wallpaper (owner). The favicon matches boredoms.id (owner).
 
 ## Type
@@ -81,11 +81,13 @@ Every tool has the same order: title, file or input, options, then a footer with
 - One new animal in 12 is a real color variety, such as an albino, and makes double bubbles (owner: no dark shadows). `VARIETY` in `tank-art.js` lists them. Ember tetras, Endlers, panda corydoras and Sulawesi shrimp have none.
 - Decor is natural stone and wood (owner: no castle).
 - By night (18:00 to 6:00) the tank goes dark, and a lamp button appears.
-- There are three fish styles in `STYLES`: Natural, Storybook and Silk. The owner is choosing one. The Style button only shows in the playtest tank.
+- Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). See `LOOK` in `tank-art.js`. The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
 - `tank-art.js` computes every picture in both looks, so an animal can be any size and grows a pixel at a time.
 - One tank pixel is always a whole number of screen pixels. The tank gets wider instead of stretching, so positions are saved as a share of the width.
 - Shrimp sizes follow real ones, measured against the 4 cm neon tetra (owner).
-- `/?playtest` opens a separate free tank with every kind in the shop, where each feeding is a day of growth (owner).
+- Playtest is a separate free tank that starts with every kind fully grown, where each feeding is a day of growth (owner). Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
+- Grown animals can be released into the river from the Manage tab or their card, for 12 hours of their bubbles, and 50 extra for the first of a kind (owner). Young ones are given back for what they cost. There are no eggs: new arrivals are babies (owner).
+- Controls mix pixel icons and text (owner). Common switches such as lamp, color and pause are icons with a name for screen readers and a tooltip; anything that spends or pays bubbles keeps a word or a number. Icons are the `a-` symbols in `index.html`, 16 by 16.
 - The tank is saved in this browser only. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text

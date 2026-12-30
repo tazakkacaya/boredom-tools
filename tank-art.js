@@ -1,5 +1,5 @@
 // Drawings for the aquarium, in black and white or in pastel colors.
-// Everything is computed, not stored, so a fish can be any size, grow a pixel at a time and be drawn in three styles.
+// Everything is computed, not stored, so a fish can be any size, grow a pixel at a time and wave its fins.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const tone = (x, y, dark) => dark > (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16 ? 1 : 2;
 export const mix = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return ((n ^ n >>> 15) >>> 0) / 2 ** 32; };
@@ -57,12 +57,9 @@ function finish(g, color, solid = true) {
 }
 
 /* ---------- fish ---------- */
+// The look (owner): long flowing fins and tails that wave, with natural colors: dark on the back, light below, fine darker rays.
 // fat: body height. fin: fin size. trail: how far fins sweep back. wave: how far the tail swings. eye: eye size as a share of the length.
-export const STYLES = {
-  natural: { name: 'Natural', fat: 1, fin: 1, tail: 1, trail: 1, wave: 1, eye: .034 },
-  round: { name: 'Storybook', fat: 1.32, fin: .92, tail: .9, trail: .35, wave: 1.15, eye: .062 },
-  silk: { name: 'Silk', fat: .92, fin: 1.4, tail: 1.32, trail: 1.9, wave: 1.7, eye: .036 },
-};
+const LOOK = { fat: .94, fin: 1.4, tail: 1.32, trail: 1.9, wave: 1.7, eye: .036 };
 const wave = (u, v, k) => sin(u * k + sin(v * 4 + u * 5) * 1.6);
 const speck = (x, y, n) => mix(floor(x / 2) * 71 + floor(y / 2) * 131) < n;
 // Heights are shares of the length, from u 0 at the tail to 1 at the nose.
@@ -121,75 +118,68 @@ export const VARIETY = {
   angel: { name: 'Koi angelfish', mark: (u, v) => u > .62 && v < .1 ? E(2, 'orange') : wave(u, v, 8) > .62 ? E(1, 'coal') : E(2, 'white'), swap: { cream: 'white' } },
   discus: { name: 'Blue diamond discus', mark: (u, v, x, y) => both(x, y, .2, 'aqua', 'blue', .55 - v * .4), swap: {} },
 };
-const FIN = {
-  natural: t => sin(PI * t ** .55) ** .8, round: t => sin(PI * t ** .85) ** .6, silk: t => sin(PI * t ** .75) ** .85,
-};
+const rise = t => sin(PI * t ** .75) ** .85; // the outline of a fin, from front to back
 // How far the tail reaches at p, from 0 in the middle to 1 at the outer edge.
 const REACH = {
   fork: p => (.42 + .58 * sin(PI / 2 * min(1, p / .7)) ** 1.6) * (p > .7 ? 1 - ((p - .7) / .3) ** 2 * .5 : 1),
   fan: p => 1 - .32 * p ** 5, moon: p => 1 - .1 * p ** 6, paddle: p => .9 + .1 * p - .4 * p ** 7,
 };
-function fish(s, L, frame, color, look, variety) {
-  const st = STYLES[look], B = BODIES[s.body], fat = st.fat * (s.thin ?? 1), grow = st.fin * (variety?.long ?? 1), up0 = profile(B.up), down0 = profile(B.down);
+function fish(s, L, frame, color, variety) {
+  const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1), grow = st.fin * (variety?.long ?? 1), up0 = profile(B.up), down0 = profile(B.down);
   // Deep fish are round already, so Storybook does not blow them up as much.
   const deep = s.body === 'discus' || s.body === 'angel', wide = deep ? 1 + (fat - 1) * .25 : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
-  const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1), body = L * (1 - s.tail), fan = L * s.fan * (grow + 1) / 2 * (look === 'silk' ? 1.12 : 1), reach = f => f ? f[2] * L * grow : 0;
+  const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1), body = L * (1 - s.tail), fan = L * s.fan * (grow + 1) / 2 * 1.12, reach = f => f ? f[2] * L * grow : 0;
   const cy = ceil(max(max(...B.up.map(p => p[1])) * L * wide + reach(s.top) * .95, max(...B.down.map(p => p[1])) * L * wide + max(reach(s.low), reach(s.side) * .8), fan) + 5), trail = deep ? 1 + (st.trail - 1) * .22 : st.trail, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8, cy * 2 + 1), root = tail + over + 3, nose = root + body;
   const phase = frame * PI / 4, bend = x => { const k = max(0, (nose - x) / L); return sin(phase + k * 3.4) * L * .062 * st.wave * k ** 1.8; };
   const mark = variety?.mark ?? s.mark, swap = variety?.swap;
   const tint = cell => { if (!cell) return cell; const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return variety?.pale && (cell & 7) === 1 ? cell + 1 : cell; };
-  // Shading: Natural is dark on the back and light below, Storybook has one soft highlight, Silk stays flat.
-  const shaded = (cell, u, v, x, y) => look === 'natural' ? v < (deep ? -.9 : -.75) || v < (deep ? -.7 : -.5) && tone(x, y, .45) === 1 ? darker(cell) : v > .78 && !deep ? lighter(cell) : cell : look === 'round' ? !deep && v > -.76 && v < -.56 && u > .34 && u < .7 ? lighter(cell) : v > .82 ? darker(cell) : cell : cell;
-  // A fin: its outline follows the body and rises by FIN, leaning back. Points run from front to back.
+  const shaded = (cell, v, x, y) => v < (deep ? -.9 : -.75) || v < (deep ? -.7 : -.5) && tone(x, y, .45) === 1 ? darker(cell) : v > .78 && !deep ? lighter(cell) : cell;
+  // A fin: its outline follows the body and rises by rise(), leaning back. Points run from front to back.
   const fin = (f, dir) => {
     if (!f) return null;
     const [a, b, tall, sweep] = f, edge = dir < 0 ? up : down, pts = [], h = tall * L * grow, lean = sweep * L * trail;
-    for (let i = 0; i <= 20; i++) { const t = i / 20, u = lerp(a, b, t), r = FIN[look](t); pts.push([root + u * body - lean * r, dir * (edge(u) * .9 + h * r)]); }
+    for (let i = 0; i <= 20; i++) { const t = i / 20, u = lerp(a, b, t), r = rise(t); pts.push([root + u * body - lean * r, dir * (edge(u) * .9 + h * r)]); }
     for (let i = 10; i >= 0; i--) { const u = lerp(a, b, i / 10); pts.push([root + u * body, dir * edge(u) * .55]); }
     return { pts, h, lean, dir, x0: min(...pts.map(p => p[0])) - 1, x1: max(...pts.map(p => p[0])) + 1 };
   };
   const inside = (f, x, y) => { if (!f || x < f.x0 || x > f.x1) return false; let hit = false; const p = f.pts; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit; return hit; };
-  const fins = [fin(s.top, -1), fin(s.fat, -1), fin(s.low, 1), fin(s.side, 1)], gap = look === 'round' ? 4 : 3;
+  const fins = [fin(s.top, -1), fin(s.fat, -1), fin(s.low, 1), fin(s.side, 1)], gap = 3;
   const finPaint = (f, x, y, pale) => {
     let u = (x - root) / body, q = 0;
     for (let i = 0; i < 4; i++) { q = clamp((abs(y) - (f.dir < 0 ? up : down)(clamp(u, 0, 1)) * .9) / max(1, f.h), 0, 1); u = (x + f.lean * q - root) / body; } // where this ray starts on the body
     const k = floor(u * body * (L > 60 ? .8 : 1) + 99) % gap, name = pale ?? s.fin;
-    if (look === 'natural' && L > 60 && q > .72 && k === 1) return 0; // open between the rays, like real fin tips
     const cell = E(s.ink && !pale ? 1 : k === 0 ? 1 : 2, name);
-    return (look === 'silk' ? k === 0 ? lighter(cell) : cell : k === 0 ? darker(cell) : cell) | (look === 'natural' ? FREE : 0);
+    return k === 0 ? darker(cell) : cell;
   };
   // The tail opens from a point inside the body, so it starts as wide as the body ends.
   const half = clamp(atan2(fan, tail * .9), .3, 1.45) + (s.web === 'moon' ? .28 : 0), start = up(0) * .9, far = tail + start;
   const tailAt = (x, y) => {
-    const dx = root + start - x, r = hypot(dx, y), flow = look === 'silk' ? sin(phase + r / far * 4) * .1 * r / far : 0, a = atan2(y, dx) + flow, p = a / half;
+    const dx = root + start - x, r = hypot(dx, y), flow = sin(phase + r / far * 4) * .12 * r / far, a = atan2(y, dx) + flow, p = a / half;
     if (dx <= 0 || abs(p) > 1) return 0;
-    const ray = abs(sin(a * (s.web === 'fan' || s.web === 'moon' ? 15 : 11) * (L > 60 ? 1.5 : 1))), out = far * REACH[s.web](abs(p)) * (look === 'silk' ? 1 + (s.web === 'fork' ? .15 * abs(p) : .06 * cos(a * 16)) : look === 'round' ? 1 : 1 - (L > 60 ? .07 : .03) * ray), q = r / out;
-    if (q > 1 || look === 'natural' && L > 60 && q > .9 && ray > .8) return 0;
+    const ray = abs(sin(a * (s.web === 'fan' || s.web === 'moon' ? 15 : 11) * (L > 60 ? 1.5 : 1))), out = far * REACH[s.web](abs(p)) * (1 + (s.web === 'fork' ? .15 * abs(p) : .06 * cos(a * 16))), q = r / out;
+    if (q > 1) return 0;
     const cell = s.paint ? s.paint(q, p, round(x), round(y) + 200) : E(ray < .3 ? 1 : 2, s.fin);
-    return (ray < .28 && q > .2 ? look === 'silk' ? lighter(cell) : darker(cell) : cell) | (look === 'natural' ? FREE : 0);
+    return ray < .28 && q > .2 ? darker(cell) : cell;
   };
   each(g, (x, y) => {
     const v = y - cy - bend(x), u = (x - root) / body;
-    if (u >= 0 && u <= 1) { const h = v < 0 ? up(u) : down(u); if (abs(v) <= h) return tint(shaded(mark(u, v / max(1, h), x, y), u, v / max(1, h), x, y)); }
-    for (const f of fins) if (inside(f, x, v)) { const cell = tint(finPaint(f, x, v, f.dir > 0 ? s.pale : undefined)); if (cell) return cell; }
+    if (u >= 0 && u <= 1) { const h = v < 0 ? up(u) : down(u); if (abs(v) <= h) return tint(shaded(mark(u, v / max(1, h), x, y), v / max(1, h), x, y)); }
+    // Fins ripple too, more toward their tips.
+    for (const f of fins) if (f) { const out = clamp((abs(v) - (f.dir < 0 ? up : down)(clamp(u, 0, 1))) / f.h, 0, 1), fx = x + sin(phase - out * 3) * L * .035 * out; if (!inside(f, fx, v)) continue; const cell = tint(finPaint(f, fx, v, f.dir > 0 ? s.pale : undefined)); if (cell) return cell; }
     return x < root + start ? tint(tailAt(x, v)) : 0;
   });
   const at = u => root + u * body, mid = u => cy + bend(at(u)), draw = (x, y, name, ink = 1) => put(g, x, y, E(ink, name));
   if (s.whiskers) for (const [dx, dy] of [[.045, .06], [-.01, .1]]) line(g, nose - 1, mid(1) + down(.92) * .7, nose - 1 + L * dx, mid(1) + down(.92) * .7 + L * dy, E(5, 'edge') | FREE);
   // Side fin: a small leaf that flaps.
   if (L > 24) {
-    const n = L * (look === 'silk' ? .15 : .11), flap = .55 + sin(phase * 2) * .22, x0 = at(.64), y0 = mid(.64) + down(.64) * .3, base_ = tint(E(2, s.pale ?? (s.ink ? 'silver' : s.fin)));
+    const n = L * .15, flap = .55 + sin(phase * 2) * .22, x0 = at(.64), y0 = mid(.64) + down(.64) * .3, base_ = tint(E(2, s.pale ?? (s.ink ? 'silver' : s.fin)));
     for (let i = 0; i <= n; i++) { const w = sin(PI * min(1, (i + 1) / (n + 1)) ** .7) * n * .3; for (let k = -w; k <= w; k++) put(g, x0 - i, y0 + i * flap + k, k > w - 1 || i > n - 1 ? darker(base_) - 1 : lighter(base_)); }
   }
   // Eye: a pupil in a light ring, with a glint.
-  const r = max(.7, L * st.eye * (deep ? .7 : 1)), snap = v => r < 2.2 ? floor(v) + .5 : round(v), ex = snap(at(.845)), ey = snap(mid(.845) - up(.845) * (look === 'round' ? .18 : .22)), ring = r + (look === 'round' ? 1.1 : .9);
+  const r = max(.7, L * st.eye * (deep ? .7 : 1)), snap = v => r < 2.2 ? floor(v) + .5 : round(v), ex = snap(at(.845)), ey = snap(mid(.845) - up(.845) * .22), ring = r + .9;
   for (let x = floor(ex) - 6; x <= ex + 6; x++) for (let y = floor(ey) - 6; y <= ey + 6; y++) { const d = hypot(x - ex, y - ey); if (d <= r) draw(x, y, variety?.eye ?? 'coal', 1); else if (d <= ring && (!color || L > 30)) draw(x, y, 'white', 2); }
   if (L > 24) { const gx = ex + (r < 2.2 ? .5 : r * .45), gy = ey - (r < 2.2 ? .5 : r * .45); draw(gx, gy, 'white', 2); if (r > 2.6) { draw(gx - 1, gy, 'white', 2); draw(gx, gy + 1, 'white', 2); } }
-  if (look === 'round' && L > 24) {
-    // A cheek and a smile.
-    const cx = at(.8), cyy = mid(.8) + down(.8) * .5, w = L * .035; for (let a = -w; a <= w; a++) if (color) { put(g, cx + a, cyy, E(2, 'rose')); if (L > 40) put(g, cx + a * .6, cyy + 1, E(2, 'rose')); }
-    for (let i = 0; i <= L * .06; i++) put(g, nose - 2 - i, mid(.98) + down(.97) * .3 + sin(i / (L * .06) * PI / 2) * L * .025, E(1, 'edge'));
-  } else if (L > 34) line(g, nose - 1, mid(.98) + 1, nose - 1 - L * .035, mid(.98) + 1 + L * .015, E(1, 'edge'));
+  if (L > 34) line(g, nose - 1, mid(.98) + 1, nose - 1 - L * .035, mid(.98) + 1 + L * .015, E(1, 'edge'));
   return finish(g, color);
 }
 
@@ -203,14 +193,14 @@ const SHRIMP = {
   crystal: { long: 29, legs: 'pink', skin: s => s < .14 || s > .3 && s < .5 || s > .72 && s < .9 ? E(1, 'red') : E(2, 'white') },
   matano: { long: 24, legs: 'white', skin: (s, v, x, y) => hypot((x % 5) - 2, ((y + (floor(x / 5) & 1) * 2) % 5) - 2) < 1.1 ? E(2, 'white') : E(1, 'rose') },
 };
-function shrimp(s, L, frame, color, look, variety) {
-  const cute = look === 'round', silk = look === 'silk', phase = frame * PI / 4, fat = cute ? 1.3 : silk ? .88 : 1, skin = variety?.skin ?? s.skin, swap = variety?.swap;
-  const g = grid(L * (silk ? 1.62 : 1.42) + 3, L * .86 + 2), oy = L * .1, tint = cell => { const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return variety?.pale && (cell & 7) === 1 ? cell + 1 : cell; };
-  const spine = curve([[.1, .5], [.2, .37], [.36, .27], [.55, .26], [.72, .32], [.88, .4]].map(([x, y]) => [x * L + 1, y * L + oy]), 10), thick = t => L * fat * (t < .5 ? .05 + t * .13 : t < .78 ? .115 : .115 * (1 - ((t - .78) / .22) ** 2) ** .5 + .012);
+function shrimp(s, L, frame, color, variety) {
+  const phase = frame * PI / 4, skin = variety?.skin ?? s.skin, swap = variety?.swap;
+  const g = grid(L * 1.62 + 3, L * .86 + 2), oy = L * .1, tint = cell => { const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return variety?.pale && (cell & 7) === 1 ? cell + 1 : cell; };
+  const spine = curve([[.1, .5], [.2, .37], [.36, .27], [.55, .26], [.72, .32], [.88, .4]].map(([x, y]) => [x * L + 1, y * L + oy]), 10), thick = t => L * (t < .5 ? .05 + t * .13 : t < .78 ? .115 : .115 * (1 - ((t - .78) / .22) ** 2) ** .5 + .012);
   const limb = tint(E(5, s.legs === 'white' ? 'edge' : s.legs)) | FREE, leg = color ? darker(limb) : limb, at = t => spine[round(t * (spine.length - 1))];
   // Feelers first, then legs, so the shell covers where they start.
-  const head = at(1), long = L * (silk ? .66 : .44);
-  for (const [k, rise] of [[1, .5], [.8, .8]]) path(g, curve([[head[0] - 1, head[1] - 1], [head[0] + long * .4 * k, head[1] - long * rise * .55 + sin(phase) * .6], [head[0] + long * k, head[1] - long * rise * (silk ? .35 : .62) + sin(phase + 1) * 1.4]], 6), limb);
+  const head = at(1), long = L * .66;
+  for (const [k, rise] of [[1, .5], [.8, .8]]) path(g, curve([[head[0] - 1, head[1] - 1], [head[0] + long * .4 * k, head[1] - long * rise * .55 + sin(phase) * .6], [head[0] + long * k, head[1] - long * rise * .35 + sin(phase + 1) * 1.4]], 6), limb);
   const legs = L < 30 ? 3 : 5, floor_ = L * .72 + oy;
   for (let i = 0; i < legs; i++) { const [x, y] = at(.58 + i * .32 / (legs - 1)), step = sin(phase + i * 1.6) * L * .035; path(g, [[x, y + L * .05], [x + L * .05 + step, y + L * .2], [x + L * .02 + step, floor_ - max(0, cos(phase + i * 1.6)) * L * .03]], leg); }
   for (let i = 0; i < 4; i++) { const [x, y] = at(.2 + i * .1), step = sin(phase * 2 + i) * L * .02; line(g, x, y + L * .04, x - L * .03 + step, y + L * .15, leg); }
@@ -222,13 +212,11 @@ function shrimp(s, L, frame, color, look, variety) {
     const t = bi / (spine.length - 1), r = thick(t), d = bestD ** .5; if (d > r) return 0;
     const a = spine[max(0, bi - 1)], b = spine[min(spine.length - 1, bi + 1)], v = d / r * (((b[0] - a[0]) * (y - spine[bi][1]) - (b[1] - a[1]) * (x - spine[bi][0])) > 0 ? 1 : -1), cell = tint(skin(t, v, x, y));
     const joint = t < .56 && t > .05 && (t * 9 % 1) < (L < 30 ? .22 : .14);
-    return joint ? darker(cell) - (variety?.pale || (cell & 7) === 1 ? 0 : 1) : !silk && v < -.35 && v > -.75 && t > .15 && t < .9 ? lighter(cell) : cell;
+    return joint ? darker(cell) - (variety?.pale || (cell & 7) === 1 ? 0 : 1) : v < -.35 && v > -.75 && t > .15 && t < .9 ? lighter(cell) : cell;
   });
-  if (!cute) line(g, head[0] - 2, head[1] - thick(.9) * .7, head[0] + L * .08, head[1] - thick(.9) - L * .02, tint(E(1, 'edge')));
-  const [ax, ay] = at(.89), r = cute ? max(1.2, L * .055) : .8, snap = v => r < 1.8 ? floor(v) + .5 : round(v), hx = snap(ax), ey = snap(ay - thick(.89) * .3), hy = ay;
-  for (let x = floor(hx) - 4; x <= hx + 4; x++) for (let y = floor(ey) - 4; y <= ey + 4; y++) { const d = hypot(x - hx, y - ey); if (d <= r) put(g, x, y, E(1, 'coal')); else if (cute && d <= r + .9) put(g, x, y, E(2, 'white')); }
-  if (!cute) put(g, hx + .5, ey - .5, E(2, 'white'));
-  if (cute) { put(g, hx + .5, ey - .5, E(2, 'white')); if (color) for (const a of [-1, 0]) put(g, hx + a - 1, hy + thick(.9) * .5, E(2, 'rose')); }
+  line(g, head[0] - 2, head[1] - thick(.9) * .7, head[0] + L * .08, head[1] - thick(.9) - L * .02, tint(E(1, 'edge')));
+  const [ax, ay] = at(.89), hx = floor(ax) + .5, ey = floor(ay - thick(.89) * .3) + .5;
+  for (const a of [-.5, .5]) for (const b of [-.5, .5]) put(g, hx + a, ey + b, a > 0 && b < 0 ? E(2, 'white') : E(1, 'coal'));
   return finish(g, color);
 }
 
@@ -236,9 +224,9 @@ const kept = new Map();
 const once = (key, make) => { if (!kept.has(key)) { if (kept.size > 3500) kept.clear(); kept.set(key, make()); } return kept.get(key); };
 export const fishLong = kind => (FORMS[kind] ?? SHRIMP[kind]).long;
 // frame runs from 0 to 7. special draws the color variety of this kind.
-export function fishShape(kind, long, frame = 0, color = false, look = 'natural', special = false) {
+export function fishShape(kind, long, frame = 0, color = false, special = false) {
   const L = max(12, round(long)), variety = special ? VARIETY[kind] : undefined;
-  return once(`${kind}/${L}/${frame}/${color}/${look}/${!!variety}`, () => FORMS[kind] ? fish(FORMS[kind], L, frame, color, look, variety) : shrimp(SHRIMP[kind], L, frame, color, look, variety));
+  return once(`${kind}/${L}/${frame}/${color}/${!!variety}`, () => FORMS[kind] ? fish(FORMS[kind], L, frame, color, variety) : shrimp(SHRIMP[kind], L, frame, color, variety));
 }
 
 /* ---------- plants ---------- */
