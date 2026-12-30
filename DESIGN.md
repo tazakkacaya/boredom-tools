@@ -67,7 +67,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 2. Changing any input or setting clears the old result, so nobody downloads a file made with old settings.
 3. Touch targets are at least 44x44px on touch screens. A small drawing may have a larger invisible hit area.
 4. Dropdown lists are custom, so they match the rest of the interface (owner). Keep the real `<select>` as the value source and keep arrow, Home, End, Enter, Escape and letter keys working.
-5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost. In the aquarium it closes the drawer, then clears the selection, then closes the window, which loses nothing because the tank saves itself.
+5. Escape closes the smallest open thing: a list or menu first, then the colors window. In QR it minimises, so typed text is never lost. In the aquarium it puts away what is held, closes the tray, then clears the selection, then closes the window, which loses nothing because the tank saves itself.
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
@@ -75,7 +75,12 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Files: `tank-rules.js` holds what exists, prices, levels, water, age and saving, and never touches the page. `tank-scene.js` draws and moves one tank. `aquarium.js` is the window. `art-*.js` compute every picture.
 - It is for relaxing: hunger and neglect never kill, and removing or releasing something can be undone.
 - Growing takes game time: animals 3 days, plants 5, moss 10. Age is real time (owner): a neon tetra lives 5 to 8 years. An animal that reaches old age dies quietly and stays in the book under Remembered. Playtest can skip a week or a year.
-- Levels 1 to 20 (owner) open kinds, tank sizes and places on the shelf. `LEVELS` and `PAY` are tuned for two short visits a day, about 80 days to level 20. Bubbles never buy points, and nothing takes points away.
+- Levels 1 to 30 (owner) open kinds, looks, tank sizes and places on the shelf. Level 2 needs 20 points and each level after it 10% more, so level 15 comes within the first week of two visits a day. Growing counts for at most 5 animals and 5 plants a day. Bubbles never buy points, and nothing takes points away.
+- `tank-awards.js` holds the three small goals and the trophies: staged ones in five metals, and milestones that are won once (owner). Their counts only go up.
+- A tank has a theme, floor, light and backdrop (`THEMES`, `FLOORS`, `LIGHTS`). Each is paid once. Matching helps a little, and not matching never costs anything.
+- Food, scissors, sponge and the calling hand are held, and every tap uses them until they are put away (owner). Choosing one does nothing by itself.
+- Plants and decor taken out of a tank go to the backpack, and placing them again is free (owner). Their buttons stand beside them, not in the tray.
+- Fish swing their tail sideways, seen as shorter and longer (`swimSide`), and never up and down (owner).
 - Bigger fish need bigger tanks (owner): `minTank` in `fish-facts.js`. Stocking is in litres, `room` per adult. A tank is 60, 120, 240 or 450 litres, and there are up to 10.
 - The ecosystem is two values shown only as words (owner: simple): water and glass. Fish and food cloud the water, plants clear it, light grows algae, shrimp and plecos graze it. Neglect makes fish slower and gives fewer bubbles, never illness. The numbers in `flow()` are the game's own.
 - Animals have a character (`TRAITS`), notice each other after real behaviour, and use their favorite plants and decor (`loves`) with a special gesture (`HABIT` in `tank-scene.js`), such as bubble nests, piles under wood or digging pits (owner). A small heart shows it.
@@ -84,13 +89,13 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Fish have long, waving fins and tails with natural colors: dark on the back, light below, fine darker rays (owner's choice). The big-eyed Storybook style is kept for another project on the branch `storybook-fish`.
 - Fill the background like a real aquascape (owner): a pale backdrop far away, tall plants at the back, wood and stone off center, low plants in front, and open water to swim in. Backdrops stay low in contrast, so fish stay clear.
 - Decor is natural stone, wood and simple pots (owner: no castle). Every plant and piece has 6 shapes and 5 sizes, free to change at any time (owner).
-- Nothing covers the tank (owner). Under it is one row: level, bubbles, messages and six buttons. Feed, Care, Add and More open one tray below that row, one at a time. The book and the shelf are for reading and take the place of the tank. Put a new control in a tray, not in the row.
+- Nothing covers the tank for long (owner): only the buttons of a selected piece and a small name label. Under it is one row: level, bubbles, goals or messages, and seven buttons. Feed, Tools, Shop, Backpack and More open one tray below that row, one at a time. The book and the shelf take the place of the tank. The row fades after half a minute of quiet.
 - The shelf draws all tanks in their real proportions, alive, one redrawn at a time.
 - Controls mix pixel icons and text (owner). Icon buttons have a name for screen readers and a tooltip. Anything that spends or pays bubbles keeps a word or a number. Icons are the `a-` symbols in `index.html`, 16 by 16.
 - Everything done by dragging also works with keys: a ring in the tank moves with the arrows.
 - One tank pixel is always a whole number of screen pixels. Positions are saved as a share of the width.
-- By night (18:00 to 6:00) the tank goes dark, and a lamp button appears. Loaches and plecos wake up.
-- Playtest is a separate free shelf with six finished tanks. Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
+- From 18:00 the lamp of the tank is on until 23:00, or as long as the player likes. Then it is dark or moonlit. Loaches and plecos wake up.
+- Playtest is a separate free shelf with seven finished tanks. Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
 - Tanks are saved in this browser only. `read()` in `tank-rules.js` also loads every older format. `tools.boredoms.id/#tank` opens it directly.
 
 ## Accessibility and text

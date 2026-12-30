@@ -72,13 +72,47 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 .aqua-money b, .aqua-level b { font-weight:900; white-space:nowrap }
 .aqua-note { flex:1 1 0; min-width:0; min-height:2.75rem; line-height:1.25; font-size:.95rem }
 .aqua-note p { transition:opacity .2s }
+#aqua-goals { font-weight:800; color:var(--soft) }
+#aqua-goals[aria-expanded=true] { color:var(--paper) }
+#aqua-hold { gap:.6rem; margin-right:.6rem }
+#aqua-hold .ico { width:1.1rem; height:1.1rem }
+/* The row rests after a while. Any movement brings it back. */
+.aqua-bar { transition:opacity .4s }
+.aqua-bar.quiet { opacity:0; pointer-events:none }
+@media (prefers-reduced-motion:reduce) { .aqua-bar, .aqua-note p { transition:none } }
+.aqua-stage { position:relative; scroll-margin-top:4rem }
+.aqua-near, .aqua-tip { position:absolute; background:var(--paper); border:var(--line); border-radius:4px }
+.aqua-near { display:flex; box-shadow:3px 3px 0 var(--ink) }
+.aqua-near .flat { padding:0 }
+.aqua-tip { display:grid; max-width:15rem; padding:.25rem .55rem; line-height:1.25; pointer-events:none }
+.aqua-near[hidden], .aqua-tip[hidden] { display:none }
+.aqua-tip small { color:var(--soft); font-weight:700 }
+.short { display:none }
+.goal-row { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:.4rem 1.5rem; align-items:start }
+.goal-row .strip { grid-auto-columns:minmax(6.5rem,1fr) }
+.goals { display:grid; gap:.35rem; padding:.2rem .5rem .6rem }
+.goals > div { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:.6rem; align-items:center; line-height:1.25 }
+.goals .ico { grid-row:span 2 }
+.goals b { font-weight:800 }
+.goals .done b { color:var(--soft) }
+.strip.wide:has(.look) { grid-auto-columns:minmax(9rem,13rem) }
+.strip canvas.look { width:8.6rem; height:4.85rem; object-fit:cover; border:var(--line); border-radius:2px; image-rendering:auto }
+.trophies { display:grid; grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr)); gap:1rem .8rem; margin:0; padding:0; list-style:none }
+.trophies li { display:grid; justify-items:center; align-content:start; gap:.15rem; text-align:center; line-height:1.25 }
+.trophies canvas { width:82px; height:84px; image-rendering:pixelated }
+.trophies b { font-weight:900 }
+.trophies .level { width:6rem; margin:.15rem 0 }
+.stages { display:flex; gap:.2rem }
+.stages i { min-width:1.35rem; padding:0 .2rem; border:2px solid var(--soft); border-radius:3px; font:800 .75rem/1.2 Nunito,sans-serif; color:var(--soft) }
+.stages .won { background:var(--ink); border-color:var(--ink); color:var(--paper) }
 .aqua-note.gone p { opacity:0 }
 .aqua-main { gap:.1rem }
 /* In a narrow window messages get a line of their own. */
-@container tank (max-width:60rem) {
+@container tank (max-width:74rem) {
   .aqua-bar { flex-wrap:wrap }
   .aqua-note { order:9; flex:1 0 100%; padding:0 .5rem; min-height:1.5rem }
   .aqua-main { margin-left:auto }
+  .aqua-note .flat { min-height:2rem }
 }
 .aqua-call { gap:.3rem; padding-left:.5rem }
 .aqua-call p { margin-right:auto }
@@ -357,7 +391,7 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .desk:has(.mini:not([hidden]) ~ .mini:not([hidden])) .logo { margin-bottom:10.5rem }
   .tool { position:relative; left:auto; top:auto; width:auto; max-height:none; overflow:visible; translate:none !important; box-shadow:5px 5px 0 var(--ink) }
   .tool .titlebar { cursor:default !important; touch-action:auto !important }
-  #aquarium[data-size] { width:auto; max-height:none; top:auto }
+  #aquarium[data-size] { width:auto; max-height:none; top:auto; left:auto }
   .aqua-page { max-height:none; min-height:0 }
   #aqua-leaf { overflow:visible }
   .app, .shortcuts { z-index:1 }
@@ -405,11 +439,15 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .pages { grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr)) }
   .files button, .pages button { width:2.875rem; height:2.875rem } /* neighbours share a 2px edge */
   [role=tablist] { flex:none }
-  [role=tab] { min-height:2.75rem }
+  [role=tab], .aqua-note .flat { min-height:2.75rem }
 }
 /* Nothing can be dragged in from outside on a touch screen. */
 @media (hover:none), (pointer:coarse) {
   .drop span { display:none }
+}
+@media (max-width:21.5rem) {
+  .aqua-main { flex-wrap:wrap }
+  .aqua-main .flat { flex:1 0 24% !important }
 }
 @media (max-width:30rem) {
   .menubar { padding:0 .5rem; gap:0 }
@@ -421,7 +459,14 @@ input:disabled { border-style:dashed; color:var(--soft) }
   .aqua-money { margin-right:auto }
   .aqua-main { order:10; flex:1 0 100%; margin:0; gap:0 }
   .aqua-main .flat { flex:1 1 0; min-width:0; flex-direction:column; gap:0; padding:.3rem 0; font-size:.88rem }
+  .aqua-note { flex-wrap:wrap }
+  .aqua-note p { flex:1 0 60% }
+  .long { display:none }
+  .short { display:inline }
+  .goal-row { grid-template-columns:minmax(0,1fr) }
+  .trophies { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .strip:not(.wide) { grid-template-rows:repeat(2,auto); grid-auto-columns:6rem }
+  .goal-row .strip { grid-template-rows:auto }
   .strip.wide { grid-auto-columns:9.5rem }
   .kind { grid-template-columns:minmax(0,1fr) }
   #aqua-leaf { padding:.2rem .5rem .8rem }

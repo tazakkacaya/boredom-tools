@@ -1,6 +1,6 @@
 // The larger fish: goldfish, loaches, plecos and cichlids. art-fish.js lists them with the others.
 // They have their own drawing engine, because their fins are too different: every fin is a sheet of rays from a root line to an edge line.
-import { E, FREE, N, PI, abs, ceil, clamp, cos, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
+import { swimSide, E, FREE, N, PI, abs, ceil, clamp, cos, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
 
 const ink = name => E(1, name), pale = name => E(2, name);
 // Soft random blotches from 0 to 1, one lump per unit.
@@ -29,7 +29,7 @@ const outline = pts => {
 // side: the flapping fin { u, v, len, wide, turn }. mark(p): body color, where p.v is -1 at the back and 1 at the belly. paint(p): fin color, p.q is 0 at the root and 1 at the edge.
 function draw(s, L, frame, color) {
   const body = L * s.body, up0 = outline(s.up), down0 = outline(s.down), up = u => up0(u) * L, down = u => down0(u) * L, phase = frame * PI / 4;
-  const swing = s.bend ?? .05, waves = s.speed ?? 3, stiff = s.stiff ?? 1.8, reach = x => { const k = max(0, (body - x) / L); return L * swing * (s.eel ? .35 + .65 * k : k ** stiff * 1.6); }, bend = x => sin(phase + max(0, (body - x) / L) * waves) * reach(x);
+  const swing = s.bend ?? .05, waves = s.speed ?? 3, stiff = s.stiff ?? 1.8, reach = x => { const k = max(0, (body - x) / L); return L * swing * (s.eel ? (.35 + .65 * k) * .35 : k ** stiff * .16); }, bend = x => sin(phase + max(0, (body - x) / L) * waves) * reach(x);
   const sheets = [], fin = (f, dir) => {
     const edgeOf = dir < 0 ? up : down, n = 10;
     sheets.push({ ...f, dir, root: Array.from({ length: n + 1 }, (_, i) => { const u = lerp(f.a, f.b, i / n); return [u * body, dir * edgeOf(u) * .8]; }), rim: curve(f.edge.map(([u, h]) => [u * body, dir * (edgeOf(u) + h * L)]), 8) });
@@ -94,6 +94,7 @@ function draw(s, L, frame, color) {
   // The gill cover, a soft curved line behind the eye.
   if (s.gill && L > 40) for (let v = -.5; v <= .62; v += .03) { const [x, y] = at(s.gill - .04 * cos(v * 1.9), v), k = round(y) * g.w + round(x), c = g.d[k]; if (c) g.d[k] = darker(c); }
   if (s.lips) { const [x, y] = at(.97, s.lips); for (let i = 0; i <= L * .06; i++) for (let k = 0; k <= L * .028; k++) if (hypot(i / (L * .06) - .5, k / (L * .028) - .4) < .62) put(g, x - i, y + k, k > L * .028 - 1 ? darker(pale('cream')) - 1 : pale('cream')); }
+  s.eel ? swimSide(g, cx + body * .86, L * .5, phase, .34, 9) : swimSide(g, cx + body * .6, L * .85, phase, s.lips ? .22 : s.wen ? .24 : .34);
   // Side fin: a small rayed fan that flaps.
   if (s.side && L > 22) {
     const { u, v, len, wide, turn = .5, fin: name = s.fin, paint } = s.side, [X, Y] = at(u, v), T = turn + sin(phase * 2) * (s.side.flap ?? .2), R = len * L;

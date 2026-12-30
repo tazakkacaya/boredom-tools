@@ -2,7 +2,7 @@
 import { COLOR, mix, PASTELS, tone } from './art-core.js';
 import { fishLong, fishShape } from './art-fish.js';
 import { backdropShape, plantShape, rockShape } from './art-plants.js';
-import { favorites, FISH, FLOATS, FOODS, here, loves, named, old, pace, part, size, spec, tank, TRAITS, visitor } from './tank-rules.js';
+import { favorites, FISH, FLOATS, FOODS, here, lightNow, loves, named, nightTime, old, pace, part, size, spec, tank, TRAITS, visitor } from './tank-rules.js';
 
 export const TOP = 24;
 // The tank is one sheet of numbers: 1 ink and 2 paper, or 8 and up for pastels.
@@ -12,19 +12,22 @@ const INK = [47, 47, 42], PAPER = [253, 250, 243], NIGHTS = { w1: '#7f88bd', w2:
 const blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const c = Object.fromEntries(Object.entries(COLOR).map(([name, i]) => [name, i + 7]));
 const pack = v => new Uint32Array(new Uint8ClampedArray([...v, 255]).buffer)[0];
+// Every lamp has its own color. By moonlight everything stays blue but clear enough to see who is awake.
+const gray = v => (v[0] * .3 + v[1] * .59 + v[2] * .11), rich = (v, k) => v.map(q => Math.min(255, Math.max(0, gray(v) + (q - gray(v)) * k)));
+const TINTS = { sun: v => blend(v, [255, 246, 226], .08), warm: v => { const w = blend(v, [255, 206, 128], .2); return v[0] > v[2] + 20 ? rich(w, 1.35) : w; }, grow: v => blend(rich(v, 1.45), [255, 176, 226], .09), amber: v => blend(v, [196, 128, 64], .3), moon: v => blend(v, [66, 88, 176], .42) };
 function palette(light) {
   const p = new Uint32Array(8 + Object.keys(COLOR).length);
   p[1] = pack(INK); p[2] = pack(PAPER);
   for (const [name, hex] of Object.entries(PASTELS)) {
     let v = rgb(light === 'night' && NIGHTS[name] || hex);
     if (light === 'night' && !NIGHTS[name]) v = blend(v, [58, 56, 110], .4);
-    if (light === 'lamp') v = blend(v, [255, 226, 160], .12);
+    if (light in TINTS) v = TINTS[light](v);
     p[c[name]] = pack(v);
   }
   return p;
 }
-const PALETTES = { day: palette('day'), night: palette('night'), lamp: palette('lamp') };
-export const dayColors = PALETTES.day, nightTime = () => { const hour = new Date().getHours(); return hour < 6 || hour >= 18; };
+const PALETTES = Object.fromEntries(['day', 'night', 'sun', 'warm', 'grow', 'amber', 'moon'].map(k => [k, palette(k)]));
+export const dayColors = PALETTES.day;
 const lower = name => /^(German|Sulawesi|Sterbai|Julii|Amano|Amazon|Endler|Malaysian|Seiryu|Java|Dalmatian|Monte|African|Siamese)/.test(name) ? name : name[0].toLowerCase() + name.slice(1);
 export const plain = lower;
 
@@ -40,18 +43,19 @@ const nips = i => i.kind === 'ember' && i.special === 1 || i.kind === 'clown'; /
 export function makeScene(view, hooks) {
   const g = view.getContext('2d');
   let W = 470, H = 256, SAND = 212, sheet = new Uint8Array(W * H), img = null, screen = null, waters = new Map();
-  let swim = new Map(), t = 0, bubbles = [], flakes = [], bits = [], leaving = [], lure = null, wiped = new Set(), dip = 0, dipping = 0, still = false;
-  const state = { pick: null, held: null, ghost: null, ring: null, air: null, sponge: false };
+  let swim = new Map(), t = 0, bubbles = [], flakes = [], bits = [], leaving = [], lure = null, wiped = new Set(), dip = 0, dipping = 0, still = false, flow = 0; // flow: how strong the current is
+  const state = { pick: null, held: null, ghost: null, ring: null, air: null, peek: null, mark: null };
   const c = Object.fromEntries(Object.entries(COLOR).map(([name, i]) => [name, i + 7]));
 
-  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false } = {}) {
+  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0 } = {}) {
     x = Math.round(x); y = Math.round(y);
     for (let j = 0; j < s.h; j++) {
       const row = y + j;
       if (row < 0 || row >= H) continue;
+      const push = lean ? Math.round(lean * ((s.h - j) / 100) ** 1.5) : 0; // the current bends what stands in it
       for (let i = 0; i < s.w; i++) {
         let v = s.d[j * s.w + i];
-        const col = x + (flip ? s.w - 1 - i : i);
+        const col = x + push + (flip ? s.w - 1 - i : i);
         if (!v || col < 0 || col >= W || thin && (col + row) % 2) continue;
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
         sheet[row * W + col] = v;
@@ -59,27 +63,42 @@ export function makeScene(view, hooks) {
     }
   }
   const edge = x => SAND + Math.round(Math.sin(x / 57) * 4.5 + Math.sin(x / 20) * 1.8);
-  function water(light, color, scene) {
-    const key = `${W}/${H}/${light}/${color}/${scene}`;
+  // Each theme has its own water, from the surface down, and each floor its own grains.
+  const TEA = { [c.w5]: c.t4, [c['w5-']]: c.t5, [c.haze]: c.t4, [c.mist]: c.t5, [c.dusk]: c.bark, [c['mist-']]: c.bark };
+  const BANDS = { planted: ['w1', 'w2', 'w3', 'w4', 'w5'], stream: ['w1+', 'w1', 'w1', 'w2', 'w3'], black: ['t1', 't2', 't3', 't4', 't5'] };
+  const near2 = (x, y, w, h, n) => { let best = 9, second = 9, id = 0; const a = Math.floor(x / w), b = Math.floor(y / h); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const k = i * 71 + j * 977 + n, d = Math.hypot(x / w - i - .2 - mix(k) * .6, y / h - j - .2 - mix(k + 5) * .6); if (d < best) { second = best; best = d; id = k; } else if (d < second) second = d; } return [best, second, id]; };
+  // Ovals thrown on each other, at their own angle. Returns how far from the middle, which one, and where in it.
+  const pile = (x, y, w, h, n, rx, ry, turn) => { let best = null, on = -1; const a = Math.floor(x / w), b = Math.floor(y / h); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const k = i * 71 + j * 977 + n, top = mix(k + 3); if (top < on) continue; const dx = x - (i + .1 + mix(k) * .8) * w, dy = y - (j + .1 + mix(k + 5) * .8) * h, r = (mix(k + 7) - .5) * 2 * turn, big = .75 + mix(k + 11) * .5, u = (dx * Math.cos(r) + dy * Math.sin(r)) / (w * rx * big), v = (dy * Math.cos(r) - dx * Math.sin(r)) / (w * ry * big), d = Math.hypot(u, v); if (d <= 1) { best = [d, k, u, v]; on = top; } } return best; };
+  // Returns a color, and how dark it is in black and white.
+  const FLOOR = {
+    pale: (x, y, low) => [mix(x * 97 + y * 389) > .93 ? 'tan' : tone(x, y, low) === 1 ? 'dune' : 'sand', mix(x * 97 + y * 389) > .93 ? 1 : 0],
+    gravel: (x, y, low) => { const [d, e, k] = near2(x, y, 3.4, 2.6, 3), n = mix(k + 9); return e - d < .13 ? ['brown', .7] : [tone(x, y, low * .7) === 1 ? 'dune' : ['sand', 'tan', 'stone', 'cream', 'dune'][Math.floor(n * 5)], n * .3]; },
+pebbles: (x, y, low) => { const b = pile(x, y, 8, 5, 40, .72, .62, .5); if (!b) return ['slate-', 1]; const [d, k, , v] = b, pale = ['stone', 'silver', 'cream', 'grey', 'shade', 'sand', 'tan'][Math.floor(mix(k + 9) * 7)]; return d > .8 && v > 0 ? ['slate', 1] : [d < .35 && v < 0 ? `${pale}+` : tone(x, y, low * .8 + (v > .25 ? .4 : 0)) === 1 ? `${pale}-` : pale, mix(k + 9) * .35]; },
+    dark: (x, y, low) => [mix(x * 97 + y * 389) > .95 ? 'shade' : tone(x, y, low + .25) === 1 ? 'edge-' : 'edge', mix(x * 97 + y * 389) > .95 ? 0 : .75],
+litter: (x, y, low) => { const b = pile(x, y, 11, 6, 77, .85, .42, 1.1); if (!b) return FLOOR.pale(x, y, low + .3); const [d, k, u, v] = b, leaf = ['brown', 'bark', 'orange-', 'tan', 'gold-', 'brown+'][Math.floor(mix(k + 4) * 6)]; return d > .84 || Math.abs(v) < .1 ? [`${leaf.replace(/[+-]$/, '')}-`, .9] : [tone(x, y, low * .7 + Math.max(0, v) * .4) === 1 ? `${leaf.replace(/[+-]$/, '')}-` : leaf, .25 + mix(k) * .3]; },
+    soil: (x, y, low) => { const [d, e, k] = near2(x, y, 3, 2.8, 8); return e - d < .16 ? ['bark-', 1] : [tone(x, y, low) === 1 ? 'bark-' : mix(k) > .72 ? 'brown' : 'bark', .65]; },
+  };
+  function water(light, color, scene, look) {
+    const { theme, floor } = look, key = `${W}/${H}/${light}/${color}/${scene}/${theme}/${floor}`;
     if (waters.has(key)) return waters.get(key);
-    const s = new Uint8Array(W * H), night = light === 'night', lamp = light === 'lamp', bands = [c.w1, c.w2, c.w3, c.w4, c.w5], far = scene === 'none' ? null : backdropShape(scene, W, SAND + 8 - TOP, color);
+    const s = new Uint8Array(W * H), night = light === 'night' || light === 'moon', lamp = light !== 'day' && !night, bands = BANDS[theme].map(n => c[n]), far = scene === 'none' ? null : backdropShape(scene, W, SAND + 8 - TOP, color), tea = theme === 'black';
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const deep = Math.max(0, (y - TOP) / (SAND - TOP)), slant = (x + y * .45) % 177, ray = slant > 45 && slant < 72 || slant > 105 && slant < 117;
       // The lamp lights a cone; outside it the water stays dim.
-      const dim = lamp ? Math.min(1, Math.max(0, (Math.abs(x - W / 2) / W - .2 - deep * .16) * 5)) : 0, grain = mix(x * 97 + y * 389), star = mix(x * 31 + y * 7) > .992;
+      const dim = lamp ? Math.min(1, Math.max(0, (Math.abs(x - W / 2) / W - .2 - deep * .16) * 5)) : 0, star = mix(x * 31 + y * 7) > .992, rim = edge(x);
       let v;
       if (y < TOP) v = color ? light === 'day' ? c.white : star ? c.cream : c.coal : light === 'day' ? 2 : star ? 2 : 1;
       else {
-        const b = y < edge(x) && far && y - TOP < far.h ? far.d[(y - TOP) * W + x] : 0;
+        const b = y < rim && far && y - TOP < far.h ? far.d[(y - TOP) * W + x] : 0, ground = y >= rim ? FLOOR[floor](x, y, (y > H - 13 ? .4 : .06) + dim * .5 + (y - rim < 2 && floor !== 'pale' ? .3 : 0)) : null;
         if (color) {
-          if (y >= edge(x)) v = grain > .93 ? c.tan : tone(x, y, (y > H - 13 ? .4 : .06) + dim * .5) === 1 ? c.dune : c.sand;
-          else if (b) v = b;
-          else { const at = Math.min(3.99, Math.max(0, deep * 4.2 + dim * 2.4 - (ray && !lamp ? .8 * (1 - deep * .5) : 0))), n = Math.floor(at); v = bands[n + (tone(x, y, at - n) === 1 ? 1 : 0)]; }
+          if (ground) v = c[ground[0]];
+          else if (b) v = tea ? TEA[b] ?? b : b;
+          else { const at = Math.min(3.99, Math.max(0, deep * (tea ? 5 : 4.2) + dim * 2.4 - (ray && !lamp ? .8 * (1 - deep * .5) : 0))), n = Math.floor(at); v = bands[n + (tone(x, y, at - n) === 1 ? 1 : 0)]; }
         } else {
           let dark;
-          if (y > edge(x)) dark = grain > .93 ? 1 : night ? .3 : (y > H - 10 ? .16 : 0) + dim * .4;
-          else if (y === edge(x)) dark = night ? 0 : 1;
-          else dark = night ? .84 + deep * .2 - (ray ? .09 * (1 - deep) : 0) : .01 + deep * .2 + dim * .6 - (ray && !lamp ? .09 * (1 - deep * .6) : 0);
+          if (y > rim) dark = Math.min(1, ground[1] + (ground[1] > .9 ? 0 : (night ? .3 : 0) + (y > H - 10 ? .16 : 0) + dim * .4));
+          else if (y === rim) dark = night ? 0 : 1;
+          else dark = night ? .84 + deep * .2 - (ray ? .09 * (1 - deep) : 0) : .01 + deep * .2 + (tea ? .12 : 0) + dim * .6 - (ray && !lamp ? .09 * (1 - deep * .6) : 0);
           v = b ? night ? 3 - b : b : tone(x, y, dark);
         }
       }
@@ -120,15 +139,17 @@ export function makeScene(view, hooks) {
   function step() {
     t++;
     if (lure && t > lure.until) lure = null;
+    flow = tank.looks[tank.at].theme === 'stream' ? 1 : 0;
+    for (const i of here()) if (i.kind === 'fall') { const b = box(i), z = b.w / 122; for (let k = 0; k < 2; k++) bits.push({ is: 'fall', x: b.x + b.w * .5 + (Math.random() * 12 - 6) * z, y: b.y + b.h * (.22 + Math.random() * .5), foot: b.y + b.h - 4, until: t + 30 }); if (t % 3 === 0) bits.push({ is: 'foam', x: b.x + b.w * .5 + (Math.random() * 40 - 20) * z, y: b.y + b.h - 3 - Math.random() * 4, until: t + 9 }); }
     if (state.air && t > state.air.until) state.air = null;
     if (state.air && t % 2) bubbles.push({ x: state.air.x + Math.random() * 12 - 6, y: SAND, r: 2 + Math.floor(Math.random() * 3), stone: true });
     if (dipping) { const down = t - dipping; dip = down < 22 ? down / 22 * (SAND - TOP) * .3 : down < 34 ? (SAND - TOP) * .3 : Math.max(0, (1 - (down - 34) / 40) * (SAND - TOP) * .3); if (down > 34 && down < 74) for (let k = 0; k < 4; k++) bits.push({ is: 'rain', x: Math.random() * W, y: Math.random() * 10, until: t + 16 }); if (down > 74) dipping = dip = 0; }
-    const all = swimmers(), rocks = here().filter(i => i.group !== 'fish' && !FLOATS.has(i.kind)), roof = here().filter(i => FLOATS.has(i.kind)), night = nightTime(), rest = night && !tank.lamp, slow = pace(), dance = dipping || t < (state.dance ?? 0);
+    const all = swimmers(), rocks = here().filter(i => i.group !== 'fish' && !FLOATS.has(i.kind)), roof = here().filter(i => FLOATS.has(i.kind)), now = lightNow(), night = nightTime(), rest = now === 'night' || now === 'moon', shade_ = now === 'amber', slow = pace(), dance = dipping || t < (state.dance ?? 0);
     const large = all.filter(i => FISH[i.kind].room >= 25 && part(i) > .5), hunters = all.filter(i => (i.kind === 'angel' || i.kind === 'oscar') && part(i) > .5), longFins = all.filter(i => LONG.has(i.kind)), rivals = all.filter(i => RIVAL.has(i.kind)), lows = all.filter(i => wayOf(i) === 'low');
     const kin = {}, fam = {};
     for (const i of all) { (kin[i.kind] ??= []).push(i); (fam[FISH[i.kind].family] ??= []).push(i); }
     for (const i of all) {
-      const f = fishAt(i), s = FISH[i.kind], art = shapeOf(i), [mood, quick] = TRAITS[i.trait ?? 5], way = wayOf(i), side = Math.min(W / 2, art.w * .4 + 4), owl = s.family === 'loach' || s.family === 'pleco';
+      const f = fishAt(i), s = FISH[i.kind], art = shapeOf(i), [own_, quick] = TRAITS[i.trait ?? 5], mood = own_ === 'shy' && shade_ ? 'calm' : own_, way = wayOf(i), side = Math.min(W / 2, art.w * .4 + 4), owl = s.family === 'loach' || s.family === 'pleco';
       const aged = !i.guest && old(i), top = TOP + dip + art.h / 2 + 2, bottom = SAND + (way === 'low' || way === 'cling' ? 9 : -6) - art.h / 2;
       const go = f.speed * quick * slow * (rest && way !== 'low' && !owl ? .4 : 1) * (s.room >= 25 ? .75 : 1) * (s.family === 'danio' ? 1.5 : 1) * (aged ? .7 : 1);
       const reach = flakes.length && !f.nip ? flakes.filter(x => Math.hypot(x.x - f.x, x.y - f.y) < 260 && (way === 'low' || way === 'walk' || way === 'cling' ? x.y > SAND - 60 || loves(i.kind, x.food) : !FOODS[x.food].heavy || loves(i.kind, x.food))) : [];
@@ -160,7 +181,7 @@ export function makeScene(view, hooks) {
       // Someone holding a finger to the glass: the ones that know you come closer, shy ones watch from a distance.
       const tame = i.trust >= 3 || mood === 'bold' || mood === 'curious' || s.family === 'goldfish' || i.kind === 'betta' || i.kind === 'oscar', called = lure && !food && way !== 'cling' && Math.hypot(lure.x - f.x, lure.y - f.y) < (lure.hold ? 420 : 190);
       // A favorite thing in the tank: visit it now and then.
-      if (!f.act && !food && !lure && !rest && !i.guest && !(f.flee > 0) && !f.nip && (way !== 'school' || i === lead) && Math.random() < .0022 * slow) { const best = favorites(i); if (best.length) f.act = { with: best[Math.floor(Math.random() * best.length)], until: t + 170 + Math.random() * 200 }; }
+      if (!f.act && !food && !lure && !rest && !i.guest && !(f.flee > 0) && !f.nip && (way !== 'school' || i === lead) && Math.random() < .0022 * slow) { const best = favorites(i); if (best.length) { f.act = { with: best[Math.floor(Math.random() * best.length)], until: t + 170 + Math.random() * 200 }; hooks.spot?.(i); } }
       if (f.act && (t > f.act.until || food || called || f.flee > 0 || !here().includes(f.act.with))) f.act = null;
       f.behind = false;
       if (f.gulp) { f.doing = 'dashing up for air'; toward(f.x + f.dir * 20, top - 5, 3.8); if (f.y < top + 2) { f.gulp = 0; bubbles.push({ x: f.x, y: f.y + 8, r: 3 }); } }
@@ -168,7 +189,7 @@ export function makeScene(view, hooks) {
       else if (called && lure.hold) {
         const d = Math.hypot(lure.x - f.x, lure.y - f.y), n = Math.abs(i.id);
         if (tame) { f.doing = i.trust >= 6 ? 'following your finger, it knows you' : 'following your finger'; toward(lure.x + (mix(n * 5) - .5) * 80, way === 'low' ? bottom : lure.y + (mix(n * 9) - .5) * 50, 2.2 + quick); if (way === 'low' ? Math.abs(lure.x - f.x) < 60 : d < 80) { f.close = (f.close ?? 0) + 1; if (f.close === 30) { heart(f); hooks.follow?.(i); } } }
-        else { f.doing = 'watching you from a distance'; if (d > 130) toward(lure.x, lure.y, 1.2); else f.dir = Math.sign(lure.x - f.x) || f.dir; }
+        else { f.doing = 'watching you from a distance'; f.close = (f.close ?? 0) + 1; if (f.close === 70) hooks.follow?.(i); if (d > 130) toward(lure.x, lure.y, 1.2); else f.dir = Math.sign(lure.x - f.x) || f.dir; }
       } else if (called && way !== 'low' && mood !== 'lazy' && (mood === 'shy' || tame)) {
         if (mood === 'shy' && !tame) { f.doing = 'startled by your tap'; tx = Math.sign(f.x - lure.x || 1) * 3; ty = (f.y - lure.y) * .02; }
         else { f.doing = 'coming to see who tapped'; toward(lure.x + (mix(Math.abs(i.id) * 5) - .5) * 50, lure.y + (mix(Math.abs(i.id) * 9) - .5) * 30, 2.4); }
@@ -256,21 +277,22 @@ export function makeScene(view, hooks) {
       if (!food && !dance) for (const o of all) if (o !== i && (way !== 'school' || o.kind !== i.kind) && wayOf(o) !== 'walk') { const e = fishAt(o), dx = f.x - e.x, dy = f.y - e.y, space = (art.w + shapeOf(o).w) * .42, d = Math.hypot(dx, dy * 1.4) || 1; if (d < space) { const k = (1 - d / space) * (f.act ? .5 : 1.3); tx += dx / d * k; if (way !== 'low') ty += (dy || 1) / d * k; } }
       f.vx += (tx - f.vx) * .16; f.vy += (ty - f.vy) * .14;
       f.x += f.vx; f.y += f.vy;
+      if (flow && !food && way !== 'low' && way !== 'cling') f.x -= .35; // the current pushes back a little
       if (Math.abs(f.vx) > .3 && !(f.flare > 0)) f.dir = Math.sign(f.vx);
       if (f.x < side) { f.x = side; f.vx = Math.abs(f.vx); } else if (f.x > W - side) { f.x = W - side; f.vx = -Math.abs(f.vx); }
       f.y = Math.max(top, Math.min(Math.max(top, bottom), f.y));
       f.beat += (way === 'cling' ? .08 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45;
       if (bubbles.length < 7 && Math.random() < .003) bubbles.push({ x: f.x + f.dir * art.w / 2, y: f.y, r: 2 + Math.floor(Math.random() * 4) });
     }
-    for (const b of bubbles) { b.y -= b.stone ? 3 : 1.2; b.x += Math.sin((t + b.r * 9) / 6) * .7; }
-    bubbles = bubbles.filter(b => b.y > TOP + dip + 5);
+    for (const b of bubbles) { b.y -= b.stone ? 3 : 1.2; b.x += Math.sin((t + b.r * 9) / 6) * .7 - flow * 1.6; }
+    bubbles = bubbles.filter(b => b.y > TOP + dip + 5 && b.x > -4);
     for (const f of flakes) {
       const down = f.y < SAND + 6, live = f.food === 'daphnia' || f.food === 'brine';
       if (down) f.y += FOODS[f.food].fall * (f.food === 'daphnia' ? (t + f.k) % 9 < 3 ? -1.4 : 1.6 : 1);
       if (down) f.x += Math.sin(t / (live ? 3 : 7) + f.k) * (live ? 1.1 : f.food === 'flake' ? .6 : .15);
     }
     flakes = flakes.filter(f => t < f.until);
-    for (const b of bits) { if (b.is === 'heart') b.y -= .8; else if (b.is === 'rain') b.y += 9; else if (b.is === 'sand') { b.x += b.vx; b.y += b.vy; b.vy += .35; } }
+    for (const b of bits) { if (b.is === 'heart') b.y -= .8; else if (b.is === 'rain') b.y += 9; else if (b.is === 'fall') { b.y += 5; if (b.y > b.foot) b.until = 0; } else if (b.is === 'sand') { b.x += b.vx; b.y += b.vy; b.vy += .35; } }
     bits = bits.filter(b => t < b.until);
     // Released animals swim off to the side.
     for (const l of leaving) { l.f.dir = 1; l.f.x += 4 + l.f.speed; l.f.y += Math.sin(t / 4) * .8; l.f.beat += 1.6; }
@@ -283,24 +305,26 @@ export function makeScene(view, hooks) {
   const tight = s => s.tight ??= s.d.reduce((a, v, k) => v ? [Math.min(a[0], k % s.w), Math.min(a[1], k / s.w | 0), Math.max(a[2], k % s.w), Math.max(a[3], k / s.w | 0)] : a, [s.w, s.h, 0, 0]);
   const HEART = [[1, 2, 4, 5], [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [2, 3, 4], [3]];
   function paint() {
-    const light = !nightTime() ? 'day' : tank.lamp ? 'lamp' : 'night', night = light === 'night', color = tank.color, q = tank.water[tank.at];
-    const line = color ? c.white : night ? 2 : 1, back = color ? night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
-    const pool = water(light, color, tank.scenes[tank.at]); sheet.set(pool);
+    const light = !still && state.peek && state.peek.until > t ? state.peek.light : lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
+    const look = tank.looks[tank.at], tea = look.theme === 'black', line = color ? c.white : night ? 2 : 1, back = color ? tea ? c.t2 : night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
+    const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool);
     const surface = TOP + Math.round(dip);
     if (dip > 0) for (let y = TOP; y < surface; y++) sheet.copyWithin(y * W, W * 2, W * 3);
     if (q.w >= 50) { const thick = Math.min(.42, (q.w - 40) / 140); for (let y = surface; y < SAND; y++) for (let x = 0; x < W; x++) if (tone(x + 1, y + 2, thick) === 1) sheet[y * W + x] = color ? c['olive+'] : ink; }
     for (let x = 0; x < W; x++) { const y = surface + Math.round(Math.sin(x / 16 + t / 7) * 1.1 + Math.sin(x / 40 - t / 13) * 1.4); dot(x, y, line); dot(x, y + 1, color ? back : night ? 2 : x % 5 < 2 ? 1 : 2); }
-    if (light === 'lamp') {
+    // Faint streaks show which way the water runs.
+    if (look.theme === 'stream') for (let k = 0; k < W / 34; k++) { const long = 9 + mix(k * 7) * 16, y = TOP + 14 + mix(k * 13) * (SAND - TOP - 30), x = W + 30 - (t * (2.2 + mix(k * 3) * 1.6) + mix(k * 17) * (W + 60)) % (W + 60); for (let q = 0; q < long; q++) if (color || q % 3) dot(Math.round(x + q), Math.round(y + Math.sin((x + q) / 23) * 1.5), color ? c.white : ink); }
+    if (!night && light !== 'day') {
       const half = Math.round(W * .2), mid = W >> 1;
       for (let x = mid - half; x <= mid + half; x++) for (let y = 5; y < 17; y++) {
         const rim = x === mid - half || x === mid + half || y === 5 || y === 16;
-        dot(x, y, color ? y > 12 ? c.yellow : rim ? c.edge : c.lilac : y > 12 ? 2 : rim ? 2 : 1);
+        dot(x, y, color ? y > 12 ? c[{ sun: 'white', warm: 'yellow', grow: 'pink', amber: 'gold' }[light]] : rim ? c.edge : c.lilac : y > 12 ? 2 : rim ? 2 : 1);
       }
     }
     const put = i => {
       const b = box(i), wiggle = i.shake > t ? Math.round(Math.sin(t * 2) * 1.6) : 0;
-      stamp(shapeOf(i), b.x + wiggle, b.y, { night, swap: i.group === 'plant' });
-      if (still || i !== state.held && i.id !== state.pick) return;
+      stamp(shapeOf(i), b.x + wiggle, b.y, { night, swap: i.group === 'plant', lean: look.theme === 'stream' && i.group === 'plant' && !FLOATS.has(i.kind) ? -9 - Math.sin(t / 9 + i.x * 20) * 2.5 : 0 });
+      if (still || i !== state.held && i.id !== state.pick && !state.mark?.has(i.id)) return;
       const [l, u, w, h] = tight(shapeOf(i)), x0 = b.x + l - 4, x1 = b.x + w + 4, y0 = b.y + u - 4, y1 = b.y + h + 4;
       for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) dot(x, y, (x + t) % 6 < 3 ? mark : clear);
       for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) dot(x, y, (y + t) % 6 < 3 ? mark : clear);
@@ -332,6 +356,7 @@ export function makeScene(view, hooks) {
     for (const b of bits) {
       const x = Math.round(b.x), y = Math.round(b.y);
       if (b.is === 'heart') HEART.forEach((row, j) => row.forEach(k => dot(x + k - 3, y + j, color ? c.rose : mark)));
+      else if (b.is === 'fall') for (let k = 0; k < 4; k++) dot(x, y + k, color ? c.w4 : mark);
       else if (b.is === 'rain') for (let k = 0; k < 5; k++) dot(x, y + k, color ? c.w4 : mark);
       else if (b.is === 'foam') for (const [j, k] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) dot(x + j, y + k, color ? c.white : mark);
       else for (const k of [0, 1]) dot(x + k, y, color ? c.dune : mark);
@@ -389,17 +414,18 @@ export function makeScene(view, hooks) {
       W = wide; H = high; SAND = H - 44; sheet = new Uint8Array(W * H); waters.clear(); bubbles = []; flakes = []; bits = [];
       view.width = W; view.height = H; img = g.createImageData(W, H); screen = new Uint32Array(img.data.buffer);
     },
-    clear(all = true) { if (all) swim.clear(); bubbles = []; flakes = []; bits = []; leaving = []; lure = null; wiped.clear(); dipping = dip = 0; Object.assign(state, { pick: null, held: null, ghost: null, ring: null, air: null }); },
+    clear(all = true) { if (all) swim.clear(); bubbles = []; flakes = []; bits = []; leaving = []; lure = null; wiped.clear(); dipping = dip = 0; Object.assign(state, { pick: null, held: null, ghost: null, ring: null, air: null, peek: null, mark: null }); },
+    peek(light) { state.peek = { light, until: t + 75 }; }, get t() { return t; },
     forget: id => swim.delete(id), adopt(from, id) { const f = swim.get(from); if (f) swim.set(id, f); swim.delete(from); },
     leave(i) { leaving.push({ i, f: { ...fishAt(i), on: null } }); }, stay() { leaving = []; },
     call(x, y, hold = false) { lure = { x, y, hold, until: t + (hold ? 40 : 45) }; if (!hold || !lure) for (const f of swim.values()) f.close = 0; }, calm() { lure = null; for (const f of swim.values()) f.close = 0; },
-    feed(food, n, x) { const F = FOODS[food]; flakes = [...flakes, ...Array.from({ length: n }, (_, k) => ({ x: x === undefined ? 24 + Math.random() * (W - 48) : x + Math.random() * 30 - 15, y: TOP + 4 + Math.random() * 12, food, k: k + (Math.random() * 3 | 0), bites: F.bites, until: t + 500 }))].slice(-120); },
+    feed(food, n, x, wide = 30) { const F = FOODS[food]; flakes = [...flakes, ...Array.from({ length: n }, (_, k) => ({ x: x === undefined ? 24 + Math.random() * (W - 48) : Math.max(8, Math.min(W - 8, x + (Math.random() - .5) * wide)), y: TOP + 4 + Math.random() * 12, food, k: k + (Math.random() * 3 | 0), bites: F.bites, until: t + 500 }))].slice(-120); },
     change() { dipping = t || 1; state.dance = t + 160; }, wipedAll() { wiped.clear(); }, air(x) { state.air = { x, until: t + 130 }; },
     pop(x, y) { const at = bubbles.findIndex(b => !b.stone && Math.hypot(b.x - x, b.y - y) < 11); if (at < 0) return false; bubbles.splice(at, 1); return true; },
-    at(x, y) {
+    at(x, y, only) { // only: 'things' leaves the animals out, 'fish' leaves the rest out
       const inside = (b, pad = 3) => x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
-      const hit = swimmers().reverse().find(i => { const f = fishAt(i), s = shapeOf(i); return inside({ x: f.x - s.w / 2, y: f.y - s.h / 2, w: s.w, h: s.h }); });
-      if (hit) return hit;
+      const hit = only !== 'things' && swimmers().reverse().find(i => { const f = fishAt(i), s = shapeOf(i); return inside({ x: f.x - s.w / 2, y: f.y - s.h / 2, w: s.w, h: s.h }); });
+      if (hit || only === 'fish') return hit;
       // Large pieces are mostly gaps, so what counts is what is really drawn there.
       return here().filter(i => i.group !== 'fish' && inside(box(i))).sort((a, b) => b.y - a.y).find(i => { const b = box(i), s = shapeOf(i); for (let j = -4; j <= 4; j += 2) for (let k = -4; k <= 4; k += 2) { const u = Math.round(x - b.x) + k, v = Math.round(y - b.y) + j; if (u >= 0 && v >= 0 && u < s.w && v < s.h && s.d[v * s.w + u]) return true; } return false; });
     },

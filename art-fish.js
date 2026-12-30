@@ -1,5 +1,5 @@
 // Every fish and shrimp in the aquarium.
-import { COLOR, E, FREE, N, PI, abs, atan2, base, both, ceil, clamp, cos, curve, darker, each, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, names, once, path, profile, put, recolor, round, sin, tone } from './art-core.js';
+import { swimSide, COLOR, E, FREE, N, PI, abs, atan2, base, both, ceil, clamp, cos, curve, darker, each, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, names, once, path, profile, put, recolor, round, sin, tone } from './art-core.js';
 import { BIG_BODIES, BIG_FORMS, BIG_VARIETY } from './art-fish-big.js';
 
 /* ---------- fish ---------- */
@@ -74,14 +74,8 @@ export const VARIETY = {
   guppy: [{ name: 'Albino guppy', pale: true, eye: 'red', swap: { aqua: 'cream', blue: 'peach', rose: 'red', pink: 'peach' } }],
   cobra: [{ name: 'Red cobra guppy', swap: { yellow: 'red', coal: 'cream', cream: 'peach' } }],
   koi: [{ name: 'Tuxedo koi guppy', mark: (u, v, x, y, a, b) => u < .56 + v * .05 ? E(1, 'coal') : FORMS.koi.mark(u, v, x, y, a, b) }],
-  neon: [
-    { name: 'Diamond head neon tetra', mark: (u, v) => u > .6 && v < .25 ? E(2, mix(round(u * 40) * 7 + round(v * 9)) < .35 ? 'white' : 'aqua') : FORMS.neon.mark(u, v) },
-    { name: 'Black neon tetra', brow: 'red', thin: 1.1, mark: (u, v) => v > -.05 && v < .42 && u < .93 ? E(1, 'coal') : v > -.36 && v < 0 ? E(2, 'white') : E(2, v < 0 ? 'olive' : v > .75 ? 'white' : 'grey') },
-  ],
-  cardinal: [
-    { name: 'Gold cardinal tetra', pale: true, swap: { slate: 'yellow', silver: 'cream', red: 'peach' } },
-    { name: 'Green neon tetra', fin: 'silver', mark: (u, v) => abs(v + .06) < .34 && u < .95 ? E(1, v < -.12 ? 'aqua' : 'blue') : v > .28 && u < .42 ? E(2, 'rose') : E(2, v < 0 ? 'olive' : 'silver') },
-  ],
+  neon: [{ name: 'Black neon tetra', brow: 'red', thin: 1.1, mark: (u, v) => v > -.05 && v < .42 && u < .93 ? E(1, 'coal') : v > -.36 && v < 0 ? E(2, 'white') : E(2, v < 0 ? 'olive' : v > .75 ? 'white' : 'grey') }],
+  cardinal: [{ name: 'Green neon tetra', fin: 'silver', mark: (u, v) => abs(v + .06) < .34 && u < .95 ? E(1, v < -.12 ? 'aqua' : 'blue') : v > .28 && u < .42 ? E(2, 'rose') : E(2, v < 0 ? 'olive' : 'silver') }],
   ember: [{ name: 'Serpae tetra', iris: 'cream', body: 'rasbora', thin: 1.05, fin: 'red', fat: null, mark: (u, v, x, y) => abs(u - .65 + v * .03) < .035 - max(0, v) * .05 && v < .35 && v > -.7 ? E(1, 'coal') : both(x, y, v < -.2 ? .35 : .1, 'red', 'wine', .35 - v * .5), fins: (n, q) => n === 0 ? q > .8 ? E(2, 'white') : E(1, 'coal') : n === 2 && q > .82 ? E(1, 'coal') : 0, paint: () => E(2, 'red') }],
   rummy: [{ name: 'Albino rummy-nose', pale: true, eye: 'red', swap: { ...PALE, mint: 'cream' } }],
   emperor: [{ name: 'Black emperor tetra', dark: true, fin: 'coal', mark: (u, v, x, y) => v > .7 ? E(2, 'slate') : v > -.35 && v < -.1 && u < .9 ? E(2, 'deep') : E(1, v < -.35 ? 'edge-' : 'coal'), fins: (n, q) => q > .8 ? E(2, 'yellow') : E(1, 'coal'), paint: (q, p) => abs(p) < .1 ? E(1, 'coal') : E(2, abs(p) > .8 ? 'yellow' : 'edge') }],
@@ -145,7 +139,8 @@ function fish(s, L, frame, color, variety) {
   const deep = s.body === 'discus' || s.body === 'angel', wide = deep ? 1 + (fat - 1) * .25 : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
   const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1), body = L * (1 - s.tail), fan = L * s.fan * (grow + 1) / 2 * 1.12, reach = f => f ? f[2] * L * grow : 0;
   const cy = ceil(max(max(...B.up.map(p => p[1])) * L * wide + reach(s.top) * .95, max(...B.down.map(p => p[1])) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = deep ? 1 + (st.trail - 1) * .22 : st.trail, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
-  const phase = frame * PI / 4, bend = x => { const k = max(0, (nose - x) / L); return sin(phase + k * 3.4) * L * .062 * st.wave * k ** 1.8; };
+  // Discus, angelfish and gouramis hold the body still and row with their side fins.
+  const glides = deep || s.body === 'gourami' || s.body === 'pearl', phase = frame * PI / 4, bend = x => { const k = max(0, (nose - x) / L); return sin(phase + k * 3.4) * L * .062 * st.wave * k ** 1.8 * .1; }; // almost still from the side: swimSide does the swinging
   const mark = variety?.mark ?? s.mark, swap = variety?.swap;
   const tint = (cell, ray) => { if (!cell) return cell; const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return variety?.pale && !ray && (cell & 7) === 1 ? cell + 1 : cell; };
   const shaded = (cell, v, x, y) => v < (deep ? -.9 : -.75) || v < (deep ? -.7 : -.5) && tone(x, y, .45) === 1 ? darker(cell) : v > .78 && !deep && !s.dark ? lighter(cell) : cell;
@@ -196,9 +191,10 @@ function fish(s, L, frame, color, variety) {
     const [u, len, name] = s.feelers, x = at(u - k * .03), y = mid(u) + down(u) * .85, l = len * L * (1 - k * .15), sway = sin(phase + k * 1.4) * L * .03;
     path(g, curve([[x, y], [x - l * .22 - sway * .4, y + l * .4], [x - l * .62 - sway, y + l * .72 + k * 2], [x - l - sway, y + l * .8 + k * 3 + sway]], 6), tint(E(5, name)) | FREE);
   }
+  swimSide(g, at(.62), L * .9, phase, glides ? .12 : s.body === 'betta' || s.web === 'fan' ? .3 : .38);
   // Side fin: a small leaf that flaps.
   if (L > 24) {
-    const n = L * .15, flap = .55 + sin(phase * 2) * .22, x0 = at(.64), y0 = mid(.64) + down(.64) * .3, base_ = tint(E(2, s.pale ?? (s.ink ? 'silver' : s.fin)));
+    const n = L * .15, flap = .55 + sin(phase * (glides ? 1 : 2)) * (glides ? .5 : .22), x0 = at(.64), y0 = mid(.64) + down(.64) * .3, base_ = tint(E(2, s.pale ?? (s.ink ? 'silver' : s.fin)));
     for (let i = 0; i <= n; i++) { const w = sin(PI * min(1, (i + 1) / (n + 1)) ** .7) * n * .3; for (let k = -w; k <= w; k++) put(g, x0 - i, y0 + i * flap + k, k > w - 1 || i > n - 1 ? darker(base_) - 1 : lighter(base_)); }
   }
   // Eye: a pupil in a light ring, with a glint.
