@@ -119,7 +119,7 @@ export function makeScene(view, hooks) {
     x = Math.round(x) + dx; y = Math.round(y) + dy; const { w, h, d } = s;
     for (let j = 0; j < h; j++) { const push = sway ? Math.round(sway(j)) : 0; for (let i = 0; i < w; i++) {
       const v = d[j * w + i]; if (!v || v === 3) continue; const at = flip ? w - 1 - i : i, col = x + push + at, row = y + j; if (col < 0 || col >= W || row < 0 || row >= H) continue;
-      const k = row * W + col, n = veil[k]; if (n & 8) veil[k] = n & 64 | 16 | ((n & 7) === 4 ? 1 : deeper(n, 2));
+      const k = row * W + col, n = veil[k]; if (n & 8) veil[k] = n & 192 | 16 | ((n & 7) === 4 ? 1 : deeper(n, 2));
     } }
   }
   // Things are darker at the lower right, away from the light, and where they stand in the ground.
@@ -139,7 +139,7 @@ export function makeScene(view, hooks) {
         const col = x + push + (flip ? w - 1 - i : i);
         if (!v || col < 0 || col >= W || thin && (col + row) % 2) continue;
         const seen_ = mask ? mask(col, row) : 1; if (!seen_) continue; // 2: in the dark of a cave
-        if (dim) { const q = turn?.[j * w + i] ?? 0; sheet[row * W + col] = v === 3 ? 2 : v; veil[row * W + col] = 8 | ORDER[Math.min(6, dim + Math.max(0, -q))]; continue; } // on the back wall: the quiet colors of plants and decor, darker, and never a highlight
+        if (dim) { const q = turn?.[j * w + i] ?? 0, k = row * W + col; if (dim > 1) behind.set(k, sheet[k] | veil[k] << 8); sheet[k] = v === 3 ? 2 : v; veil[k] = (dim > 1 ? 136 : 8) | ORDER[Math.min(6, dim + Math.max(0, -q))]; continue; } // on the back wall: the quiet colors of plants and decor, darker, and never a highlight
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
         sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * w + i] ? turn[j * w + i] > 0 ? 104 : 72 | ORDER[-turn[j * w + i]] : 72; if (seen_ === 2) { const k = row * W + col, q = veil[k]; veil[k] = 72 | deeper(q & 32 ? 0 : q, q & 32 ? 1 : 2); }
       }
@@ -1157,7 +1157,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     stamp(s, w.x - left, w.y - foot_ + (rest_ ? 0 : 8), { flip: w.dir < 0, night: night && !color });
   }
   function paint() {
-    gleams = []; halo = new Map();
+    gleams = []; halo = new Map(); behind.clear();
     const light = lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
     const look = tank.looks[tank.at], tea = look.theme === 'black', line = color ? c.white : night ? 2 : 1, back = color ? tea ? c.t2 : night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
     const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool[0]); veil.set(pool[1]);
@@ -1277,7 +1277,20 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     }
     if (glooms.size > 8) glooms.clear(); glooms.set(key, map); return map;
   }
-  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { let v = veil[k]; if (v & 128) { out[k] = p[sheet[k]]; continue; }  out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } if (gloom) { const less = DIM[tank.looks[tank.at].theme === 'black' ? 1 : 0]; for (let k = W * TOP; k < n; k++) { let q = gloom[k]; if (!q || veil[k] & 128) continue; if (veil[k] & 64) q = q * .7 | 0; const [a, b, d] = less[q], v = out[k]; out[k] = (255 << 24 | ((v >> 16 & 255) * d >> 8) << 16 | ((v >> 8 & 255) * b >> 8) << 8 | (v & 255) * a >> 8) >>> 0; } } glow(out); } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
+  // What clings to the back wall is as far away as the plants on the backdrop, so it loses its detail like they do (owner): its pattern melts into a few flat tones, its edge is soft, and the water in front of it takes part of its color.
+  // 128 without 64 marks such a dot, and behind holds what was there before. Whatever is drawn over it later clears the mark.
+  const behind = new Map();
+  function hazy(out, p) {
+    if (!behind.size) return; const far_ = k => (veil[k] & 192) === 128, done = []; const wide = behind.size > 4500 ? 2 : 1; // small ones lose less, or nobody could tell them apart
+    for (const [k, was] of behind) {
+      if (!far_(k)) continue; let r_ = 0, g_ = 0, b = 0, n = 0, all = 0; for (let y = -wide; y <= wide; y++) for (let x = -wide; x <= wide; x++) { const q = k + y * W + x; if (q < 0 || q >= out.length) continue; all++; if (!far_(q)) continue; const v = out[q]; r_ += v & 255; g_ += v >> 8 & 255; b += v >> 16 & 255; n++; }
+      const old = was >> 8, water_ = p[((old & 32 ? 8 : old & 7) + (old & 8 ? 18 : 9)) * 256 + (was & 255)], part_ = n / all, mist = .3 + (1 - part_) * .55, to = [water_ & 255, water_ >> 8 & 255, water_ >> 16 & 255];
+      done.push(k, ...[r_, g_, b].map((v, i) => { const q = v / n; return Math.round((q + (to[i] - q) * mist) / 9) * 9; }));
+    }
+    for (let i = 0; i < done.length; i += 4) out[done[i]] = (255 << 24 | Math.min(255, done[i + 3]) << 16 | Math.min(255, done[i + 2]) << 8 | Math.min(255, done[i + 1])) >>> 0;
+  }
+  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { let v = veil[k]; if ((v & 192) === 192) { out[k] = p[sheet[k]]; continue; }  out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } hazy(out, p); glow(out); if (gloom) { const less = DIM[tank.looks[tank.at].theme === 'black' ? 1 : 0]; for (let k = W * TOP; k < n; k++) { let q = gloom[k]; if (!q || (veil[k] & 192) === 192) continue; if (veil[k] & 64) q = Math.min(100, q * 1.2 | 0); // fish swim through the shade and get as dark as all the rest, their shine too (owner)
+      const [a, b, d] = less[q], v = out[k]; out[k] = (255 << 24 | ((v >> 16 & 255) * d >> 8) << 16 | ((v >> 8 & 255) * b >> 8) << 8 | (v & 255) * a >> 8) >>> 0; } } } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.
   let subject = null, lens = [0, 1], full = null; const cam = { z: 1, x: 0, y: 0 };
