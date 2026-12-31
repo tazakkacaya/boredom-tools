@@ -96,7 +96,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Things stand in the ground: a wide soft shadow, a tight darker one at the foot, and a thin line that follows the real foot of the picture (`touch()`).
 - Fish keep their full color; water, ground, plants and decor are a little darker (`QUIET` in `tank-scene.js`), so fish never blend in. Blues get deeper, not gray.
 - Fish: every kind has its own body outline, back fin, mouth and eye position, so it can be told by shape alone. `tube()` lights the ridge and shades the belly, `fishTone()` keeps warm colors warm in the shade. A darker row marks where fins leave the body, fins get paler toward the edge, and black fish have a lighter line on top.
-- Bettas follow the halfmoon show standard: tail, back fin and belly fin equally long, in one oval. Sources are at the top of the betta part in `art-fish-big.js`.
+- Bettas follow the halfmoon show standard: tail, back fin and belly fin equally long, in one oval. A gap of water and a dark edge keep the three apart. Sources are at the top of the betta part in `art-fish-big.js`.
 - `relief()` decides where a picture is light or shaded, by comparing how much there is on both sides of a dot. Plants, wood and rocks are lit from the upper left, fish from straight above because they turn around.
 - Black and white is untouched by all of this.
 - From the shop, animals arrive a third grown and plants 70% (`BOUGHT`, owner). Babies, cuttings and side plants still start small.
