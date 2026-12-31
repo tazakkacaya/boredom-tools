@@ -211,15 +211,18 @@ export function setupAquarium() {
     if (on === filming) return; if (on) { newsPanel(false); if (page) go(null); putAway(false); st.pick = null; open = before = null; tip.hidden = true; render(); wasPaused = paused; paused = false; }
     filming = on; shown = null; cast.hidden = true; win.classList.toggle('film', on); hall.hidden = !on; scene.film(on, calm.matches); if (!on) paused = wasPaused;
     if (on) { hall.focus({ preventScroll: true }); lights(); if (win.requestFullscreen) { asked = true; win.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}).finally(() => { asked = false; if (!filming && document.fullscreenElement === win) document.exitFullscreen(); }); } navigator.wakeLock?.request('screen').then(l => { if (filming) lock = l; else l.release(); }, () => {}); }
-    else { clearTimeout(rested); lock?.release().catch(() => {}); lock = null; if (document.fullscreenElement === win) document.exitFullscreen().catch(() => {}); main.querySelector('[data-open=tools]').focus({ preventScroll: true }); }
+    else { clearTimeout(rested); lock?.release().catch(() => {}); lock = null; if (document.fullscreenElement === win) document.exitFullscreen().catch(() => {}); const from = $('#aqua-cinema'); (from.offsetParent ? from : main.querySelector('[data-open=tools]')).focus({ preventScroll: true }); }
     fit(); render(); run();
   }
   document.addEventListener('fullscreenchange', () => { if (filming && !asked && document.fullscreenElement !== win) cinema(false); });
+  // The icon says what kind of scene it is: love, a quarrel, food, sleep, a bubble nest, or just an animal.
+  const MOOD = { court: 'heart', kiss: 'heart', flare: 'angry', eat: 'food', sneak: 'food', sleep: 'moon', nest: 'bubble' };
   // Who is on, and what it does. It stays for a few seconds and comes back with the buttons.
   function credits() {
     const q = scene.shot, who = q ? q.ids.map(id => here().find(i => i.id === id)).filter(Boolean) : [];
     if (!who.length) { cast.hidden = true; if (q) shown = q; return; }
-    cast.classList.toggle('mono', !T().color); cast.classList.toggle('old', q === shown && Date.now() - castAt > 8000); if (q !== shown) { shown = q; castAt = Date.now(); const names = [...new Set(who.map(i => i.called || (part(i) < BABY ? `Baby ${plain(named(i))}` : named(i))))]; cast.firstElementChild.textContent = listed(names); }
+    cast.classList.toggle('mono', !T().color); cast.classList.toggle('old', q === shown && Date.now() - castAt > 8000); if (q !== shown) { shown = q; castAt = Date.now(); const y0 = scene.toWorld(0, 0).y, high = scene.toWorld(0, view.height).y - y0; cast.classList.toggle('low', (scene.fishAt(who[0]).y - y0) / high < .48); // never over the animal it is about
+      const names = [...new Set(who.map(i => i.called || (part(i) < BABY ? `Baby ${plain(named(i))}` : named(i))))]; cast.querySelector('b').textContent = listed(names); cast.querySelector('use').setAttribute('href', `#a-${MOOD[q.what] ?? 'fish'}`); }
     const what = upper(scene.fishAt(who[0]).doing || 'swimming'); if (cast.lastElementChild.textContent !== what) cast.lastElementChild.textContent = what; cast.hidden = false;
   }
   hall.onclick = e => { lights(); if (!e.target.closest('button')) scene.next(); };
@@ -228,6 +231,7 @@ export function setupAquarium() {
     if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape') return; const k = e.key.toLowerCase(), press = e.target.closest('button') && (k === ' ' || k === 'enter'); if (press) return;
     const act = { ' ': () => scene.next(), arrowright: () => scene.next(), n: () => scene.next(), v: () => cinema(false), l: () => light(!R.lampOn()), m: () => mute.onclick() }[k]; if (!act) return; e.preventDefault(); if (!e.repeat) act();
   };
+  $('#aqua-cinema').onclick = () => cinema(true);
   $('#aqua-next').onclick = () => scene.next(); $('#aqua-leave').onclick = () => cinema(false);
   // Every tank pixel covers a whole number of screen pixels, so the picture stays sharp.
   // The tank gets as wide as the window allows. A large one on a small screen keeps its size and scrolls sideways.
