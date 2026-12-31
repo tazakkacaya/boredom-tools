@@ -28,7 +28,6 @@ const BODIES = {
   tall: { up: [[0, .05], [.25, .17], [.55, .25], [.82, .15], [1, 0]], down: [[0, .05], [.25, .2], [.6, .27], [.85, .15], [1, 0]] },
   cory: { up: [[0, .048], [.3, .095], [.62, .205], [.8, .168], [.92, .096], [1, 0]], down: [[0, .042], [.25, .078], [.55, .1], [.82, .1], [.94, .078], [1, 0]] },
   pygmy: { up: [[0, .045], [.3, .08], [.6, .155], [.82, .125], [.94, .07], [1, 0]], down: [[0, .042], [.3, .075], [.6, .1], [.85, .095], [1, 0]] },
-  betta: { up: [[0, .062], [.35, .095], [.68, .098], [.86, .062], [.95, .032], [1, 0]], down: [[0, .062], [.35, .108], [.66, .122], [.86, .092], [.95, .05], [1, 0]] },
   rasbora: { up: [[0, .042], [.18, .08], [.52, .182], [.8, .112], [.93, .055], [1, 0]], down: [[0, .042], [.18, .088], [.5, .182], [.8, .132], [.93, .066], [1, 0]] },
   slim: { up: [[0, .038], [.25, .068], [.56, .1], [.84, .075], [1, 0]], down: [[0, .038], [.25, .078], [.58, .115], [.85, .08], [1, 0]] },
   molly: { up: [[0, .085], [.28, .108], [.62, .132], [.82, .082], [.94, .035], [1, 0]], down: [[0, .08], [.3, .115], [.6, .17], [.82, .135], [.94, .07], [1, 0]] },
@@ -63,7 +62,6 @@ const FORMS = {
   pygmy: cory({ long: 30, body: 'pygmy', thin: .96, at: [.84, .2], fin: 'silver', mark: (u, v) => abs(v) < .2 ? E(1, 'coal') : v < 0 ? E(2, 'grey') : E(2, 'white') }),
   sterbai: cory({ long: 54, fin: 'orange', mark: (u, v, x, y) => v > .5 ? E(2, 'cream') : hypot((x % 5) - 2, ((y + (floor(x / 5) & 1) * 2) % 5) - 2) < (u > .6 ? 1.3 : 1.9) === u > .6 ? E(2, 'cream') : E(1, 'coal') }),
   julii: cory({ long: 52, fin: 'silver', mark: (u, v, x, y, a, b) => v > .55 ? E(2, 'white') : u > .66 ? (dots(a, b, 3, .5) ? E(1, 'coal') : E(2, 'stone')) : abs(v) < .13 && a % 4 < 3 ? E(1, 'coal') : abs(v) < .3 ? E(2, 'white') : dots(a, b, 4, .5) ? E(1, 'coal') : E(2, 'silver'), fins: (n, q) => n === 0 && q > .52 ? E(1, 'coal') : 0, paint: (q, p, x, y) => abs(q * 4.5 % 1 - .5) < .17 && q > .2 ? E(1, 'edge') : E(2, 'silver') }),
-  betta: { mouth: 'up', gill: .76, long: 62, body: 'betta', tail: .42, fan: .34, web: 'moon', top: [.6, .1, .28, .22], low: [.68, .04, .28, .2], side: [.72, .66, .24, .1], fin: 'violet', mark: (u, v, x, y) => both(x, y, .7, u > .82 ? 'violet' : 'deep', 'violet', .7 - u), paint: (q, p, x, y) => q > .86 ? E(2, 'pink') : both(x, y, q * .35, 'lilac', 'violet', .75 - q) },
   angel: { long: 98, body: 'angel', tail: .2, fan: .13, web: 'paddle', top: [.6, .2, .44, .34], low: [.6, .2, .46, .36], side: [.7, .64, .5, .3], fin: 'cream', mark: (u, v) => abs(u - .85 + v * v * .03) < .035 || abs(u - .54) < .055 || abs(u - .12) < .045 ? E(1, 'coal') : E(2, v < -.35 && u > .55 ? 'yellow' : v > .4 ? 'white' : 'silver') },
   discus: { ribbon: true, trail: 1.3, iris: 'red', at: [.86, .12], long: 104, body: 'discus', tail: .15, fan: .125, web: 'paddle', top: [.84, .02, .08, .05], low: [.64, .02, .08, .05], side: [.72, .67, .16, .1], fin: 'aqua', mark: (u, v) => abs(u - .86 + v * v * .05) < .028 ? E(1, 'coal') : sin(v * 14 + sin(u * 11) * 1.3) > .4 ? E(1, 'aqua') : E(2, u > .73 - v * v * .05 ? 'yellow' : 'peach') },
   harlequin: tetra({ rays: true, long: 44, body: 'rasbora', top: [.6, .38, .17, .09], low: [.46, .14, .12, .07], fat: null, fin: 'orange', mark: (u, v, x, y) => u < .56 - max(0, -v) * .12 && v > -.2 - u * .9 && v < .12 + u * 1.25 ? E(1, 'coal') : both(x, y, v < -.3 ? .35 : .08, 'peach', 'orange', v < .25 ? .7 : .2), paint: (q, p) => E(2, abs(p) > .6 ? 'red' : 'peach') }),
@@ -102,16 +100,6 @@ export const VARIETY = {
   matano: [{ name: 'Blue bolt shrimp', legs: 'blue', skin: (s, v, x, y) => both(x, y, s > .62 ? .8 : .1, s > .62 ? 'blue' : 'w2', s > .62 ? 'deep' : 'blue', s > .62 ? s - .2 : s * .8) }],
   amano: [{ name: 'Snow Amano shrimp', pale: true, swap: { tan: 'white', brown: 'silver', silver: 'white', grey: 'silver' } }],
   crystal: [{ name: 'Crystal black shrimp', swap: { red: 'coal', pink: 'grey' } }],
-  betta: [
-    { name: 'Koi betta', mark: (u, v, x, y) => wave(u, v, 9) > .5 ? E(1, 'coal') : wave(u + .3, v, 7) > .35 ? E(1, 'orange') : E(2, 'white'), swap: { violet: 'orange', lilac: 'white', pink: 'peach' } },
-    { name: 'Black orchid crowntail betta', spikes: .42, tail: .44, fin: 'coal', ink: true, mark: (u, v, x, y, a, b) => u < .8 && dots(a, b, 4, 1) ? E(2, 'deep') : E(1, 'coal'), fins: (n, q) => q < .5 ? E(2, 'deep') : 0, paint: (q, p, x, y) => q < .55 ? both(x, y, q, 'blue', 'deep', q + .2) : E(1, 'coal') },
-    { name: 'Turquoise plakat betta', tail: .25, fan: .19, web: 'round', rays: true, thin: 1.18, top: [.52, .26, .2, .06], low: [.64, .04, .17, .07], side: [.72, .66, .16, .06], fin: 'aqua', mark: (u, v, x, y, a, b) => u > .82 ? E(1, 'slate') : dots(a, b, 3, .5) ? E(1, 'mist') : E(2, 'aqua'), paint: (q, p) => q > .84 ? E(1, 'mist') : E(2, q < .4 ? 'aqua' : 'mint') },
-    { name: 'Double tail betta', web: 'split', rays: true, top: [.68, .06, .28, .16], fan: .36, fin: 'rose', mark: (u, v, x, y) => both(x, y, .15, 'cream', 'pink', .6 - u * .4), paint: (q) => E(2, q > .82 ? 'white' : q > .3 ? 'pink' : 'rose') },
-    { name: 'Veiltail betta', web: 'round', tail: .5, fan: .25, droop: .22, top: [.56, .16, .26, .22], low: [.66, .04, .24, .3], fin: 'red', mark: (u, v, x, y) => both(x, y, .5, u > .82 ? 'plum' : 'red', 'wine', .75 - u * .3), paint: (q, p, x, y) => both(x, y, .3 - q * .3, 'red', 'wine', .7 - q) },
-    { name: 'Galaxy halfmoon betta', tail: .44, fan: .4, fin: 'deep', mark: (u, v, x, y, a, b) => spots(a, b, 5, 1.1) ? E(2, 'white') : u > .78 ? E(1, 'orange') : E(1, wave(u, v, 8) > .3 ? 'edge-' : 'deep'), fins: (n, q, u, x, y) => spots(x, y, 6, 1.1) ? E(2, 'white') : q > .75 ? E(1, 'edge-') : 0, paint: (q, p, x, y) => spots(x, y, 6, 1.1) ? E(2, 'white') : sin(p * 6 + q * 4) > .6 ? E(1, 'orange') : E(1, q > .8 ? 'edge-' : 'deep') },
-    { name: 'Mustard gas betta', web: 'delta', tail: .4, fan: .26, fin: 'yellow', mark: (u, v, x, y) => both(x, y, .75, u > .84 ? 'slate' : 'deep', 'deep-', .4 - v * .3), rays: true, fins: (n, q) => q > .86 ? E(1, 'deep') : 0, paint: (q) => q > .88 || q < .14 ? E(1, 'deep') : E(2, q > .7 ? 'gold' : 'yellow') },
-    { name: 'Dragon scale betta', web: 'spade', rays: true, tail: .42, fan: .3, top: [.58, .14, .24, .14], low: [.68, .04, .24, .14], fin: 'red', mark: (u, v, x, y, a, b) => u > .84 ? E(1, 'wine') : (a + (b & 1) * 2) % 4 === 0 ? E(1, 'shade') : E(2, 'white'), paint: (q) => E(2, q < .25 ? 'white' : 'red') },
-  ],
   angel: [{ name: 'Koi angelfish', mark: (u, v) => u > .62 && v < .1 ? E(2, 'orange') : wave(u, v, 8) > .62 ? E(1, 'coal') : E(2, 'white'), swap: { cream: 'white' } }],
   discus: [{ name: 'Blue diamond discus', mark: (u, v, x, y) => both(x, y, .2, 'aqua', 'blue', .55 - v * .4), swap: {} }],
   harlequin: [{ name: 'Black harlequin rasbora', mark: (u, v, x, y) => u < .74 && v < .72 ? E(1, 'coal') : E(2, v < 0 ? 'orange' : 'peach') }],
@@ -217,7 +205,7 @@ function fish(s, L, frame, color, variety, state) {
     const [u, len, name] = s.feelers, x = at(u - k * .03), y = mid(u) + down(u) * .85, l = len * L * (1 - k * .15), sway = sin(phase + k * 1.4) * L * .03;
     path(g, curve([[x, y], [x - l * .22 - sway * .4, y + l * .4], [x - l * .62 - sway, y + l * .72 + k * 2], [x - l - sway, y + l * .8 + k * 3 + sway]], 6), tint(E(5, name)) | FREE);
   }
-  swimSide(g, at(.62), L * .9, phase, glides ? .12 : s.body === 'betta' || s.web === 'fan' ? .3 : .38);
+  swimSide(g, at(.62), L * .9, phase, glides ? .12 : s.web === 'fan' ? .3 : .38);
   const was = g.d.slice();
   // Side fin: a small leaf that flaps.
   if (L > 24) {

@@ -60,7 +60,7 @@ function draw(s, L, frame, color, state) {
     const cell = (i, q, x, y) => { if (!paint) return plain; p.i = i; p.q = q; p.x = x; p.y = y + 200; return paint(p); };
     const ni = ceil(long * 1.45) + 2, nq = ceil(tall * 1.4) + 2, spiky = f.jag ?? s.jag ?? 0, rays = max(3, round(long / (L > 60 ? 3.6 : 3)));
     for (let k = 0; k <= ni; k++) {
-      const i = k / ni, a = along(f.root, i), b = along(f.rim, i), m = 1 - spiky * abs(sin(i * rays * PI)), n = ceil(hypot(b[0] - a[0], b[1] - a[1]) * 1.3) + 1; let was = -1;
+      const i = k / ni, a = along(f.root, i), b = along(f.rim, i), m = 1 - spiky * abs(sin(i * rays * PI / (s.comb ?? 1))) ** (s.comb ? .7 : 1), n = ceil(hypot(b[0] - a[0], b[1] - a[1]) * 1.3) + 1; let was = -1;
       for (let j = 0; j <= n; j++) { const q = j / n * m; place(i, q, a, b); const [x, y] = spot, key = y * g.w + x; if (key !== was && x >= 0 && y >= 0 && x < g.w && y < g.h) g.d[key] = cell(i, q, x, y); was = key; }
     }
     // Rays start where there is room for them, so roots never clog.
@@ -97,7 +97,7 @@ function draw(s, L, frame, color, state) {
   if (s.gill && L > 40) for (let v = -.5; v <= .62; v += .03) { const [x, y] = at(s.gill - .04 * cos(v * 1.9), v), k = round(y) * g.w + round(x), c = g.d[k]; if (c) g.d[k] = darker(c); }
   if (s.lips) { const [x, y] = at(.97, s.lips); for (let i = 0; i <= L * .06; i++) for (let k = 0; k <= L * .028; k++) if (hypot(i / (L * .06) - .5, k / (L * .028) - .4) < .62) put(g, x - i, y + k, k > L * .028 - 1 ? darker(pale('cream')) - 1 : pale('cream')); }
   plainOver(g, bare, 0);
-  s.eel ? swimSide(g, cx + body * .86, L * .5, phase, .34, 9) : swimSide(g, cx + body * .6, L * .85, phase, s.lips ? .22 : s.wen ? .24 : .34);
+  s.eel ? swimSide(g, cx + body * .86, L * .5, phase, .34, 9) : swimSide(g, cx + body * .6, L * .85, phase, s.swing ?? (s.lips ? .22 : s.wen ? .24 : .34));
   const was = g.d.slice();
   // Side fin: a small rayed fan that flaps.
   if (s.side && L > 22) {
@@ -113,7 +113,7 @@ function draw(s, L, frame, color, state) {
   for (let x = floor(ex) - 7; x <= ex + 7; x++) for (let y = floor(ey) - 7; y <= ey + 7; y++) { const d = hypot(x - ex, y - ey); if (d <= r) put(g, x, y, E(1, s.eye.pupil ?? 'coal')); else if (d <= ring && !speck && (!color || L > 26 || s.eye.clear)) put(g, x, y, E(2, color && y > ey + r * .6 && (s.eye.ring ?? 'white') === 'white' ? 'silver' : s.eye.ring ?? 'white')); else if (r > 1.4 && d <= ring + .9 && s.eye.rim) put(g, x, y, E(1, s.eye.rim)); }
   if (L > 22 && !speck) { const gx = ex + (r < 2.2 ? .5 : r * .45), gy = ey - (r < 2.2 ? .5 : r * .45); put(g, gx, gy, pale('white')); if (r > 2.6) { put(g, gx - 1, gy, pale('white')); put(g, gx, gy + 1, pale('white')); } }
   plainOver(g, was);
-  return finish(g, color, true, true);
+  return finish(g, color, !s.comb, true); // gaps between the spikes of a crowntail stay open
 }
 // One soft step down for the marks between scales. They stay paper in black and white.
 const scaleMark = c => hue(c) > N && hue(c) <= 2 * N ? c : darker(c);
@@ -245,11 +245,52 @@ const oscar = { ...cich, long: 170, body: .78, fin: 'edge', gill: .77, skin: ['s
     return E(p.s.plain ? tone(p.x, p.y, p.v < 0 ? .12 : 0) : 1, dither(p, .5 - p.v * 1.1, p.s.skin[0], p.s.skin[1]));
   } };
 
-const FISH = { goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
+/* ---------- bettas ---------- */
+// comb: spikes as wide as this many rays, for the crowntail.
+// Fins follow the show standard for a halfmoon (bettas4all, chapter 3G): the tail is a half circle, back fin, belly fin and tail are equally long, the belly fin runs along more
+// than half the body, the back fin sits over the rear half, and the whole fish fits an oval. Colors and the other types after photos on aquariumcoop.com, thevetdesk.com and a-z-animals.com.
+const halfmoon = r => [-90, -72, -54, -36, -18, 0, 18, 36, 54, 72, 90].map(a => [.03 + r * cos(a * PI / 180), r * sin(a * PI / 180)]);
+const sickle = (n = 1) => ({ a: .86, b: .81, jag: 0, edge: [[.87, .1 * n], [.85, .2 * n], [.78, .3 * n], [.7, .36 * n], [.77, .22 * n], [.8, .08]] });
+const anal = { a: .64, b: .05, edge: [[.62, .1], [.56, .22], [.44, .29], [.25, .325], [0, .34], [-.24, .33], [-.3, .24], [-.12, .08], [0, .01]] };
+const betta = { long: 62, body: .58, fin: 'violet', bend: .035, flow: .085, swing: .16, jag: .07, scales: .075, gill: .76,
+  up: [[0, .078], [.15, .086], [.4, .108], [.62, .108], [.78, .094], [.9, .064], [.97, .03], [1, .01]], down: [[0, .078], [.15, .088], [.4, .114], [.6, .12], [.76, .106], [.9, .076], [.97, .04], [1, .012]],
+  tail: halfmoon(.385), top: [{ a: .47, b: .06, edge: [[.52, .12], [.5, .25], [.36, .31], [.14, .335], [-.1, .335], [-.3, .28], [-.2, .12], [0, .01]] }], low: [anal, sickle()],
+  side: { u: .73, v: .3, len: .13, wide: .45, turn: .3, fin: 'lilac' }, eye: { u: .855, v: -.18, r: .03 }, mouth: { v: -.2, len: .035, drop: .5 },
+  mark: p => p.u > .8 ? E(1, p.v < .2 ? 'plum' : 'violet') : p.v < -.35 ? dither(p, .5, ink('violet'), ink('deep')) : ink('violet'),
+  paint: p => p.f.a > .8 ? ink('plum') : edged(p, .86) ? pale('pink') : p.q > .45 ? pale('lilac') : dither(p, .75 - p.q, pale('lilac'), ink('violet')) };
+// Short fins like the wild fish: a round tail, a small back fin, and a belly fin that ends in a point.
+const plakat = { body: .68, flow: .04, swing: .24, jag: .05, tail: halfmoon(.2), up: betta.up.map(([u, h]) => [u, h * 1.12]), down: betta.down.map(([u, h]) => [u, h * 1.12]),
+  top: [{ a: .43, b: .14, edge: [[.46, .08], [.42, .16], [.3, .2], [.14, .2], [-.01, .15], [.02, .06], [.09, .01]] }], low: [{ a: .64, b: .05, edge: [[.62, .05], [.5, .09], [.25, .125], [.02, .17], [-.12, .2], [-.08, .1], [.02, .01]] }, sickle(.85)] };
+const edged = (p, q) => p.q > q && (p.f.tail || p.i < .74); // no colored edge where a fin lies over the tail
+const patches = (p, k, seed) => cloud(p.x / (p.L * k) + seed, p.y / (p.L * k) * .9, seed);
+const streaks = (p, n, wide) => abs(p.i * n % 1 - .5) < wide * (1.15 - p.q); // colored rays that run out toward the edge
+
+const FISH = { betta, goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
 export const BIG_BODIES = {};
 export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state) => draw(variety ? { ...s, ...variety } : s, L, frame, color, state) }]));
 // Real varieties. Each one replaces some parts of the usual form.
 export const BIG_VARIETY = {
+  betta: [
+    // Red or orange and black patches on a pinkish white fish, on the fins too.
+    { name: 'Koi betta', fin: 'white', mark: p => p.u > .82 && p.v > -.1 ? pale('peach+') : patches(p, .1, 3) > .64 ? ink('coal') : patches(p, .13, 8) > .52 ? ink('orange') : pale('white'), paint: p => p.f.a > .8 ? pale('peach') : patches(p, .1, 14) > .7 ? ink('coal') : patches(p, .15, 21) > .56 ? ink(p.q > .8 ? 'peach' : 'orange') : pale(p.q > .75 ? 'white' : 'peach+'), side: { ...betta.side, fin: 'white' } },
+    // All black with steel blue between the rays, and skin that stops well before the ray tips.
+    { name: 'Black orchid crowntail betta', fin: 'coal', jag: .5, comb: 2.3, inkRays: false, mark: p => p.u < .78 && p.v < .1 && dots(p.x + 60, p.y, 4, .8) ? ink('deep') : ink('coal'), paint: p => p.f.a < .8 && p.q < .72 && streaks(p, p.f.tail ? 9 : 7, .26) ? E(1, p.q < .4 ? 'blue' : 'deep') : ink('coal'), side: { ...betta.side, fin: 'slate' } },
+    { name: 'Turquoise plakat betta', ...plakat, fin: 'aqua', mark: p => p.u > .82 ? ink('slate') : p.v < -.3 ? ink('mist') : dither(p, .5, pale('aqua'), ink('mist')), paint: p => p.f.a > .8 ? ink('mist') : edged(p, .86) ? ink('dusk') : p.q < .45 ? ink('mist') : pale('aqua'), side: { ...betta.side, fin: 'aqua' } },
+    // Two tails on a wide stalk, a shorter thicker body, and a back fin as long as the belly fin.
+    { name: 'Double tail betta', fin: 'rose', body: .54, up: betta.up.map(([u, h]) => [u, h * 1.12]), down: betta.down.map(([u, h]) => [u, h * 1.12]), top: [{ ...anal, a: .62, edge: anal.edge.map(([u, h]) => [u - .03, h * .97]) }],
+      tail: [[.03, -.37], [.16, -.365], [.29, -.29], [.365, -.17], [.34, -.06], [.2, -.02], [.07, 0], [.2, .02], [.34, .06], [.365, .17], [.29, .29], [.16, .365], [.03, .37]],
+      mark: p => p.u > .82 ? pale('peach') : p.v < -.2 ? dither(p, .5, pale('cream'), pale('pink')) : pale('cream'), paint: p => p.f.a > .8 ? pale('rose') : pale(edged(p, .84) ? 'white' : p.q > .4 ? 'pink' : 'rose'), side: { ...betta.side, fin: 'cream' } },
+    // The tail hangs like a veil and ends in a point, the back fin is a curved blade, the belly fin is short in front and long behind.
+    { name: 'Veiltail betta', fin: 'red', jag: .03, flow: .1, tail: [[.03, -.15], [.13, -.185], [.27, -.13], [.4, -.01], [.52, .15], [.58, .29], [.42, .27], [.26, .22], [.12, .17], [.03, .13]],
+      top: [{ a: .47, b: .16, edge: [[.47, .09], [.38, .17], [.2, .2], [-.05, .19], [-.32, .14], [-.12, .08], [.08, .02]] }], low: [{ a: .66, b: .05, edge: [[.64, .1], [.52, .17], [.3, .25], [.02, .33], [-.34, .41], [-.24, .22], [-.02, .02]] }, sickle(.95)],
+      mark: p => p.u > .8 ? ink(p.v < 0 ? 'wine' : 'red') : p.v < -.3 ? dither(p, .5, ink('red'), ink('wine')) : ink('red'), paint: p => p.f.a > .8 ? ink('wine') : p.q < .3 ? dither(p, .5, ink('red'), ink('wine')) : ink('red'), side: { ...betta.side, fin: 'rose' } },
+    // A koi betta with blue and white flecks like stars, and a pale face.
+    { name: 'Galaxy halfmoon betta', fin: 'orange', scales: 0, mark: p => p.u > .8 ? pale(p.v < -.2 ? 'silver' : 'peach+') : dots(p.x + 60, p.y, 5, .8) ? pale('white') : dots(p.x + 63, p.y + 2, 7, 1.1) ? ink('blue') : patches(p, .12, 5) > .52 ? ink('wine') : ink('orange'), paint: p => p.f.a > .8 ? ink('orange') : p.q < .62 && streaks(p, 6, .2) ? ink('blue') : edged(p, .9) ? ink('blue') : patches(p, .13, 17) > .56 ? ink('wine') : pale('orange'), side: { ...betta.side, fin: 'peach' } },
+    // Steel blue body, yellow fins with a dark blue edge.
+    { name: 'Mustard gas betta', fin: 'yellow', mark: p => p.u > .82 ? ink('slate-') : p.v < -.2 ? ink('deep') : dither(p, .5, ink('deep'), ink('blue')), paint: p => p.f.a > .8 ? pale('gold') : edged(p, .88) ? ink('deep') : p.q < .34 && streaks(p, 8, .3) ? ink('deep') : pale(p.q > .62 ? 'gold' : 'yellow'), side: { ...betta.side, fin: 'yellow' } },
+    // Thick white metal scales over the body and the fin roots, on red fins.
+    { name: 'Dragon scale betta', fin: 'red', tail: halfmoon(.33), scales: .065, mark: p => p.u > .84 ? ink('red') : p.v < -.35 ? pale('white') : pale('silver'), paint: p => p.f.a > .8 ? ink('red') : p.q < .42 && streaks(p, 8, .3) ? pale('silver') : ink('red'), side: { ...betta.side, fin: 'rose' } },
+  ],
   goldfish: [
     { name: 'Shubunkin', fin: 'silver', mark: calico(.62, -.05), paint: calicoFin },
     { name: 'Sarasa comet', fin: 'white', tail: [[.46, -.27], [.53, -.25], [.38, -.1], [.18, 0], [.36, .1], [.5, .24], [.44, .27]], mark: koi(.56, 'red'), paint: p => pale(p.q < .55 ? 'red' : 'white') },
