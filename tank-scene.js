@@ -141,6 +141,7 @@ export function makeScene(view, hooks) {
         const seen_ = mask ? mask(col, row) : 1; if (!seen_) continue; // 2: in the dark of a cave
         if (dim) { const q = turn?.[j * w + i] ?? 0, k = row * W + col; if (dim > 1) behind.set(k, sheet[k] | veil[k] << 8); sheet[k] = v === 3 ? 2 : v; veil[k] = (dim > 1 ? 136 : 8) | ORDER[Math.min(6, dim + Math.max(0, -q))]; continue; } // on the back wall: the quiet colors of plants and decor, darker, and never a highlight
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
+        if (halo.size || gleams.size) { const k = row * W + col; halo.delete(k); gleams.delete(k); } // it is in front of a fish that shines
         if (glass && glass[v] < 1) { const k = row * W + col; through.set(k, [v, sheet[k], veil[k], glass[v]]); } else if (through.size) through.delete(row * W + col);
         sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * w + i] ? turn[j * w + i] > 0 ? 104 : 72 | ORDER[-turn[j * w + i]] : 72; if (seen_ === 2) { const k = row * W + col, q = veil[k]; veil[k] = 72 | deeper(q & 32 ? 0 : q, q & 32 ? 1 : 2); }
       }
@@ -1044,24 +1045,24 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
 
   /* ----- drawing ----- */
   // Dots that shine get their color at the very end, after light and shade. halo: a soft light around them.
-  let gleams = [], halo = new Map();
+  let gleams = new Map(), halo = new Map();
   function shine(i, f, s, x0, y0, flip) {
     const strong = NEON.has(i.kind), light = lightNow(), asleep = light === 'night' || light === 'moon', want = asleep ? 0 : light === 'day' ? .72 : 1;
     f.sheen = f.sheen === undefined || still ? want : f.sheen + (want - f.sheen) * (1 - .98 ** Math.max(0, t - (f.seen ?? t))); f.seen = t; const L = f.sheen, x1 = Math.round(x0), y1 = Math.round(y0), at = ((t * .022 + mix(Math.abs(i.id) * 3) * 3) % 3) - .4, spread = strong ? L > .5 ? (L - .5) * .75 : 0 : 0;
     for (let j = 0; j < s.h; j++) for (let q = 0; q < s.w; q++) {
       const v = s.d[j * s.w + q]; if (v < 8) continue; const b = base(v - 7), blue = BLUES.has(b), red = strong && REDS.has(b); if (!blue && !red) continue;
       const x = x1 + (flip ? s.w - 1 - q : q), y = y1 + j; if (x < 0 || x >= W || y < 0 || y >= H) continue; const k = y * W + x, u = q / s.w, spark = Math.max(0, 1 - Math.abs(u - at) / .1) * Math.min(1, L * 1.2);
-      if (!strong) { if (spark > .05) gleams.push([k, v, [214, 250, 255], spark * .6]); continue; }
-      if (red) { if (b === COLOR.pink && L > .4) continue; gleams.push(L > .4 ? [k, v, [255, 74, 96], (L - .4) * .95] : [k, v, [128, 112, 156], (.4 - L) * 1.7]); continue; }
+      if (!strong) { if (spark > .05) gleams.set(k, [v, [214, 250, 255], spark * .6]); continue; }
+      if (red) { if (b === COLOR.pink && L > .4) continue; gleams.set(k, L > .4 ? [v, [255, 74, 96], (L - .4) * .95] : [v, [128, 112, 156], (.4 - L) * 1.7]); continue; }
       const turn = .5 + .5 * Math.sin(u * 5 + f.x * .03 + (f.lean || f.tilt || 0) * 5 + f.beat * .12), bright = mixed([54, 138, 255], [30, 232, 224], turn), dark = [98, 78, 196]; // it turns from blue to green with the angle
-      let to = mixed(dark, bright, Math.min(1, L / .7)); if (Math.floor((v - 8) / N) === 2 && L > .3) to = mixed(to, [226, 255, 252], .3); to = mixed(to, [240, 255, 255], spark * .85); gleams.push([k, v, to, .55 + .4 * L]);
+      let to = mixed(dark, bright, Math.min(1, L / .7)); if (Math.floor((v - 8) / N) === 2 && L > .3) to = mixed(to, [226, 255, 252], .3); to = mixed(to, [240, 255, 255], spark * .85); gleams.set(k, [v, to, .55 + .4 * L]);
       if (spread > 0) for (let e = 1; e < 6; e++) for (const g_ of [k - e * W, k + e * W, k - e, k + e]) { const a_ = spread * (1 - e / 6); if (g_ >= W * TOP && g_ < W * H && a_ > (halo.get(g_) ?? 0)) halo.set(g_, a_); }
     }
   }
   const glow = out => {
     const put_ = (k, to, a_) => { const n = out[k], r = n & 255, g_ = n >> 8 & 255, b = n >> 16 & 255; out[k] = (255 << 24 | Math.round(b + (to[2] - b) * a_) << 16 | Math.round(g_ + (to[1] - g_) * a_) << 8 | Math.round(r + (to[0] - r) * a_)) >>> 0; };
-    const lit = new Set(gleams.map(q => q[0])); for (const [k, a_] of halo) if (!lit.has(k)) put_(k, [96, 226, 255], a_);
-    for (const [k, v, to, a_] of gleams) if (sheet[k] === v && veil[k] & 64) put_(k, to, Math.min(1, a_)); // not where something stands in front
+    for (const [k, a_] of halo) if (!gleams.has(k)) put_(k, [96, 226, 255], a_);
+    for (const [k, [v, to, a_]] of gleams) if (sheet[k] === v && veil[k] & 64) put_(k, to, Math.min(1, a_)); // not where something stands in front
   };
   let sign = 0; // 8 for bubbles, which are shaded like the water around them. 128 while signs are drawn: hearts, clouds and marks are not in the water, so shade and tea leave them alone
   const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) { sheet[y * W + x] = v; veil[y * W + x] = sign === 8 ? 8 : 64 | sign; } };
@@ -1114,7 +1115,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // Its shadow on the wall behind it, a little lower and softer at the edge.
   function wallShade(s, x, y) { x = Math.round(x) + 3; y = Math.round(y) + 5; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { if (!s.d[j * s.w + i]) continue; const u = x + i, v = y + j; if (u < 0 || u >= W || v < TOP + 2 || v >= H) continue; const k = v * W + u, n = veil[k]; if (n & 80) continue; const edge_ = !s.d[(j + 1) * s.w + i] || !s.d[j * s.w + i + 1] || !s.d[j * s.w + i - 1]; if (edge_ && (u + v) % 2) continue; veil[k] = n & 8 | 16 | ((n & 7) === 4 ? 2 : deeper(n, 2)); } }
   // Plants sway row by row, so one picture gives a new pose in every frame. The wave runs along the tank from left to right.
-  const swayOf = (i, s) => { const k = t * Math.PI / 36 - i.x * 5 + i.id, float = FLOATS.has(i.kind), foot = float ? s.line : s.h - 3; return j => { const d = foot - j; return float ? d < 0 ? Math.sin(k - d / 9) * Math.min(3, -d / 7) : 0 : Math.sin(k + d / 26) * Math.min(6, Math.max(0, d) / 14); }; };
+  const swayOf = (i, s) => { const k = t * Math.PI / 36 - i.x * 5 + i.id, float = FLOATS.has(i.kind), foot = float ? s.line : s.h - 3; const deep = float && s.h - s.line > 70; return j => { const d = foot - j; return float ? d < 0 ? deep ? Math.sin(k + d / 34) * Math.min(7, -d / 16) : Math.sin(k - d / 9) * Math.min(3, -d / 7) : 0 : Math.sin(k + d / 26) * Math.min(6, Math.max(0, d) / 14); }; };
   // The current bends what stands in it.
   const bent = i => tank.looks[tank.at].theme === 'stream' && i.group === 'plant' && !FLOATS.has(i.kind) ? -9 - Math.sin(t / 9 + i.x * 20) * 2.5 : 0;
 
@@ -1192,7 +1193,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     stamp(s, w.x - left, w.y - foot_ + (rest_ ? 0 : 8), { flip: w.dir < 0, night: night && !color });
   }
   function paint() {
-    gleams = []; halo = new Map(); behind.clear(); through.clear();
+    gleams = new Map(); halo = new Map(); behind.clear(); through.clear();
     const light = lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
     const look = tank.looks[tank.at], tea = look.theme === 'black', line = color ? c.white : night ? 2 : 1, back = color ? tea ? c.t2 : night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
     const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool[0]); veil.set(pool[1]); bare = pool;

@@ -1,7 +1,7 @@
 // Sounds and music for the aquarium. Every file is public domain (CC0); sound/SOURCES.md says who made it.
 // Nothing is loaded or played before the player switches the sound on.
 const LEVELS = { drop: .7, feed: .7, pop: .5, tap: .35, water: .35, cut: .4, splash: .4, court: .9, eggs: .8, born: .9, visitor: .55, level: .9, trophy: .6, news: .4, bye: .7 };
-const TRACKS = 3, GAP = 15000; // Satie's three Gymnopédies in order, with a quiet moment between them (owner)
+const TRACKS = 6, GAP = 15000; // Satie's three Gymnopédies and his first three Gnossiennes in order, with a quiet moment between them (owner)
 
 export function makeSound(get) { // get: { on, fx, music }, with both volumes from 0 to 10
   let ctx = null, fx = null, tune = null, player = null, at = 0, live = false, pause = 0, last = {};

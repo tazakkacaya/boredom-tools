@@ -313,7 +313,7 @@ function shrimp(s, L, frame, color, variety, state) {
   const limb = tint(E(5, s.legs === 'white' ? 'edge' : s.legs)) | FREE, leg = color ? darker(limb) : limb, at = t => spine[round(t * (spine.length - 1))];
   // Feelers first, then legs, so the shell covers where they start.
   const head = at(1), long = L * .66;
-  for (const [k, rise] of [[1, .12], [.86, .62]]) path(g, curve([[head[0], head[1] + L * .035], [head[0] + L * .26, head[1] + L * (.045 - .03 * rise)], [head[0] + long * .68 * k, head[1] - long * rise * .3 + sin(phase) * .6], [head[0] + long * k, head[1] - long * (rise * .42 - .06) + sin(phase + 1) * 1.4]], 6), limb);
+  for (const [k, rise] of [[1, .5], [.8, .8]]) path(g, curve([[head[0] - 1, head[1] - 1], [head[0] + long * .4 * k, head[1] - long * rise * .55 + sin(phase) * .6], [head[0] + long * k, head[1] - long * rise * .35 + sin(phase + 1) * 1.4]], 6), limb); // high bows (owner)
   const legs = L < 30 ? 3 : 5, floor_ = L * .66 + oy;
   for (let i = 0; i < legs; i++) { const [x, y] = at(.58 + i * .32 / (legs - 1)), step = sin(phase + i * 1.6) * L * .035; path(g, [[x, y + L * .05], [x + L * .05 + step, y + L * .2], [x + L * .02 + step, floor_ - max(0, cos(phase + i * 1.6)) * L * .03]], leg); }
   for (let i = 0; i < 4; i++) { const [x, y] = at(.2 + i * .1), step = sin(phase * 2 + i) * L * .02; line(g, x, y + L * .04, x - L * .03 + step, y + L * .15, leg); }

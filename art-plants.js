@@ -5,7 +5,7 @@ import { COLOR, crisp, E, FREE, PI, abs, atan2, both, ceil, clamp, cos, curve, d
 // Every plant and piece of decor comes in SHAPES arrangements and in the sizes of SCALES.
 export const SHAPES = 6, SCALES = [.6, .8, 1, 1.3, 1.65];
 // [width, height] at full growth. The floating ones hang from the surface: their height is the length of the roots.
-export const PLANT_SIZE = { grass: [54, 40], moss: [30, 24], kelp: [52, 150], crypt: [62, 36], val: [44, 170], leaf: [62, 84], cabomba: [60, 112], fern: [66, 58], red: [60, 74], anubias: [62, 40], sword: [112, 80], tiger: [80, 76], lily: [66, 0], duck: [112, 9], salvinia: [116, 20], frogbit: [132, 52], redroot: [112, 34], lettuce: [150, 56],
+export const PLANT_SIZE = { grass: [54, 40], moss: [30, 24], kelp: [52, 150], crypt: [62, 36], val: [44, 170], leaf: [62, 84], cabomba: [60, 112], fern: [66, 58], red: [60, 74], anubias: [62, 40], sword: [112, 80], tiger: [80, 76], lily: [66, 0], duck: [112, 9], salvinia: [116, 20], frogbit: [132, 190], redroot: [112, 34], lettuce: [150, 56],
   // Tall and wide ones for the back of the tank.
   ludwigia: [122, 124], rotala: [136, 112], hygro: [138, 154], ambulia: [128, 142], giantval: [140, 192], bacopa: [114, 116], jungle: [166, 134], bolbitis: [136, 104], bamboo: [112, 178], crinum: [150, 172], hornwort: [140, 184], mosswall: [140, 116],
   // Version 14: the lace plant, pennywort, banana lily, moneywort and more anubias. Heights keep the real order: petite 5 cm, nana 13, coffeefolia 15, barteri 30 (buildyouraquarium.com, portlandaquarium.net, buceplant.com).
@@ -21,7 +21,7 @@ export const FLOATS = new Set(['duck', 'salvinia', 'frogbit', 'redroot', 'lettuc
 // room is the way up to the surface, for the lily. The scene makes it sway.
 // The result of a floating plant has line, the row that sits on the water.
 export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, color = false } = {}) {
-  const z = SCALES[size], [wide, full] = PLANT_SIZE[kind], tall = max(5, round((full * z || room) * (.12 + .88 * grow))), floats = FLOATS.has(kind);
+  const z = SCALES[size], [wide, full] = PLANT_SIZE[kind], tall = max(5, round((kind === 'frogbit' ? min(full * z ** .7, (room ?? 260) * .8) : full * z || room) * (.12 + .88 * grow))), floats = FLOATS.has(kind);
   return once(`${kind}/${shape}/${size}/${tall}/${grow === 1}/${color}`, () => {
     const g = grid((wide + (SPILL[kind] ?? 0)) * z + 30, tall + (floats ? 40 : 24)), cx = g.w / 2, ground = floats ? kind === 'lettuce' ? 27 : 13 : g.h - 1, dark = E(1, 'leaf'), stem = E(1, 'green'), k = z ** .6;
     const R = n => mix(shape * 977 + n * 61 + 17), pickN = (n, a, b) => a + floor(R(n) * (b - a + 1));
@@ -32,6 +32,8 @@ export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, co
     const flower = (x, y, petal) => { for (let a = -6; a <= 6; a++) for (let b = -6; b <= 6; b++) { const r = hypot(a, b), q = abs(sin(atan2(b, a) * 2.5)); if (r < 3 + 3.2 * q) dot(x + a, y + b, r < 1.8 ? E(1, 'orange') : r > 5 ? E(2, petal) : E(2, `${petal}+`)); } };
     const pad = (x, y, rx, ry, v) => { for (let a = -rx; a <= rx; a++) for (let b = -ry; b <= ry; b++) if ((a / rx) ** 2 + (b / ry) ** 2 <= 1) dot(x + a, y + b, b < -ry * .3 ? darker(v) : v); };
     const root = (x, len, v) => { for (let y = 0; y < len; y += .8) dot(x + sin(y / 6 + x) * min(2.5, y / 7), -y, v); };
+    // A root of frogbit: a long string with fine hairs, thickest in the middle, that wanders a little on its way down.
+    const brush = (x, len, side, n) => { const w = 1.2 + R(n + 91) * 1.6, drift = side * (2 + R(n + 93) * 7), a = R(n + 95) * 6; for (let y = 0; y < len; y += .8) { const q = y / len, X = x + drift * q ** .7 + sin(y / 17 + a) * min(3, y / 12); dot(X, -y, E(1, q < .5 ? 'green' : 'green+')); if (len > 26 && q > .06 && floor(y / .8) % 3 === 0) { const h = w * sin(PI * min(1, q * .9 + .1)) ** .5, d = floor(y / 2.4) % 2 ? 1 : -1; for (let e = 1; e <= h; e++) dot(X + d * e, -y - e * .5, E(2, 'mint')); } } };
     const cloudy = (x, y, i) => mix(floor(x / 2.6) * 71 + floor(y / 2.6) * 131 + i * 17);
     // A few stems of different heights, spread around the middle.
     const stems = (n, gap, low) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * gap * k + (R(i + 20) - .5) * gap * .5, high: tall * (i === floor(R(9) * n) ? 1 : lerp(low, .92, R(i + 30))), lean: (i - (n - 1) / 2) * .05 + (R(i + 40) - .5) * .12, i }));
@@ -205,7 +207,9 @@ export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, co
         const x = (n > 1 ? i / (n - 1) - .5 : 0) * (span - each_ * .6) + (R(i + 50) - .5) * each_ * .3, long = tall * (.6 + R(i + 60) * .4), up = R(i + 70) < .3 ? 1 : 0;
         if (kind === 'duck') { if (i % 2) root(x, long, E(5, 'green')); pad(x, up, 2.8, 1.4, E(2, R(i + 80) < .4 ? 'mint' : 'green')); pad(x + 3, 0, 2, 1, E(2, i % 3 ? 'green' : 'mint')); }
         else if (kind === 'salvinia') { for (const q of [-4, -2, 0, 2, 4]) root(x + q, long * (1 - abs(q) * .08), E(5, 'brown')); for (const d of [-1, 1]) leaf(x, 1, d > 0 ? .42 : PI - .42, 12 * k, 3.1 * k, d * .42, E(2, (i + (d > 0)) % 3 ? 'green' : 'mint'), false); }
-        else if (kind === 'frogbit') { for (let q = -4; q <= 4; q++) root(x + q * 1.8, long * (1 - abs(q) * .1), E(5, 'leaf')); for (const d of [-1, 1]) { pad(x + d * 13 * k, 1, 11 * k, 2.8 * k, E(2, d > 0 ? 'green' : 'mint')); pad(x + d * 5 * k, 4 * k, 8 * k, 2.4 * k, E(2, d > 0 ? 'mint' : 'green')); } if (grow === 1 && i === 0) flower(x, 9, 'cream'); }
+        else if (kind === 'frogbit') { // One main root of up to 30 cm and finer ones of about 10 (weeds.dpi.nsw.gov.au): they hang through the tank like a curtain (owner). Every rosette has its own length.
+          const deep = tall * (i % 3 === 1 ? .32 + R(i + 61) * .25 : .62 + R(i + 60) * .38); for (const [q, part_] of [[-3, .3], [3, .36], [-2, .5], [2, .44], [-1, .68], [1, .8], [0, 1]]) brush(x + q * 2.4, deep * part_ * (.8 + R(i * 9 + q + 80) * .2), q / 3, i * 9 + q + 100);
+          for (const d of [-1, 1]) { pad(x + d * 13 * k, 1, 11 * k, 2.8 * k, E(2, d > 0 ? 'green' : 'mint')); pad(x + d * 5 * k, 4 * k, 8 * k, 2.4 * k, E(2, d > 0 ? 'mint' : 'green')); } if (grow === 1 && i === 0) flower(x, 9, 'cream'); }
         else if (kind === 'redroot') { for (let q = -2; q <= 2; q++) root(x + q * 1.8, long * (1 - abs(q) * .1), E(5, 'red')); for (const [d, y, name] of [[-1, 1, 'rose'], [1, 1, 'red'], [-.35, 3, 'peach'], [.4, 4, 'rose']]) pad(x + d * 8 * k, y, 6.5 * k, 2.5 * k, E(abs(d) === 1 ? 1 : 2, name)); }
         else { // a head of thick, ribbed leaves: the outer ones lie on the water, the inner ones stand up
           const m = k * (.45 + grow * .55); for (let q = -7; q <= 7; q++) root(x + q * 2.1, long * (1 - abs(q) * .07), E(5, 'shade'));
