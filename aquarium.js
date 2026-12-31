@@ -2,12 +2,13 @@
 import { PASTELS, tone } from './art-core.js';
 import { BABY } from './art-babies.js';
 import { ageOf } from './art-young.js';
-import { fishLong, fishShape } from './art-fish.js';
+import { differs, fishLong, fishShape } from './art-fish.js';
 import { plantShape, rockShape } from './art-plants.js';
 import { trophyShape } from './art-trophies.js';
 import * as A from './tank-awards.js';
 import * as F from './tank-family.js';
 import * as R from './tank-rules.js';
+import { WINGS } from './art-wings.js';
 import { crumb, dayColors, fishColors, makeScene, plain, TOP } from './tank-scene.js';
 import { makeSound } from './sound.js';
 
@@ -46,9 +47,9 @@ function picture(shape, { unknown = false, w = 96, h = 72 } = {}) {
   return el;
 }
 // Large fish shrink a little so they fit.
-const portrait = (kind, look = 0, wide = 92, high = 70, state = 0, age = 1) => { const draw = L => fishShape(kind, L, 0, R.tank.color, look, state, age), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
+const portrait = (kind, look = 0, wide = 92, high = 70, state = 0, age = 1, sex = 0) => { const draw = L => fishShape(kind, L, 0, R.tank.color, look, state, age, sex), long = fishLong(kind, sex), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
 // A fish as it looks today: a baby, a young one with short fins, or grown.
-const today = (i, wide, high, state = 0) => part(i) < BABY ? young(i.kind, i.special) : portrait(i.kind, i.special, wide, high, state, ageOf(part(i), BABY));
+const today = (i, wide, high, state = 0) => part(i) < BABY ? young(i.kind, i.special) : portrait(i.kind, i.special, wide, high, state, ageOf(part(i), BABY), i.sex);
 const young = (kind, look = 0) => fishShape(kind, fishLong(kind) * .5, 0, R.tank.color, look, 3);
 const drawn = (group, kind, o) => (group === 'plant' ? plantShape : rockShape)(kind, { ...o, color: R.tank.color });
 // The largest size that fits the space, so its pixels stay whole.
@@ -75,7 +76,8 @@ export function setupAquarium() {
   // What the hand holds: null, or { is: 'food', food }, { is: 'cut' }, { is: 'sponge' }, { is: 'hand' }. item is an animal, plant or piece about to be placed: every tap on the tank places one.
   let tool = null;
   const holds = is => tool?.is === is;
-  const scene = makeScene(view, { follow: friend, spot: () => reached('spot'), cue: is => { if (is !== 'visitor') return noise.play(is); const v = R.visitor(), key = `${v.kind}${v.special}${v.rare}`; if (key !== rang) { rang = key; ring_(); noise.play('visitor'); } } }), st = scene.state;
+  const scene = makeScene(view, { follow: friend, spot: () => reached('spot'), cue: is => { if (is !== 'visitor') return noise.play(is); const v = R.visitor(), key = `${v.kind}${v.special}${v.rare}`; if (key !== rang) { rang = key; ring_(); noise.play('visitor'); } },
+    often: TEST, wing: (kind, on) => later_(`A ${plain(WINGS[kind].name)} is resting ${on ? `on the ${plain(R.PLANTS[on].name)}` : 'at the edge of the water'}.`) }), st = scene.state;
   const T = () => R.tank, noise = makeSound(() => R.tank.sound);
   let rang = ''; // the visitor that was announced already
 
@@ -332,7 +334,7 @@ export function setupAquarium() {
       const kinds = [...new Set(all.map(i => i.kind))], some = kinds.map(k => all.filter(i => i.kind === k));
       const [some_, turn_] = pages('mine', some, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(same => {
         const i = same[0];
-        const b = button(() => { const at = same.findIndex(o => o.id === st.pick); choose(same[(at + 1) % same.length], true); }, '', picture(portrait(i.kind, i.special)), make('span', `${spec(i).name}${same.length > 1 ? ` × ${same.length}` : ''}`), small(feel(i)));
+        const b = button(() => { const at = same.findIndex(o => o.id === st.pick); choose(same[(at + 1) % same.length], true); }, '', picture(portrait(i.kind, i.special, 92, 70, 0, 1, i.sex)), make('span', `${spec(i).name}${same.length > 1 ? ` × ${same.length}` : ''}`), small(feel(i)));
         b.dataset.kind = i.kind; return b;
       }), colsTray())];
     }
@@ -784,7 +786,7 @@ export function setupAquarium() {
   }
   function kindPage() {
     const f = FISH[kind], known = T().book[kind] ?? 0, box = make('div', '', 'kind'), looks = make('div', '', 'fish-looks'), list = make('dl'), add = (term, text) => { const d = make('div'); d.append(make('dt', term), make('dd', text)); list.append(d); };
-    for (let n = 0; n <= R.looksOf(kind); n++) { const has = known & 2 ** n, fig = make('figure'); fig.append(picture(portrait(kind, n, 140, 104), { unknown: !has, w: 144, h: 108 }), make('figcaption', has ? n ? R.nameOf(kind, n) : f.name : 'Not found yet')); looks.append(fig); }
+    for (let n = 0; n <= R.looksOf(kind); n++) { const has = known & 2 ** n, fig = make('figure'); fig.append(picture(portrait(kind, n, 140, 104), { unknown: !has, w: 144, h: 108 }), make('figcaption', has ? n ? R.nameOf(kind, n) : differs(kind) ? 'Male' : f.name : 'Not found yet')); looks.append(fig); if (!n && has && differs(kind)) { const her = make('figure'); her.append(picture(portrait(kind, 0, 140, 104, 0, 1, 1), { w: 144, h: 108 }), make('figcaption', 'Female')); looks.append(her); } }
     if (known) { const fig = make('figure'); fig.append(picture(young(kind), { w: 144, h: 108 }), make('figcaption', 'As a baby')); looks.append(fig); if (FISH[kind].family !== 'shrimp') { const mid = make('figure'); mid.append(picture(portrait(kind, 0, 140, 104, 0, .25), { w: 144, h: 108 }), make('figcaption', 'Growing up')); looks.append(mid); } }
     if (known) {
       const fav = Object.entries(FOODS).filter(([k]) => R.loves(kind, k)).map(([, v], k) => k ? v.name.toLowerCase() : v.name);
@@ -803,6 +805,7 @@ export function setupAquarium() {
   const drag = (e, move, end) => { holding = true; try { view.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ } view.addEventListener('pointermove', move); view.addEventListener('lostpointercapture', () => { view.removeEventListener('pointermove', move); holding = false; end?.(); }, { once: true }); };
   // A tap on a cloud answers it: the visitor's question, or a closer look at the animal.
   function cloud(p) {
+    const w = scene.wingAt(p.x, p.y); if (w) return () => { if (w.met) { scene.shoo(); return run(); } w.met = true; noise.play('tap'); tell(`${WINGS[w.kind].name}. ${WINGS[w.kind].fact}`); };
     const hit = scene.cueAt(p.x, p.y); if (!hit) return null; const [key, { who }] = hit;
     return () => {
       if (key === 'guest') return newsPanel(true); scene.clouds.delete(key);
@@ -853,7 +856,7 @@ export function setupAquarium() {
     if (e.pointerType !== 'mouse' || holding) return;
     const p = point(e); if (holds('sponge')) { st.ring = { ...p, r: scene.brush() }; if (paused) scene.draw(); } if (item) { aim(p); tip.hidden = true; view.style.cursor = 'copy'; return; }
     const i = holds('sponge') || holds('hand') ? null : under(p), fish = i && i.group === 'fish' && !tool;
-    view.style.cursor = tool ? CURSOR[tool.is] : scene.cueAt(p.x, p.y) ? 'pointer' : i ? fish ? 'pointer' : 'grab' : '';
+    view.style.cursor = tool ? CURSOR[tool.is] : scene.wingAt(p.x, p.y) || scene.cueAt(p.x, p.y) ? 'pointer' : i ? fish ? 'pointer' : 'grab' : '';
     tip.hidden = !fish || i.id === st.pick; if (tip.hidden) return;
     const words = i.guest ? 'A wild visitor' : i.carry ? F.status(i) : needs(i); if (tip.dataset.at !== `${i.id}${words}`) { tip.dataset.at = `${i.id}${words}`; tip.replaceChildren(make('b', `${i.called || named(i)}${i.guest ? '' : i.sex ? ' ♀' : ' ♂'}`), small(words)); }
     const r = stage.getBoundingClientRect(), x = e.clientX - r.x + 14, y = e.clientY - r.y + 18; tip.style.left = `${Math.min(x, r.width - tip.offsetWidth - 4)}px`; tip.style.top = `${y + tip.offsetHeight > r.height ? y - tip.offsetHeight - 30 : y}px`;

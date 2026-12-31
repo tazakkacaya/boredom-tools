@@ -4,6 +4,7 @@ import { BABY } from './art-babies.js';
 import { ageOf } from './art-young.js';
 import { isBetta, stock, STRAINS } from './fish-facts.js';
 import { fishLong, fishShape } from './art-fish.js';
+import { WINGS, wingShape } from './art-wings.js';
 import { backdropShape, plantShape, rockShape } from './art-plants.js';
 import { foam, guards, nests, ready, WAY_WORDS, wayOf as breedsBy } from './tank-family.js';
 import { favorites, FISH, FLOATS, FOODS, GROUNDS, here, lightNow, loves, named, nightTime, old, pace, part, size, spec, tank, TRAITS, visitor } from './tank-rules.js';
@@ -84,6 +85,7 @@ const GESTURES = {
 
 // Neon and cardinal tetras: the stripe is made of tiny mirrors that answer to light. It is blue-green by day and deep violet at night, when the red fades too (Lythgoe and Shand 1982, pmc.ncbi.nlm.nih.gov/articles/PMC1251376; link.springer.com/chapter/10.1007/978-94-009-7296-4_10).
 // Under the lamp it shines the most (owner). A few others only get a glint that runs over their blue parts.
+const DULL = new Set(['guppy', 'endler', 'dwarfg']); // females without the shine of the males
 const NEON = new Set(['neon', 'cardinal']), GLINT = new Set(['emperor', 'ram', 'dwarfg', 'zebra', 'endler', 'guppy']), BLUES = new Set([COLOR.blue, COLOR.aqua]), REDS = new Set([COLOR.red, COLOR.rose, COLOR.pink]);
 const mixed = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 export function makeScene(view, hooks) {
@@ -206,7 +208,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // The visitor swims along with the others but is not part of the saved tank yet.
   const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, tank: tank.at, group: 'fish', kind: v.kind, special: v.special, trait: 2, trust: 0, grown: 48, born: Date.now() - 1e10, guest: true }; };
   const swimmers = () => { const v = guest(), all = here().filter(i => i.group === 'fish'); return v ? [...all, v] : all; };
-  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show ?? 0, ageOf(part(i), BABY))
+  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind, i.sex) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show ?? 0, ageOf(part(i), BABY), i.sex)
     : i.group === 'plant' ? plantShape(i.kind, { shape: i.shape, size: i.size, grow: part(i), room: Math.round(foot(i.x * W, i.y)) - TOP - 1, color: tank.color }) : rockShape(i.kind, { shape: i.shape, size: i.size, moss: part(i), color: tank.color });
   const fishAt = i => {
     const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0), way = wayOf(i);
@@ -771,7 +773,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       f.vx += (tx - f.vx) * .16; f.vy += (ty - f.vy) * .14;
       f.x += f.vx; f.y += f.vy;
       if (flow && !food && way !== 'low' && way !== 'cling') f.x -= .35; // the current pushes back a little
-      if (Math.abs(f.vx) > .3 && Math.sign(f.vx) !== f.dir && t - (f.spun ?? -99) > 10 && !f.flare && !(f.kiss && Math.abs(f.kiss.at.x - f.x) < art.w)) { f.dir = Math.sign(f.vx); f.spun = t; }
+      if (Math.abs(f.vx) > .3 + Math.abs(f.vy) * .4 && Math.sign(f.vx) !== f.dir && t - (f.spun ?? -99) > 10 && !f.flare && !(f.kiss && Math.abs(f.kiss.at.x - f.x) < art.w)) { f.dir = Math.sign(f.vx); f.spun = t; }
       if (f.face) f.dir = f.face;
       if (way === 'cling' && (!f.wall || f.court || f.act || f.deed || food || f.flee > 0)) f.up = 0;
       if (f.up) { f.x = f.up < 0 ? art.h * .5 - 1 : W - art.h * .5 + 1; f.y = Math.max(TOP + dip + art.w / 2 + 2, f.y); f.vx = 0; } else if (f.x < side) { f.x = side; f.vx = Math.abs(f.vx); } else if (f.x > W - side) { f.x = W - side; f.vx = -Math.abs(f.vx); }
@@ -782,7 +784,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       f.beat += f.gait ? f.gait * (aged ? .8 : 1) : (way === 'cling' ? .08 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45;
       f.beat = Math.min(f.beat, b0 + 2); // there are 8 pictures in one tail beat: with more than 2 per step the tail seems to stand still or jump
       // The nose points where it swims, instead of sliding up and down with a level body.
-      f.tilt = (f.tilt ?? 0) + ((way === 'school' || way === 'play' ? Math.max(-.42, Math.min(.42, (f.y - y0) / (Math.abs(f.x - x0) + 1.4))) : 0) - (f.tilt ?? 0)) * .3;
+      const small = (way === 'school' || way === 'play') && !f.touch && !f.nose && !f.lie && !f.roll && !f.flare; // only small fish; the others stay level (owner)
+      f.tilt = (f.tilt ?? 0) + ((small ? Math.max(-.6, Math.min(.6, Math.atan2(f.y - y0, Math.abs(f.x - x0) + 1.4))) : 0) - (f.tilt ?? 0)) * .3;
       if (bubbles.length < 7 && Math.random() < .003) bubbles.push({ x: f.x + f.dir * art.w / 2, y: f.y, r: 2 + Math.floor(Math.random() * 4) });
     }
     for (const b of bubbles) { b.y -= b.stone ? 3 : 1.2; b.x += Math.sin((t + b.r * 9) / 6) * .7 - flow * 1.6; }
@@ -793,9 +796,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (down) f.x += Math.sin(t / (live ? 3 : 7) + f.k) * (live ? 1.1 : f.food === 'flake' ? .6 : .15);
     }
     flakes = flakes.filter(f => t < f.until);
-    // Pearling: when plants make oxygen faster than the water takes it up, small bubbles sit on the leaves and then rise (gensou.sg; ukaps.org).
-    if (now !== 'night' && now !== 'moon' && bits.length < 90) { const green = here().filter(i => i.group === 'plant' && part(i) >= .5 && !FLOATS.has(i.kind)), o = Math.random() < Math.min(.34, green.length * .035) && green[Math.floor(Math.random() * green.length)]; if (o) { const s = shapeOf(o), b = box(o); for (let k = 0; k < 9; k++) { const u = 1 + Math.floor(Math.random() * (s.w - 2)), v = 2 + Math.floor(Math.random() * s.h * .8); if (s.d[v * s.w + u] > 3 && !s.d[(v - 1) * s.w + u] && b.y + v > TOP + 20) { bits.push({ is: 'oxygen', x: b.x + u, y: b.y + v - 1, go: t + 20 + Math.random() * 60, big: Math.random() < .4, k: Math.random() * 9, until: t + 500 }); break; } } } }
-    for (const b of bits) { if (b.is === 'oxygen') { if (t > b.go) { b.y -= b.big ? 1.1 : .8; b.x += Math.sin(t / 5 + b.k) * .35 - flow * .8; if (b.y < TOP + dip + 3) b.until = 0; } } else if (b.is === 'heart') b.y -= .8; else if (b.is === 'spark') { b.x += b.vx; b.y += b.vy; b.vx *= .86; b.vy *= .86; } else if (b.is === 'rain') b.y += 9; else if (b.is === 'fall') { b.y += 5; if (b.y > b.foot) b.until = 0; } else if (b.to) { const left = Math.max(1, b.until - t); b.x += (b.to[0] - b.x) / left; b.y += (b.to[1] - b.y) / left; } else if (b.is === 'egg') { if (!b.still && b.y < b.foot) { b.x += b.vx; b.y += b.own ? .55 : .9; } } else if (b.is === 'fly') { if (b.hit) b.y = Math.min(TOP + dip + 1, b.y + 2.4); else { b.x = b.x0 + Math.sin(t / 6) * 7; b.y = TOP - 13 + Math.sin(t / 3.3) * 2; } } else if (b.is === 'jet') { b.x += b.vx; b.y += b.vy; b.vy += .34; } else if (b.is === 'sand') { b.x += b.vx; b.y += b.vy; b.vy += .35; } }
+    breathe(now); wings(night, now);
+    for (const b of bits) { if (b.is === 'heart') b.y -= .8; else if (b.is === 'spark') { b.x += b.vx; b.y += b.vy; b.vx *= .86; b.vy *= .86; } else if (b.is === 'rain') b.y += 9; else if (b.is === 'fall') { b.y += 5; if (b.y > b.foot) b.until = 0; } else if (b.to) { const left = Math.max(1, b.until - t); b.x += (b.to[0] - b.x) / left; b.y += (b.to[1] - b.y) / left; } else if (b.is === 'egg') { if (!b.still && b.y < b.foot) { b.x += b.vx; b.y += b.own ? .55 : .9; } } else if (b.is === 'fly') { if (b.hit) b.y = Math.min(TOP + dip + 1, b.y + 2.4); else { b.x = b.x0 + Math.sin(t / 6) * 7; b.y = TOP - 13 + Math.sin(t / 3.3) * 2; } } else if (b.is === 'jet') { b.x += b.vx; b.y += b.vy; b.vy += .34; } else if (b.is === 'sand') { b.x += b.vx; b.y += b.vy; b.vy += .35; } }
     bits = bits.filter(b => t < b.until);
     // Released animals swim off to the side.
     for (const l of leaving) { l.f.dir = 1; l.f.x += 4 + l.f.speed; l.f.y += Math.sin(t / 4) * .8; l.f.beat += 1.6; }
@@ -838,20 +840,16 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // Lying on its side it looks flat. Upside down is for eggs under a leaf.
   const flat_ = new WeakMap(), over_ = new WeakMap(), remade = (map, s, h, row) => { if (map.has(s)) return map.get(s); const d = new Uint8Array(s.w * h), f = s.f && new Int8Array(s.w * h); for (let y = 0; y < h; y++) { const q = row(y) * s.w; d.set(s.d.subarray(q, q + s.w), y * s.w); if (f) f.set(s.f.subarray(q, q + s.w), y * s.w); } const out = { w: s.w, h, d, f }; map.set(s, out); return out; };
   const lying = s => { const h = Math.max(4, Math.round(s.h * .62)); return remade(flat_, s, h, y => Math.min(s.h - 1, Math.floor((y + .5) / h * s.h))); }, upside = s => remade(over_, s, s.h, y => s.h - 1 - y);
-  // Nose up or down: every column moves a little, in steps, and the picture is kept.
-  const pitched_ = new WeakMap();
-  function pitched(s, slope) {
-    const k = Math.round(slope / .07); if (!k) return s; if (!pitched_.has(s)) pitched_.set(s, {}); const all = pitched_.get(s); if (all[k]) return all[k];
-    const pad = Math.ceil(Math.abs(k) * .07 * s.w / 2), h = s.h + pad * 2, d = new Uint8Array(s.w * h), f = s.f && new Int8Array(s.w * h);
-    for (let x = 0; x < s.w; x++) { const move = pad + Math.round((x - s.w / 2) * k * .07); for (let y = 0; y < s.h; y++) if (s.d[y * s.w + x] && y + move >= 0 && y + move < h) { d[(y + move) * s.w + x] = s.d[y * s.w + x]; if (f) f[(y + move) * s.w + x] = s.f[y * s.w + x]; } }
-    return all[k] = { w: s.w, h, d, f };
-  }
-  // Leaning to put its mouth on something: the whole picture turns around its middle.
-  const leaned = new WeakMap();
+  // Nose up or down, or leaning to put its mouth on something: the whole picture turns around its middle.
+  // Three slides, across, down and across (Paeth 1986), move every dot and lose none, so a turned fish stays as thick as a level one. Sliding only once made it look deflated (owner).
+  const turned_ = new WeakMap();
   function leaning(s, a_) {
-    const k = Math.round(a_ / .1); if (!k) return s; if (!leaned.has(s)) leaned.set(s, {}); const all = leaned.get(s); if (all[k]) return all[k];
-    const co = Math.cos(k * .1), si = Math.sin(k * .1), w = Math.ceil(s.w * co + s.h * Math.abs(si)) + 2, h = Math.ceil(s.h * co + s.w * Math.abs(si)) + 2, d = new Uint8Array(w * h), f = s.f && new Int8Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x + .5 - w / 2, v = y + .5 - h / 2, q = Math.floor(u * co + v * si + s.w / 2), z = Math.floor(v * co - u * si + s.h / 2); if (q < 0 || z < 0 || q >= s.w || z >= s.h) continue; d[y * w + x] = s.d[z * s.w + q]; if (f) f[y * w + x] = s.f[z * s.w + q]; }
+    const k = Math.round(a_ / .08); if (!k) return s; if (!turned_.has(s)) turned_.set(s, {}); const all = turned_.get(s); if (all[k]) return all[k];
+    const an = k * .08, side_ = Math.tan(an / 2), fall = Math.sin(an), co = Math.cos(an), si = Math.abs(fall), w = Math.ceil(s.w * co + s.h * si) + 4, h = Math.ceil(s.h * co + s.w * si) + 4, d = new Uint8Array(w * h), f = s.f && new Int8Array(w * h);
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+      const v = s.d[y * s.w + x]; if (!v) continue; const cy = y - (s.h >> 1), x1 = x - (s.w >> 1) - Math.round(side_ * cy), y1 = cy + Math.round(fall * x1), x2 = x1 - Math.round(side_ * y1) + (w >> 1), y2 = y1 + (h >> 1);
+      if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue; d[y2 * w + x2] = v; if (f) f[y2 * w + x2] = s.f[y * s.w + x];
+    }
     return all[k] = { w, h, d, f };
   }
   // Head up with the belly on the side glass. wall: -1 left, 1 right.
@@ -859,6 +857,84 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (!stood.has(s)) stood.set(s, {}); const all = stood.get(s); if (all[wall]) return all[wall];
     const w = s.h, h = s.w, d = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + (wall > 0 ? x : w - 1 - x)] = s.d[x * s.w + (s.w - 1 - y)];
     return all[wall] = { w, h, d, f: null };
+  }
+  // Plants sway row by row, so one picture gives a new pose in every frame. The wave runs along the tank from left to right.
+  const swayOf = (i, s) => { const k = t * Math.PI / 36 - i.x * 5 + i.id, float = FLOATS.has(i.kind), foot = float ? s.line : s.h - 3; return j => { const d = foot - j; return float ? d < 0 ? Math.sin(k - d / 9) * Math.min(3, -d / 7) : 0 : Math.sin(k + d / 26) * Math.min(6, Math.max(0, d) / 14); }; };
+  // The current bends what stands in it.
+  const bent = i => tank.looks[tank.at].theme === 'stream' && i.group === 'plant' && !FLOATS.has(i.kind) ? -9 - Math.sin(t / 9 + i.x * 20) * 2.5 : 0;
+
+  /* ----- oxygen from the plants ----- */
+  // Pearling: in good light a leaf gives off oxygen faster than the water takes it up. Silvery beads form at many points under and along the edges of the leaves, cling there, grow, and let go one by one.
+  // A small wound does it differently: a fast string of tiny bubbles from one single point, all the way up in a line (ukaps.org, buceplant.com, forum.aquariumcoop.com).
+  const leaves = new Map(); let rising = [];
+  const spots = o => { // the points on a plant where beads can hang
+    const s = shapeOf(o), has = leaves.get(o.id); if (has?.s === s) return has;
+    const all = [], at = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.d[y * s.w + x] > 3;
+    for (let k = 0; k < 400 && all.length < Math.min(26, 6 + s.w * s.h / 420); k++) { const u = Math.floor(mix(o.id * 31 + k * 7) * s.w), v = Math.floor(mix(o.id * 17 + k * 13) * s.h * .86); if (at(u, v) && (k % 3 === 0 || !at(u, v + 1) && !at(u, v + 2) && (at(u - 1, v) || at(u + 1, v))) && all.every(p => Math.hypot(p.u - u, p.v - v) > 7)) all.push({ u, v: v + 1, r: mix(k + o.id) * 2, most: 1.1 + mix(k * 3 + o.id) * 1.7, wait: 0 }); }
+    let tip = null; if (mix(o.id * 5) < .4) for (let v = 1; v < s.h * .5 && !tip; v++) for (let u = 1; u < s.w - 1; u++) if (at(u, v)) { tip = { u, v: v - 1 }; break; }
+    const out = { s, all, tip }; leaves.set(o.id, out); return out;
+  };
+  const hang = (o, p, s, b = box(o), bend = bent(o), sway = swayOf(o, s)) => { const j = p.v; return { x: b.x + p.u + Math.round(bend * ((s.h - j) / 100) ** 1.5) + Math.round(sway(j)), y: b.y + j }; };
+  function breathe(now) {
+    const green = here().filter(i => i.group === 'plant' && part(i) >= .5 && !FLOATS.has(i.kind)), lit = now !== 'night' && now !== 'moon', power = lit ? now === 'grow' ? 1.5 : 1 : 0, flow = tank.looks[tank.at].theme === 'stream' ? 1 : 0;
+    for (const o of green) {
+      const { s, all, tip } = spots(o);
+      for (const p of all) { if (p.wait > 0) { p.wait -= power; continue; } if (p.r < p.most) { p.r += .009 * power; continue; } if (rising.length < 70 && lit && Math.random() < .02) { const { x, y } = hang(o, p, s); if (y > TOP + 14) rising.push({ x, y, x0: x, r: p.r, k: Math.random() * 9 }); p.r = 0; p.wait = 60 + Math.random() * 500; } }
+      if (tip && lit && (t + o.id * 97) % 900 < 420 && (t + o.id) % 5 === 0 && rising.length < 90) { const { x, y } = hang(o, tip, s); if (y > TOP + 24) rising.push({ x, y, x0: x, r: (t + o.id) % 15 ? .6 : 1, line: true, k: o.id }); }
+    }
+    for (const b of rising) { // a string keeps its line, a bead wobbles more the larger it is
+      if (b.y <= TOP + dip + 3) { b.stay = (b.stay ?? 0) + 1; continue; }
+      b.y -= b.line ? 1.5 : .8 + b.r * .35; b.x0 -= flow * .8; b.r += .002; b.x = b.x0 + (b.line ? Math.sin(b.y / 26 + b.k) * 2 : Math.sin(b.y / 7 + b.k) * (.4 + b.r * .7));
+    }
+    rising = rising.filter(b => !b.stay || b.stay < (b.line ? 3 : 14));
+  }
+  // One bead: a bright glint above, clear inside, and a cool rim below.
+  function bead(x, y, r, color, clear) {
+    x = Math.round(x); y = Math.round(y); const glint = color ? c.white : clear, skin = color ? c['w1'] : clear, low = color ? c.w4 : clear;
+    if (r < .9) return dot(x, y, glint);
+    if (r < 1.6) { dot(x, y, glint); dot(x + 1, y, skin); dot(x, y + 1, skin); return dot(x + 1, y + 1, low); }
+    for (const [j, k] of [[0, -1], [1, -1], [-1, 0], [-1, 1]]) dot(x + j, y + k, skin); for (const [j, k] of [[2, 0], [2, 1], [0, 2], [1, 2]]) dot(x + j, y + k, low); dot(x, y, glint); if (r > 2.2) dot(x + 1, y, glint);
+  }
+
+  /* ----- insects in the air above the water ----- */
+  // Now and then one flies in, rests on a floating plant or at the edge of the water, and flies on. Dragonflies and butterflies come by day, moths at night.
+  let wing = null, soon = t + (hooks.often ? 120 : 500 + Math.random() * 3000);
+  const perch = w => { // where its feet are now
+    const o = w.on && here().find(i => i.id === w.on.id); if (w.on && !o) return null;
+    if (!o) return { x: w.gx, y: TOP + dip - 1 };
+    const s = shapeOf(o), b = box(o); return { x: b.x + w.on.u + Math.round(swayOf(o, s)(w.on.v)), y: b.y + w.on.v };
+  };
+  function choose_(w) { // a flat leaf that stands clear of the water, or else the side of the tank
+    const all = []; for (const o of here()) if (FLOATS.has(o.kind) && part(o) > .4) { const s = shapeOf(o), b = box(o); for (let u = 4; u < s.w - 4; u += 3) { let v = 0; while (v < s.h && !(s.d[v * s.w + u] > 3)) v++; const y = b.y + v; if (y > TOP - 10 && y < TOP + 3 && b.x + u > 26 && b.x + u < W - 26) all.push({ id: o.id, u, v }); } }
+    w.on = all.length && Math.random() < .85 ? all[Math.floor(Math.random() * all.length)] : null; if (!w.on) { w.edge = Math.random() < .5 ? -1 : 1; w.gx = w.edge < 0 ? 11 : W - 11; }
+  }
+  function wings(night, now) {
+    if (!wing) {
+      if (t < soon) return; soon = t + (hooks.often ? 500 + Math.random() * 500 : 3000 + Math.random() * 6000); // about every 4 to 12 minutes
+      const kinds = Object.keys(WINGS).filter(k => WINGS[k].by === (night ? 'night' : 'day')), kind = kinds[Math.floor(Math.random() * kinds.length)], from = Math.random() < .5 ? -1 : 1;
+      wing = { kind, x: from < 0 ? -20 : W + 20, y: 6 + Math.random() * 6, vx: 0, vy: 0, dir: -from, mode: 'in', k: 0, born: t }; choose_(wing); if (night && now !== 'night' && now !== 'moon') wing.round = 160 + Math.random() * 160; return;
+    }
+    const w = wing, fast = w.kind === 'dragonfly' || w.kind === 'damselfly', sway_ = Math.sin(t / 2.1) * (fast ? .6 : 2.4); w.k++; w.beat = (w.beat ?? 0) + 1;
+    const go = (x, y, v) => { const dx = x - w.x, dy = y - w.y, d = Math.hypot(dx, dy) || 1, q = Math.min(v, d * .25); w.vx += (dx / d * q - w.vx) * (fast ? .35 : .16); w.vy += (dy / d * q - w.vy) * .3; w.x += w.vx; w.y += w.vy; if (Math.abs(w.vx) > .4) w.dir = Math.sign(w.vx); return d; };
+    if (w.mode === 'in') {
+      if (w.round > 0) { w.round--; go(W / 2 + Math.cos(w.k / 13) * W * .17, 11 + Math.sin(w.k / 6.5) * 6, 5); w.y += sway_ * .3; return; } // round and round the lamp
+      const p = perch(w); if (!p) return choose_(w); const far = Math.abs(p.x - w.x);
+      if (fast && far > 60) { if (!w.stop || t > w.stop.until) w.stop = { x: Math.max(20, Math.min(W - 20, w.x + Math.sign(p.x - w.x) * (50 + Math.random() * 130))), y: 5 + Math.random() * 9, until: t + 16 + Math.random() * 22 }; go(w.stop.x, w.stop.y, 11); return; } // a dash, then hanging still in the air, then another dash
+      const d = go(p.x, far > 26 ? 9 + sway_ : p.y - 1, fast ? 5 : 3.2); if (!fast) w.y += sway_ * .35;
+      if (d < 3 && far < 3) { Object.assign(w, { mode: 'rest', until: t + 500 + Math.random() * 900, vx: 0, vy: 0, sat: t }); if (w.edge) w.dir = w.edge; hooks.wing?.(w.kind, w.on ? here().find(i => i.id === w.on.id)?.kind : null); }
+    } else if (w.mode === 'rest') {
+      const p = perch(w); if (!p || t > w.until || state.held && state.held.id === w.on?.id || lure && Math.hypot(lure.x - w.x, lure.y - w.y) < 60) { w.mode = fast && p && Math.random() < .5 ? 'dip' : 'out'; w.k = 0; w.away = w.x < W / 2 ? 1 : -1; w.dips = 3; return; }
+      w.x = p.x; w.y = p.y; if (!w.edge && Math.random() < .0015) w.dir *= -1;
+    } else if (w.mode === 'dip') { // it taps the water with the tip of its tail, as when it lays its eggs
+      const to = w.goal ??= { x: Math.max(40, Math.min(W - 40, w.x + w.away * (34 + Math.random() * 30))), down: false }, d = go(to.x, to.down ? TOP + dip - 3 : 10, 5);
+      if (d < 3) { if (!to.down) to.down = true; else { bits.push({ is: 'ring', x: w.x - w.dir * 14, y: TOP + dip + 1, until: t + 14 }); w.goal = null; if (--w.dips <= 0) w.mode = 'out'; } }
+    } else { go(w.x + w.away * 60, 5, fast ? 9 : 4); if (!fast) w.y += sway_ * .5; if (w.x < -30 || w.x > W + 30) wing = null; }
+  }
+  function flutter(night, color) {
+    if (!wing || still) return; const w = wing, rest_ = w.mode === 'rest', nap = t - (w.sat ?? 0), open = nap % 150 < 60 ? 'rest' : nap % 150 < 68 || nap % 150 > 142 ? 'half' : 'open', moth = w.kind === 'moth';
+    let s = wingShape(w.kind, rest_ ? open : w.mode === 'dip' && w.goal?.down ? 'dip' : 'fly', Math.floor(w.beat * (w.kind.endsWith('fly') ? 1 : .5)), color), foot_ = s.foot, left = s.w / 2 + (w.kind.endsWith('fly') ? w.dir * 9 : 0);
+    if (rest_ && w.edge) { s = leaning(s, -1.2); foot_ = s.h / 2 + 6; left = s.w / 2 + w.dir * 5; }
+    stamp(s, w.x - left, w.y - foot_ + (rest_ ? 0 : 8), { flip: w.dir < 0, night: night && !color });
   }
   function paint() {
     gleams = []; halo = new Map();
@@ -878,26 +954,26 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         dot(x, y, color ? y > 12 ? c[{ sun: 'white', warm: 'yellow', grow: 'pink', amber: 'gold' }[light]] : rim ? c.edge : c.lilac : y > 12 ? 2 : rim ? 2 : 1);
       }
     }
-    // Plants sway row by row, so one picture gives a new pose in every frame. The wave runs along the tank from left to right.
-    const swayOf = (i, s) => { const k = t * Math.PI / 36 - i.x * 5 + i.id, float = FLOATS.has(i.kind), foot = float ? s.line : s.h - 3; return j => { const d = foot - j; return float ? d < 0 ? Math.sin(k - d / 9) * Math.min(3, -d / 7) : 0 : Math.sin(k + d / 26) * Math.min(6, Math.max(0, d) / 14); }; };
     const put = i => {
       const b = box(i), deep = !still && i === state.held ? 9 : i.y, wiggle = i.shake > t ? Math.round(Math.sin(t * 2) * 1.6) : 0;
       const move_ = !still && i.group === 'plant' ? swayOf(i, shapeOf(i)) : null; if (color) cast(shapeOf(i), b.x + wiggle, b.y, 6, 3, { sway: move_ });
-      stamp(shapeOf(i), b.x + wiggle, b.y, { night, swap: i.group === 'plant', lean: look.theme === 'stream' && i.group === 'plant' && !FLOATS.has(i.kind) ? -9 - Math.sin(t / 9 + i.x * 20) * 2.5 : 0, sway: !still && i.group === 'plant' ? swayOf(i, shapeOf(i)) : null, form: color, far: color && deep < 3.5 && !FLOATS.has(i.kind) });
+      stamp(shapeOf(i), b.x + wiggle, b.y, { night, swap: i.group === 'plant', lean: bent(i), sway: !still && i.group === 'plant' ? swayOf(i, shapeOf(i)) : null, form: color, far: color && deep < 3.5 && !FLOATS.has(i.kind) });
+      if (!still && i.group === 'plant' && leaves.has(i.id) && !FLOATS.has(i.kind) && part(i) >= .5) { const { s, all } = spots(i), bend = bent(i), sway = swayOf(i, s); for (const p of all) if (p.wait <= 0 && p.r > .5) { const q_ = hang(i, p, s, b, bend, sway); if (q_.y > surface + 6) bead(q_.x, q_.y, p.r, color, clear); } }
       if (still || i !== state.held && i.id !== state.pick && !state.mark?.has(i.id)) return;
       const [l, u, w, h] = tight(shapeOf(i)), x0 = b.x + l - 4, x1 = b.x + w + 4, y0 = b.y + u - 4, y1 = b.y + h + 4;
       for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) dot(x, y, (x + t) % 6 < 3 ? mark : clear);
       for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) dot(x, y, (y + t) % 6 < 3 ? mark : clear);
     };
   const show = (i, f = fishAt(i)) => {
-      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.up) s = climbing(s, f.up); else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); else if (!still && Math.abs(f.lean ?? 0) > .06) s = leaning(s, f.lean); else if (f.tilt && !still) s = pitched(s, f.tilt); s = turning(s, Math.abs(side)); } const y = f.y - s.h / 2 + (f.lie ? (tall - s.h) / 2 : 0);
+      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.up) s = climbing(s, f.up); else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); s = turning(s, Math.abs(side)); if (!still && !f.lie && !f.roll) s = leaning(s, (f.lean ?? 0) + (f.tilt ?? 0) * Math.abs(side)); } // it levels out while it turns around
+      const y = f.y - s.h / 2 + (f.lie ? (tall - s.h) / 2 : 0);
       if (!still && i.id === state.pick) { // a small arrow marks the selected animal
         const ax = Math.round(f.x), ay = Math.round(Math.max(8, y - 7 + Math.sin(t / 3) * 1.5));
         for (let k = 0; k < 7; k++) for (let e = -6 + k; e <= 6 - k; e++) dot(ax + e, ay - 7 + k, k === 0 || Math.abs(e) >= 5 - k ? clear : mark);
       }
       const flip = !f.up && side < 0; if (color) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
       stamp(s, f.x - s.w / 2, y, { flip, night, roof: Math.max(0, TOP + Math.round(dip) - 2) });
-      if (color && (NEON.has(i.kind) || GLINT.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
+      if (color && (NEON.has(i.kind) || GLINT.has(i.kind)) && !(i.sex && DULL.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
     };
     const things = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y), moving = still ? here().filter(i => i.group === 'fish') : swimmers();
     if (color) { // shadows first, so everything else lies on top of them
@@ -918,12 +994,13 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       const x = Math.round(b.x), y = Math.round(b.y), r = b.r;
       for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) { const d = Math.hypot(j, k); if (d > r + .2) continue; if (color) { if (d > r - .8) dot(x + k, y + j, c.white); } else dot(x + k, y + j, d > r - .8 ? mark : clear); }
     }
+    for (const b of rising) bead(b.x, b.y, b.r, color, clear);
     for (const b of bits) {
       const x = Math.round(b.x), y = Math.round(b.y);
       if (b.is === 'heart') HEART.forEach((row, j) => row.forEach(k => dot(x + k - 3, y + j, color ? c.rose : mark)));
       else if (b.is === 'fly') { for (const [j, k] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0]]) dot(x + j, y + k, color ? c.coal : 1); if (!b.hit) { const up = t % 2; for (const k of [0, 1]) { dot(x + k, y - 1 - up, color ? c.shade : 1); dot(x + 1 + k, y - 1 - up, color ? c.grey : 1); } } }
       else if (b.is === 'jet') { dot(x, y, color ? c.w5 : 1); dot(x, y + 1, color ? c.w4 : 1); }
-      else if (b.is === 'oxygen') { const air_ = color ? c.w1 : clear, full = t > b.go - 25; dot(x, y, clear); if (full) { dot(x + 1, y, air_); dot(x, y + 1, air_); dot(x + 1, y + 1, color ? c.w3 : clear); } if (full && b.big) { for (const [j, k] of [[0, -1], [1, -1], [-1, 0], [-1, 1], [2, 0], [2, 1], [0, 2], [1, 2]]) dot(x + j, y + k, j + k > 1 ? color ? c.w3 : clear : clear); dot(x, y, clear); } }
+      else if (b.is === 'ring') { const r_ = 9 - Math.max(0, b.until - t) * .5; for (const e of [-1, 1]) for (let k = 0; k < 3; k++) dot(Math.round(b.x + e * (r_ + k)), y, clear); }
       else if (b.is === 'click') for (const [j, k] of [[2, -2], [3, -3], [3, 0], [4, 0], [2, 2], [3, 3]]) dot(x + j * 1, y + k, color ? c.edge : mark);
       else if (b.is === 'shell') stamp(b.s, b.x - b.s.w / 2, b.y - b.s.h / 2, { flip: b.flip, night, thin: true });
       else if (b.is === 'leaf') { dot(x, y, color ? c.leaf : mark); dot(x + 1, y, color ? c.green : mark); }
@@ -936,7 +1013,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       else for (const k of [0, 1]) dot(x + k, y, color ? c.dune : mark);
     }
     if (q.a > 25) film(q.a, color ? c.green : ink, color ? c.leaf : ink);
-    clouds();
+    clouds(); flutter(night, color);
     if (state.ring) { const { x, y } = state.ring; for (let k = 0; k < 256; k++) { const r = k / 128 * Math.PI; if (((k >> 2) + t) % 8 < 5) for (const e of [state.ring.r ?? 15, (state.ring.r ?? 15) + 1]) dot(Math.round(x + Math.cos(r) * e), Math.round(y + Math.sin(r) * e), mark); } }
     return light;
   }
@@ -1003,6 +1080,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     state, step, draw, look(id) { subject = id; }, lens(a_, b) { lens = [a_, b]; }, get near() { return cam.z > 1; }, toWorld: (x, y) => cam.z === 1 ? { x, y } : { x: cam.x + x / cam.z, y: cam.y + y / cam.z },
     court(kind) { const all = here().filter(i => i.group === 'fish' && stock(i.kind) === stock(kind)), e = tank.eggs.filter(o => o.tank === tank.at && stock(o.kind) === stock(kind)).at(-1), her = e ? all.find(i => i.id === e.mom) : all.find(i => i.carry), him = e ? all.find(i => i.id === e.dad) : all.find(i => !i.sex && part(i) === 1); if (her && him) court(her, him, e && nest(e)); },
     cue, clouds: cues, // key: 'guest', 'court', 'act', 'born…' or 'egg…'
+    // The insect under a point. shoo: it flies off. come: one comes now, for tests.
+    wingAt: (x, y) => wing && Math.abs(wing.x - x) < 17 && y > wing.y - 22 && y < wing.y + 7 ? wing : null, shoo() { if (wing?.mode === 'rest') wing.until = 0; }, come(kind) { soon = 0; if (kind) { wing = { kind, x: -20, y: 8, vx: 0, vy: 0, dir: 1, mode: 'in', k: 0, born: t }; choose_(wing); } return wing; }, get wing() { return wing; },
     cueAt(x, y) { for (const [key, q] of [...cues].reverse()) if (q.box && x > q.box.x - 3 && x < q.box.x + q.box.w + 3 && y > q.box.y - 3 && y < q.box.y + q.box.h + 6) return [key, q]; return null; },
     foot: (x, d) => foot(x * W, d), deepAt, brush,
     // A new animal goes in where the water was tapped.
@@ -1015,7 +1094,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       W = wide; H = high; SAND = H - 44; sheet = new Uint8Array(W * H); veil = new Uint8Array(W * H); waters.clear(); bubbles = []; flakes = []; bits = [];
       view.width = W; view.height = H; img = g.createImageData(W, H); screen = new Uint32Array(img.data.buffer);
     },
-    clear(all = true) { if (all) swim.clear(); cues.clear(); bubbles = []; flakes = []; bits = []; leaving = []; lure = null; wiped.clear(); dipping = dip = 0; Object.assign(state, { pick: null, held: null, ghost: null, ring: null, air: null, mark: null }); },
+    clear(all = true) { if (all) swim.clear(); cues.clear(); bubbles = []; flakes = []; bits = []; rising = []; leaves.clear(); wing = null; leaving = []; lure = null; wiped.clear(); dipping = dip = 0; Object.assign(state, { pick: null, held: null, ghost: null, ring: null, air: null, mark: null }); },
     get t() { return t; },
     forget: id => swim.delete(id), adopt(from, id) { const f = swim.get(from); if (f) swim.set(id, f); swim.delete(from); },
     leave(i) { leaving.push({ i, f: { ...fishAt(i), on: null } }); }, stay() { leaving = []; },

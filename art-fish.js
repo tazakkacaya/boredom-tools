@@ -2,8 +2,8 @@
 import { plainOver, swimSide, tube, COLOR, E, FREE, N, PI, abs, atan2, base, both as both_, ceil, clamp, cos, crisp, curve, darker, each, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, names, once, path, profile, put, recolor, round, sin, tone } from './art-core.js';
 import { babyShape } from './art-babies.js';
 import { fade, longer, youth } from './art-young.js';
-import { BIG_BODIES, BIG_FORMS, BIG_VARIETY } from './art-fish-big.js';
-import { FISH } from './fish-facts.js';
+import { BIG_BODIES, BIG_FORMS, BIG_HER, BIG_VARIETY } from './art-fish-big.js';
+import { FISH, isBetta } from './fish-facts.js';
 
 /* ---------- fish ---------- */
 // The look (owner): long flowing fins and tails that wave, with natural colors: dark on the back, light below, fine darker rays.
@@ -283,12 +283,33 @@ function shrimp(s, L, frame, color, variety, state) {
 }
 
 const families = Object.fromEntries(Object.entries(FISH).map(([k, f]) => [k, f.family]));
-export const fishLong = kind => (FORMS[kind] ?? SHRIMP[kind]).long;
+// Females that look different from males (0 or 1 for sex, 1 is a female). Everyone not listed looks the same to the eye.
+// Sources, December 2026: guppies are plain, bigger and rounder with short fins and a dark spot by the belly fin (a-z-animals.com, Wikipedia); dwarf gouramis silver with faint stripes, honey gouramis beige, pearl gouramis with a silver breast,
+// all with a rounded, shorter back fin (gensou.sg); sailfin mollies without the sail; emperor tetras without the long middle tail ray, with a green eye instead of a blue one.
+const HER = {
+  guppy: { long: 45, tail: .27, fan: .17, thin: 1.3, web: 'round', top: [.5, .3, .1, .08], low: [.42, .26, .1, .06], mark: (u, v) => hypot((u - .3) * 2.6, v - .5) < .2 ? E(1, 'grey') : E(2, v > .4 ? 'white' : v < -.35 ? 'olive+' : 'silver') },
+  cobra: { long: 45, tail: .27, fan: .17, thin: 1.3, web: 'round', top: [.5, .3, .1, .08], low: [.42, .26, .1, .06], mark: (u, v) => hypot((u - .3) * 2.6, v - .5) < .2 ? E(1, 'grey') : E(2, v > .4 ? 'white' : v < -.35 ? 'olive+' : 'cream') },
+  koi: { long: 45, tail: .27, fan: .17, thin: 1.3, web: 'round', top: [.5, .3, .1, .08], low: [.42, .26, .1, .06], mark: (u, v) => u > .78 + v * .05 ? E(2, 'orange') : hypot((u - .3) * 2.6, v - .5) < .2 ? E(1, 'grey') : E(2, 'white') },
+  endler: { long: 37, tail: .23, fan: .13, thin: 1.25, web: 'round', fin: 'silver', mark: (u, v) => hypot((u - .3) * 2.6, v - .5) < .2 ? E(1, 'grey') : E(2, v > .4 ? 'white' : v < -.35 ? 'olive+' : 'cream'), paint: () => E(2, 'silver') },
+  molly: { long: 62, top: [.6, .32, .12, .07], fan: .165 },
+  emperor: { long: 43, tail: .24, web: 'fork', top: [.6, .42, .15, .1], iris: 'green' },
+  dwarfg: { long: 52, top: [.72, .14, .09, .05], low: [.68, .08, .11, .05], fin: 'silver', feelers: [.74, .38, 'peach'], mark: (u, v) => u < .76 && sin((u - v * .05) * 48 + sin(v * 9) * .5) > .45 ? E(2, 'mint') : E(2, v > .45 ? 'white' : v < -.5 ? 'olive+' : 'silver'), fins: (n, q) => E(2, q > .84 ? 'peach' : 'silver'), paint: q => E(2, q > .85 ? 'peach' : 'silver') },
+  honey: { long: 46, dark: false, top: [.7, .14, .09, .05], fin: 'cream', mark: (u, v, x, y) => abs(v - .02) < .13 && u < .92 ? E(1, 'brown') : v > .45 ? E(2, 'silver') : both(x, y, .08, 'cream', 'tan', v < 0 ? .5 : .1), fins: (n, q) => E(2, n === 2 && q > .8 ? 'peach' : 'cream'), paint: () => E(2, 'cream') },
+  pearl: { long: 74, top: [.5, .28, .12, .07], low: [.7, .07, .13, .07], feelers: [.74, .44, 'cream'], mark: (u, v, x, y, a, b) => u > .56 && v > .3 && v > 1.5 - u * 1.35 ? E(2, 'silver') : FORMS.pearl.mark(u, v, x, y, a, b), fins: (n, q, u, x, y) => dots(x, y, 5, 1) ? E(2, 'white') : 0 },
+};
+// Her shape, and of a variety what is left of it: her own colors stand back for a variety with its own pattern, which only gets paler.
+const PAINTED = ['mark', 'fins', 'paint', 'fin', 'iris'];
+const she = (kind, variety) => { const s = FORMS[kind], h = HER[kind]; if (!variety) return [{ ...s, ...h }]; const v = { ...variety }, own = {}; for (const k in h) { if (!PAINTED.includes(k)) delete v[k]; if (!PAINTED.includes(k) || !variety.mark) own[k] = h[k]; } return [{ ...s, ...own }, v]; };
+const PALER = { fade: .38, age: 0, tint: 'silver', clear: 'silver' }, SOFTER = { ...PALER, fade: .2 };
+export const differs = kind => kind in HER || kind in BIG_HER;
+export const fishLong = (kind, sex = 0) => sex && (HER[kind] ?? BIG_HER[kind])?.long || (FORMS[kind] ?? SHRIMP[kind]).long;
 // frame runs from 0 to 7. look is 0 for the usual one, or 1 and up for a variety from the list.
-// state: 1 for a mother that carries her young or eggs, 2 for a kiss, 3 for a baby, 4 and 5 for spread fins. age: from 0 for half grown to 1 for grown.
-export function fishShape(kind, long, frame = 0, color = false, look = 0, state = 0, age = 1) {
+// state: 1 for a mother that carries her young or eggs, 2 for a kiss, 3 for a baby, 4 and 5 for spread fins. age: from 0 for half grown to 1 for grown. sex: 1 for a female.
+export function fishShape(kind, long, frame = 0, color = false, look = 0, state = 0, age = 1, sex = 0) {
   const L = max(12, round(long)), variety = look ? VARIETY[kind]?.[look - 1] : undefined;
   if (state === 3 && !SHRIMP[kind]) return once(`baby/${kind}/${L}/${frame}/${color}/${!!variety?.pale}`, () => babyShape(kind, families[kind], L, frame, color, !!variety?.pale || variety?.eye?.pupil === 'red'));
-  const y = SHRIMP[kind] ? null : youth(kind, families[kind], age), grow = s => y && color ? fade(s, y) : s;
-  return once(`${kind}/${L}/${frame}/${color}/${variety ? look : 0}/${state}/${y ? age : 1}`, () => FORMS[kind]?.draw ? grow(FORMS[kind].draw(L, frame, color, variety, state, y)) : FORMS[kind] ? grow(fish(FORMS[kind], L, frame, color, variety, state, y)) : shrimp(SHRIMP[kind], L, frame, color, variety, state));
+  const her = !!sex && differs(kind), y = SHRIMP[kind] ? null : youth(kind, families[kind], age), grow = s => { if (her && color && (variety?.mark || isBetta(kind) && age === 1)) s = fade(s, isBetta(kind) ? SOFTER : PALER); return y && color ? fade(s, y) : s; };
+  if (her && y) y.fins = max(y.fins, .84); // her fins are short from the start
+  const [form, look_] = her && HER[kind] ? she(kind, variety) : [FORMS[kind], variety];
+  return once(`${kind}/${L}/${frame}/${color}/${variety ? look : 0}/${state}/${y ? age : 1}/${her}`, () => FORMS[kind]?.draw ? grow(FORMS[kind].draw(L, frame, color, variety, state, y, her)) : FORMS[kind] ? grow(fish(form, L, frame, color, look_, state, y)) : shrimp(SHRIMP[kind], L, frame, color, variety, state));
 }

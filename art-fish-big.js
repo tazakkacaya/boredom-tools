@@ -113,7 +113,7 @@ function draw(s, L, frame, color, state, y) {
   if (state === 4) {
     const skin = ink(s.beard ?? 'wine'), rim = darker(skin), G = (s.gill ?? .8) - .015, from = G - .015, to = G + .105;
     for (let x = from * body; x <= to * body; x += .5) {
-      const q = (x / body - from) / (to - from), [X, Y] = at(x / body, 1), h = L * .085 * sin(PI * q ** .8) ** .6 - (round(X) % 3 ? 0 : 1);
+      const q = (x / body - from) / (to - from), [X, Y] = at(x / body, 1), h = L * .085 * (s.fluff ?? 1) * sin(PI * q ** .8) ** .6 - (round(X) % 3 ? 0 : 1);
       for (let y = -1; y <= h; y++) put(g, X - y * .25, Y + y, y > h - 1.3 || round(X) % 3 === 0 ? rim : skin);
     }
     for (let v = -.12; v <= .98; v += .02) {
@@ -130,6 +130,7 @@ function draw(s, L, frame, color, state, y) {
     const n = max(2, round(R * wide / 2.2)); if (R > 7) for (let k = 0; k <= n; k++) { const a = k / n * 2 - 1, end = R * (1 - .3 * abs(a) ** 2.5); for (let r = k && k < n ? R * .4 : 0; r <= end; r += .6) { const w = T + a * wide, x = round(X - cos(w) * r), y = round(Y + sin(w) * r), c = cellAt(r / R, x, y); put(g, x, y, (c & 7) === 1 ? darker(c) + 1 : darker(c) - 1); } }
   }
   for (const [u, v, dx, dy, fork] of L > 20 ? s.whiskers ?? [] : []) { const [x, y] = at(u, v), c = E(5, s.feeler ?? 'edge') | FREE, stir = sin(phase + dx * 40) * L * .006; line(g, x, y, x + dx * L, y + dy * L + stir, c); if (fork && L > 44) line(g, x + dx * L * .55, y + dy * L * .55, x + dx * L * .55 + dy * L * fork, y + dy * L * .9, c); }
+  if (s.eggs && L > 30) { const [x, y] = at(.7, 1); put(g, x, y, E(2, 'white')); put(g, x, y + 1, E(2, 'white')); put(g, x - 1, y + 1, E(2, 'white')); } // the egg spot of a female betta
   // Mouth, then the eye: a pupil in a light ring, with a glint.
   if (s.mouth && L > 26) { const [x, y] = at(.995, s.mouth.v ?? .1), n = L * (s.mouth.len ?? .035); line(g, x, y, x - n, y + n * (s.mouth.drop ?? .4), E(1, s.mouth.color ?? 'edge')); }
   const speck = L * s.eye.r < .42, r = speck ? .5 : max(.75, L * s.eye.r), snap = v => speck ? round(v) : r < 2.2 ? floor(v) + .5 : round(v), [ax, ay] = at(s.eye.u, s.eye.v), ex = snap(ax), ey = snap(ay), ring = r + (r > 2.8 ? 1.3 : .9);
@@ -289,8 +290,27 @@ const patches = (p, k, seed) => cloud(p.x / (p.L * k) + seed, p.y / (p.L * k) * 
 const streaks = (p, n, wide) => abs(p.i * n % 1 - .5) < wide * (1.15 - p.q); // colored rays that run out toward the edge
 
 const FISH = { betta, goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
+// Females that look different. Each entry takes the usual form and gives hers; its long is the length of a grown female.
+// Sources, December 2026: bettas have fins a third as long, a shorter and rounder body, a small beard, paler colors and a white egg spot behind the belly fins (aquariadise.com, buildyouraquarium.com, tankarium.com);
+// kribs are the other way around, she is the bright one: a cherry red belly, with a rounded tail and rounded fins (practicalfishkeeping.co.uk, seriouslyfish.com); convicts smaller, with rounded fins and orange on the belly (a-z-animals.com);
+// rams a pink belly and no long rays in front of the back fin (Practical Fishkeeping, June 2021); bristlenoses hardly any bristles, common knowledge among keepers.
+const wider = (pts, k) => pts.map(([u, h]) => [u, h * k]), round_ = (h, end) => ({ a: .76, b: .12, edge: [[.74, h * .45], [.64, h * .85], [.45, h], [.25, h * 1.08], [.12, end], [.08, end * .4], [.1, .01]] });
+const lady = { ...((n = 1.36) => ({ body: .75, up: wider(betta.up, n), down: wider(betta.down, n * 1.08) }))(), scales: .1, flow: .04, swing: .24, fluff: .5, spot: 'white', eggs: true,
+  tail: [[.12, -.16], [.2, -.155], [.255, -.085], [.27, 0], [.255, .085], [.2, .155], [.12, .16]],
+  top: [{ a: .42, b: .18, edge: [[.4, .08], [.32, .145], [.2, .155], [.09, .11], [.13, .02]] }], low: [{ a: .64, b: .08, edge: [[.6, .06], [.5, .115], [.32, .15], [.14, .17], [.01, .145], [.05, .03]] }, { a: .86, b: .81, jag: 0, edge: [[.85, .07], [.81, .14], [.75, .19], [.78, .1], [.8, .03]] }] };
+const LADY = { bettadouble: { tail: [[.12, -.19], [.2, -.185], [.265, -.12], [.25, -.045], [.14, -.01], [.07, 0], [.14, .01], [.25, .045], [.265, .12], [.2, .185], [.12, .19]] }, bettacrown: { jag: .42, comb: 1.8 } };
+const heart = (p, u, k) => hypot((p.u - u) * k, (p.v - .75) * .8) < .42;
+export const BIG_HER = {
+  ...Object.fromEntries(['betta', ...STRAINS].map(kind => [kind, { long: 46, of: s => ({ ...s, comb: undefined, ...lady, jag: .08, ...LADY[kind], side: { ...s.side, len: .17 }, eye: { ...s.eye, r: .041 }, mouth: { ...s.mouth, len: .045 } }) }])),
+  krib: { long: 65, of: s => ({ ...s, up: wider(s.up, 1.14), down: wider(s.down, 1.24), tail: [[.14, -.12], [.21, -.095], [.245, 0], [.21, .095], [.14, .12]], top: [{ ...s.top[0], ...round_(.09, .07) }], low: [s.low[0], { ...s.low[1], edge: [[.29, .07], [.17, .1], [.05, .09], [.07, .04], [.1, .01]] }],
+    mark: p => p.v > .02 && heart(p, .53, 1.45) ? E(p.s.light ? 2 : 1, p.v > .22 && heart(p, .53, 1.75) ? p.s.light ? 'rose' : 'red' : 'rose') : s.mark(p) }) },
+  convict: { long: 76, of: s => ({ ...s, up: wider(s.up, 1.03), down: wider(s.down, 1.1), tail: [[.18, -.15], [.235, -.11], [.25, 0], [.235, .11], [.18, .15]], top: [round_(.1, .08)], low: [s.low[0], { a: .38, b: .12, edge: [[.32, .08], [.18, .11], [.05, .1], [.06, .04], [.1, .01]] }],
+    mark: p => { const c = s.mark(p); return p.v > -.05 && heart(p, .46, 2) && base(hue(c)) !== COLOR.coal ? pale(dither(p, .45, 0, 1) ? 'orange' : 'gold') : c; } }) },
+  ram: { long: 51, of: s => ({ ...s, down: wider(s.down, 1.06), top: [{ ...s.top[0], edge: [[.75, .1], [.68, .15], [.58, .13], [.35, .125], [.16, .15], [.02, .12], [.05, .04], [.1, .01]] }], mark: p => p.v > .1 && heart(p, .5, 2.5) ? pale('rose') : s.mark(p) }) },
+  bristle: { long: 80, of: s => ({ ...s, whiskers: [[.99, -.3, .02, -.02], [.985, .5, .035, .03]] }) },
+};
 export const BIG_BODIES = {};
-export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state, y) => draw(variety ? { ...s, ...variety } : s, L, frame, color, state, y) }]));
+export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state, y, her) => { const form = variety ? { ...s, ...variety } : s; return draw(her ? BIG_HER[kind].of(form) : form, L, frame, color, state, y); } }]));
 // The varieties of the betta, each a kind of its own, in the order of STRAINS in fish-facts.js.
 const BETTAS = [
     // Red or orange and black patches on a pinkish white fish, on the fins too.
@@ -313,7 +333,7 @@ const BETTAS = [
     // Thick white metal scales over the body and the fin roots, on red fins.
     { name: 'Dragon scale betta', fin: 'red', tail: halfmoon(.33), scales: .065, mark: p => p.u > .84 ? ink('red') : p.v < -.35 ? pale('white') : pale('silver'), paint: p => p.f.a > .8 ? ink('red') : p.q < .42 && streaks(p, 8, .3) ? pale('silver') : ink('red'), side: { ...betta.side, fin: 'rose' } },
 ];
-STRAINS.forEach((kind, n) => { const s = { ...betta, ...BETTAS[n] }; BIG_FORMS[kind] = { long: s.long, draw: (L, frame, color, _, state, y) => draw(s, L, frame, color, state, y) }; });
+STRAINS.forEach((kind, n) => { const s = { ...betta, ...BETTAS[n] }; BIG_FORMS[kind] = { long: s.long, draw: (L, frame, color, _, state, y, her) => draw(her ? BIG_HER[kind].of(s) : s, L, frame, color, state, y) }; });
 // Real varieties. Each one replaces some parts of the usual form.
 export const BIG_VARIETY = {
   goldfish: [

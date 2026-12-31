@@ -83,7 +83,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Care for all does water, glass and trimming in one tap. The sponge ring shows how much it wipes.
 - Messages and what is held have their own line right under the tank, so they never share a row with the buttons (owner).
 - Fish have small habits (`deed` in `tank-scene.js`): sifting sand, grazing stones, sipping air, hovering and darting as a school. Pairs court in their own way before and while they breed (`courting`, `FORM`). Keep them close to real behaviour and name the source.
-- Small fish swim in bursts and glides, and the nose points where they go (`gait`, `tilt`, `pitched` in `tank-scene.js`). A dart runs through the school as a wave, each fish with its own start, speed and angle (`dash`). Never move the tail more than 2 of its 8 pictures per step, or it seems to stand still (owner: darting fish looked like floating robots).
+- Small fish swim in bursts and glides, and the nose points where they go (`gait`, `tilt`, `leaning` in `tank-scene.js`). A dart runs through the school as a wave, each fish with its own start, speed and angle (`dash`). Never move the tail more than 2 of its 8 pictures per step, or it seems to stand still (owner: darting fish looked like floating robots).
 - Anything a fish eats, scrapes, digs or breathes is touched with its mouth (owner). Use `reach(x, y, angle)` in `tank-scene.js`, never `toward`: it measures the mouth from the picture, leans the fish nose up or nose down, and may bring the back above the normal swimming limit. Fins never stick out of the water.
 - Neon and cardinal tetras shine (owner): `shine` and `glow` in `tank-scene.js` color the stripe after light and shade. Blue to teal by day and turning with the angle, strongest with a soft light around it under the lamp, deep violet when asleep. This is real, with sources in the code. A few other kinds only get a small glint.
 - Kinds deal with each other (owner: they ignored each other). `meet` in `tank-scene.js` starts an encounter: greeting, swimming along, tag, snapping up what a digger stirs up, shooing out of a corner, nibbling at a calm fish. Schools of small fish can join up (`f.with`). Never more than a few at once.
@@ -111,7 +111,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Nothing moves more than 12 pixels in one step, and large animals keep more room between them than small ones.
 - Sound (`sound.js`) is off until the player presses the speaker (owner). It starts after a click, stops when the tank is closed or the tab is hidden, and has a button in the row, a slider for music and one for effects. Only public domain files, listed in sound/SOURCES.md. The music is Satie's Gymnopédies 1 to 3 on a grand piano (owner).
 - Minimized, the living tank goes on in a box in the bottom right corner (owner). Full size gives the tank the whole desktop.
-- Fish turn by getting narrow and long again (`turning`), and never tilt their nose up or down (owner). Plecos stay on the floor or climb the side glass.
+- Fish turn by getting narrow and long again (`turning`). Only small schooling and playing fish point their nose up or down, and larger ones stay level (owner). A tilted picture is really turned, dot by dot (`leaning`), never slid sideways: sliding made fish look deflated (owner). A fish that goes mostly up or down does not turn around on the way. Plecos stay on the floor or climb the side glass.
 - Opening another menu, or closing the tray, puts away what is held (owner). Who lives here lists animals only.
 - Food, scissors, sponge, the calling hand, and everything from the shop and the backpack are held, and every tap uses or places one until they are put away (owner). Animals are bought this way too: tap the water and one appears there. Choosing one does nothing by itself.
 - Plants and decor taken out of a tank go to the backpack, and placing them again is free (owner). Their buttons stand beside them, not in the tray.
@@ -141,6 +141,10 @@ Every tool has the same order: title, file or input, options, then a footer with
 - From 18:00 the lamp of the tank is on until 23:00, or as long as the player likes. Then it is dark or moonlit. Loaches and plecos wake up.
 - Playtest is a separate free shelf with seven finished tanks. Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
 - Tanks are saved in this browser only. `read()` in `tank-rules.js` also loads every older format. `tools.boredoms.id/#tank` opens it directly.
+
+- Females of 21 kinds have their own picture (`HER` in `art-fish.js`, `BIG_HER` in `art-fish-big.js`, sources beside them). `sex` 1 is a female. Kinds whose sexes look alike stay the same. The book shows both.
+- Oxygen: beads grow at fixed points on the leaves and let go one by one, and some plants send up a string of tiny bubbles from one tip (`breathe`). It is only a picture; what plants earn is `air` in `tank-rules.js`.
+- Insects (`art-wings.js`, `wings`) visit every 4 to 12 minutes, one at a time: dragonfly, damselfly and butterflies by day, a moth at night. They rest on floating plants or at the edge of the water, 40 seconds to 2 minutes. The first tap tells about them, the second sends them off. The air above the water is 24 dots high, so nothing there may be taller.
 
 ## Accessibility and text
 - Text contrast is at least 4.5:1, so it is readable for more people.
