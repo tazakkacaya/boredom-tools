@@ -31,10 +31,10 @@ const SHAPES = {
   lab: { deep: .12, head: .13, eye: .046, fin: 'yellow', back: [.72, .14, .07], mark: (u, v) => pale(v > .5 ? 'cream' : 'yellow+') },
 };
 const OWN = { kuhli: 'loach', clown: 'bars', yoyo: 'betta', l46: 'zebra', betta: 'betta', angel: 'angel', discus: 'discus', oscar: 'oscar', convict: 'convict', krib: 'dwarf', ram: 'dwarf', yellowlab: 'lab', fantail: 'egg', oranda: 'egg' };
-const FAMILY = { guppy: 'clear', molly: 'clear', tetra: 'tetra', rasbora: 'rasbora', danio: 'danio', cory: 'cory', loach: 'loach', pleco: 'pleco', gourami: 'gourami', cichlid: 'dwarf', goldfish: 'goldfish' };
+const FAMILY = { guppy: 'clear', molly: 'clear', tetra: 'tetra', rasbora: 'rasbora', danio: 'danio', cory: 'cory', loach: 'loach', pleco: 'pleco', gourami: 'gourami', cichlid: 'dwarf', goldfish: 'goldfish', killi: 'clear', goby: 'clear', knife: 'loach' };
 // Livebearer babies show a first hint of what they will be.
 const HINT = { blackmolly: 'coal', platy: 'peach', cobra: 'yellow', koi: 'peach' };
-export const babyOf = (kind, family) => family === 'shrimp' ? null : OWN[stock(kind)] ?? FAMILY[family];
+export const babyOf = (kind, family) => family === 'shrimp' || family === 'snail' ? null : OWN[stock(kind)] ?? FAMILY[family];
 
 // L: how long it is, tail included. white: an albino or pale parent line, with red eyes.
 export function babyShape(kind, family, L, frame, color, white = false) {

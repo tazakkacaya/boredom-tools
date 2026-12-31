@@ -3,13 +3,13 @@ import { base, COLOR, N, cool, crisp, mix, PASTELS, relief, tone } from './art-c
 import { BABY } from './art-babies.js';
 import { ageOf } from './art-young.js';
 import { isBetta, stock, STRAINS } from './fish-facts.js';
-import { fishLong, fishShape } from './art-fish.js';
+import { fishLong, fishShape, isSnail } from './art-fish.js';
 import { WINGS, wingShape } from './art-wings.js';
-import { backdropShape, plantShape, rockShape } from './art-plants.js';
+import { backdropShape, plantOf, plantShape, rockShape } from './art-plants.js';
 import { foam, guards, nests, ready, WAY_WORDS, wayOf as breedsBy } from './tank-family.js';
-import { favorites, FISH, FLOATS, FOODS, GROUNDS, here, lightNow, loves, named, nightTime, old, pace, part, size, spec, tank, TRAITS, visitor } from './tank-rules.js';
+import { favorites, FISH, FLOATS, FOODS, GROUNDS, here, lightNow, loves, named, nightTime, old, pace, part, size, spec, tank, TRAITS, visitor, BOTH } from './tank-rules.js';
 
-export const TOP = 24;
+export const TOP = 32; // room above the water for floating leaves and for insects in their real size
 // The tank is one sheet of numbers: 1 ink and 2 paper, or 8 and up for pastels.
 // Black and white only ever uses the first two, so it stays pure.
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -60,11 +60,12 @@ const lower = name => /^(German|Sulawesi|Sterbai|Julii|Amano|Amazon|Endler|Malay
 export const plain = lower;
 
 /* ---------- how each family lives ---------- */
-const WAY = { tetra: 'school', rasbora: 'school', danio: 'school', cory: 'low', loach: 'low', pleco: 'cling', shrimp: 'walk', guppy: 'play', molly: 'play', gourami: 'roam', cichlid: 'roam', goldfish: 'roam' };
+const WAY = { tetra: 'school', rasbora: 'school', danio: 'school', cory: 'low', loach: 'low', pleco: 'cling', shrimp: 'walk', guppy: 'play', molly: 'play', gourami: 'roam', cichlid: 'roam', goldfish: 'roam', killi: 'roam', goby: 'perch', knife: 'ghost', snail: 'crawl' };
+const LOWLY = new Set(['low', 'cling', 'perch']), crawls = i => ['walk', 'crawl'].includes(wayOf(i)); // near the ground, or on it with feet
 const wayOf = i => i.kind === 'pygmy' ? 'school' : WAY[FISH[i.kind].family];
 // What each family does with a favorite plant or piece. Based on real behaviour: see the notes on loves in fish-facts.js.
-const HABIT = { tetra: 'weave', rasbora: 'weave', danio: 'weave', guppy: 'nibble', molly: 'nibble', cory: 'shade', loach: 'hide', pleco: 'scrape', goldfish: 'tug', gourami: 'nest', cichlid: 'dig' };
-const habitOf = i => isBetta(i.kind) || i.sex && ['dwarfg', 'honey', 'pearl'].includes(i.kind) ? 'lean' : i.kind === 'kisser' ? 'scrape' : i.kind === 'angel' || i.kind === 'discus' ? 'clean' : HABIT[FISH[i.kind].family];
+const HABIT = { tetra: 'weave', rasbora: 'weave', danio: 'weave', guppy: 'nibble', molly: 'nibble', cory: 'shade', loach: 'hide', pleco: 'scrape', goldfish: 'tug', gourami: 'nest', cichlid: 'dig', killi: 'nibble' };
+const habitOf = i => isBetta(i.kind) || i.sex && ['dwarfg', 'honey', 'pearl'].includes(i.kind) ? 'lean' : i.kind === 'paro' ? 'shade' : i.kind === 'kisser' ? 'scrape' : i.kind === 'angel' || i.kind === 'discus' ? 'clean' : HABIT[FISH[i.kind].family];
 const LONG = new Set(['betta', ...STRAINS, 'angel', 'guppy', 'cobra', 'koi']), RIVAL = new Set(['betta', ...STRAINS, 'guppy', 'cobra', 'koi']);
 const nips = i => i.kind === 'ember' && i.special === 1 || i.kind === 'clown'; // serpae tetras and clown loaches nip long fins
 
@@ -80,6 +81,9 @@ const GESTURES = {
   emperor: ['spar'], galaxy: ['spar'], harlequin: ['spar'], chili: ['spar'], zebra: ['spar'], giant: ['race'], scissor: ['race'],
   dwarfg: ['shoot', 'feel', 'spar'], honey: ['feel'], pearl: ['feel', 'spar'],
   angel: ['shimmy', 'pair', 'jaw'], discus: ['bow', 'pair', 'bow'], ram: ['pair', 'shimmy'], krib: ['belly', 'pair'], convict: ['findig', 'pair', 'jaw'], oscar: ['beg', 'redo', 'jaw', 'sulk', 'beg'], yellowlab: ['spar'],
+  // Version 14: licorice gouramis court head down with every fin spread, killifish leap out of the water, pencilfish aim at one tiny bite, blue neon gobies wag their tail at her (publish.csiro.au/PC/PC19020, on a close relative),
+  // bumblebee gobies dance at the door of a cave, and a black ghost looks something over by swimming past it backward (eol.org/pages/223095).
+  paro: ['headdown', 'headdown', 'spar'], killi: ['spar', 'leap'], clownkilli: ['spar', 'leap'], pencil: ['aim', 'aim', 'spar'], bumble: ['cavefan', 'spar'], neongoby: ['wag', 'spar'], ghost: ['scan'],
   clown: ['glassdance', 'quarrel', 'sulk'], yoyo: ['glassdance', 'quarrel'], goldfish: ['beg', 'trail'], fantail: ['beg', 'trail'], oranda: ['beg', 'trail'], bristle: ['cavefan', 'sweep'], l46: ['cavefan', 'sweep'], pleco: ['sweep'],
 };
 
@@ -208,11 +212,11 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // The visitor swims along with the others but is not part of the saved tank yet.
   const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, tank: tank.at, group: 'fish', kind: v.kind, special: v.special, trait: 2, trust: 0, grown: 48, born: Date.now() - 1e10, guest: true }; };
   const swimmers = () => { const v = guest(), all = here().filter(i => i.group === 'fish'); return v ? [...all, v] : all; };
-  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind, i.sex) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show ?? 0, ageOf(part(i), BABY), i.sex)
+  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind, i.sex) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show || (i.kind === 'pencil' && swim.get(i.id)?.home ? 9 : 0), ageOf(part(i), BABY), i.sex)
     : i.group === 'plant' ? plantShape(i.kind, { shape: i.shape, size: i.size, grow: part(i), room: Math.round(foot(i.x * W, i.y)) - TOP - 1, color: tank.color }) : rockShape(i.kind, { shape: i.shape, size: i.size, moss: part(i), color: tank.color });
   const fishAt = i => {
     const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0), way = wayOf(i);
-    if (!swim.has(i.id)) swim.set(i.id, { x: W * (.12 + mix(seed + tank.born % 997) * .76), y: way === 'low' || way === 'walk' || way === 'cling' ? SAND - 6 : TOP + 30 + mix(seed + 3) * (SAND - TOP - 60), vx: 0, vy: 0, dir: mix(seed + 5) > .5 ? 1 : -1, speed: .8 + mix(seed + 9) * .5, gx: 0, gy: 0, wait: 0, beat: mix(seed + 11) * 8, doing: '' });
+    if (!swim.has(i.id)) swim.set(i.id, { x: W * (.12 + mix(seed + tank.born % 997) * .76), y: LOWLY.has(way) || way === 'walk' || way === 'crawl' ? SAND - 6 : TOP + 30 + mix(seed + 3) * (SAND - TOP - 60), vx: 0, vy: 0, dir: mix(seed + 5) > .5 ? 1 : -1, speed: .8 + mix(seed + 9) * .5, gx: 0, gy: 0, wait: 0, beat: mix(seed + 11) * 8, doing: '' });
     // A baby starts beside its mother, or where its eggs were.
     if (i.from) { const { fish, egg } = i.from, m = fish && swim.get(fish), p = egg && nest(egg), f = swim.get(i.id); if (m) { f.x = m.x + Math.random() * 20 - 10; f.y = m.y + 6; } else if (p) { f.x = p.x + Math.random() * 16 - 8; f.y = p.y; } delete i.from; }
     return swim.get(i.id);
@@ -234,12 +238,12 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   function nest(e) {
     const i = e.on && here().find(o => o.id === e.on); if (!i) return { x: e.x * W, y: TOP + (SAND - TOP) * .45, way: 'glass' };
     const b = box(i), k = i.kind, mid = b.x + b.w / 2, side = (e.x - .5) * .6 * b.w;
-    if (FLOATS.has(k)) return { x: mid + side * .6, y: TOP + dip + 5, way: FISH[e.kind].family === 'gourami' && e.kind !== 'kisser' ? 'foam' : 'loose' };
+    if (FLOATS.has(k)) return { x: mid + side * .6, y: TOP + dip + 5, way: FISH[e.kind].family === 'gourami' && !['kisser', 'paro'].includes(e.kind) ? 'foam' : 'loose' };
     if (['arch', 'pot', 'coco', 'log', 'hollow'].includes(k)) { // the darkest place in the picture is its door
       const s = shapeOf(i), coal = tank.color ? c.coal : 1; let n = 0, sx = 0, sy = 0; for (let y = 0; y < s.h; y += 2) for (let x = 0; x < s.w; x += 2) if (s.d[y * s.w + x] === coal) { n++; sx += x; sy = Math.max(sy, y); }
       return { x: n > 3 ? b.x + sx / n : mid, y: n > 3 ? b.y + sy - 5 : foot(mid, i.y) - 6, way: 'patch' };
     }
-    if (['sword', 'jungle', 'crypt', 'anubias'].includes(k)) return { x: mid + side * .5, y: b.y + b.h * .5, way: 'patch' };
+    if (['sword', 'jungle', 'crypt', 'anubias', 'fern', 'lace', 'banana'].includes(plantOf(k)) || i.group === 'plant' && isSnail(e.kind)) return { x: mid + side * .5, y: b.y + b.h * .5, way: 'patch' };
     if (i.group === 'rock') { const s = shapeOf(i), col = Math.min(s.w - 1, Math.max(0, Math.round(s.w / 2 + side * .5))); let y = 0; while (y < s.h && !(s.d[y * s.w + col] > 3 || s.d[y * s.w + col] && s.d[y * s.w + col] !== 3)) y++; return { x: b.x + col, y: b.y + y + 5, way: 'patch' }; }
     return { x: mid, y: b.y + b.h * .62, way: 'loose', w: b.w * .32, h: b.h * .28 };
   }
@@ -255,19 +259,22 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     }
   }
   const rafts = () => { for (const i of here()) if (i.nest?.n > .03 && nests(i) && !tank.eggs.some(e => e.dad === i.id)) { const p = nestOf(i); if (p) raft(p, i.nest.n, i.kind, i.id); } };
-  const EGG = { cory: 'gold', cichlid: 'peach', gourami: 'cream', goldfish: 'yellow', pleco: 'orange', loach: 'mint' };
+  const EGG = { snail: 'peach', killi: 'cream', goby: 'white', cory: 'gold', cichlid: 'peach', gourami: 'cream', goldfish: 'yellow', pleco: 'orange', loach: 'mint' };
   // One egg, small and round.
   const pearl = (x, y) => { for (let j = -1; j < 3; j++) for (let k = -1; k < 3; k++) if ((j === -1 || j === 2) + (k === -1 || k === 2) < 2) dot(x + j, y + k, !tank.color ? 2 : j + k > 2 ? c.orange : j + k < 1 ? c.white : c['yellow+']); };
+  const hypot2 = Math.hypot;
   // Eggs get dark eyes shortly before they hatch, and gently shine until then.
   function eggs(e) {
     const p = nest(e), tint = EGG[FISH[e.kind].family] ?? 'white', late = (Date.now() - e.laid) / (e.until - e.laid) > .6, mark = tank.color ? c.edge : 1, big = FISH[e.kind].room >= 5;
     const dad = p.way === 'foam' && here().find(o => o.id === e.dad), now_ = dad && swim.get(dad.id)?.court?.all; if (p.way === 'foam') raft(p, Math.max(.75, dad?.nest?.n ?? 0), e.kind, dad?.id ?? e.id);
     const mom = p.way === 'loose' && here().find(o => o.id === e.mom), lay = mom && swim.get(mom.id)?.court?.all; const seen = lay?.clutch === e ? lay.placed - 1 : p.way === 'loose' ? e.n : now_?.real ? Math.round(e.n * Math.min(1, now_.placed / 12)) : p.way === 'foam' ? e.n : (Date.now() - e.laid - 7000) / 600; // a father puts them in one by one
+    if (e.kind === 'ramshorn') for (let y = -11; y <= 9; y++) for (let x = -14; x <= 13; x++) if (hypot2(x / 14, y / 10) < 1 && (hypot2(x / 14, y / 10) > .84 || (x + y) % 3 === 0)) dot(Math.round(p.x) + x, Math.round(p.y) - 3 + y, tank.color ? c['peach+'] : 2); // one lump of clear jelly
     for (let k = 0; k < Math.min(e.n, seen); k++) {
       const a = mix(k * 13 + e.id * 7), b = mix(k * 29 + e.id * 3); let x, y;
       if (p.way === 'glass') { x = p.x + (k % 4) * 5 + (k >> 2 & 1) * 2; y = p.y + (k >> 2) * 5; } else if (p.way === 'patch') { x = p.x + (k % 4 - 1.5) * 6 + (k >> 2 & 1) * 3 - 1; y = p.y + (k >> 2) * 5 - 8; } else if (p.way === 'foam') { x = p.x + (a - .5) * 22; y = p.y + 1 + b * 4; } else [x, y] = stuck(e, k);
       x = Math.round(x); y = Math.round(y);
       if (p.way === 'loose' || p.way === 'glass' && !big) { pearl(x, y); if (late) dot(x + 1, y + 1, tank.color ? c.coal : 1); continue; }
+      if (e.kind === 'assassin') { for (let j = -2; j <= 2; j++) for (let q = -2; q <= 2; q++) if (Math.abs(j) === 2 || Math.abs(q) === 2) dot(x + q, y + j, tank.color ? c.w1 : 2); dot(x, y, tank.color ? late ? c.coal : c.gold : 1); continue; } // a square capsule with one egg
       const r = big ? 1 : 0; for (let j = -r - 1; j <= r + 1; j++) for (let q = -r - 1; q <= r + 1; q++) if (Math.abs(j) + Math.abs(q) <= r + 1) dot(x + q, y + j, Math.abs(j) + Math.abs(q) === r + 1 ? tank.color ? c[`${tint === 'white' ? 'shade' : `${tint}-`}`] : 1 : tank.color ? c[tint] : 2);
       dot(x, y, late ? tank.color ? c.coal : 1 : tank.color ? c.white : 2);
     }
@@ -282,11 +289,11 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   /* ----- courtship ----- */
   // What pairs do before and while they breed, by the way they breed. Sources, December 2026: acikders.ankara.edu.tr (betta: circling under the nest, then the embrace), fishkeeper.co.uk (goldfish: the spawning chase; angelfish: cleaning the place),
   // practicalfishkeeping.co.uk, aquifarm.com and seriouslyfish.com (corydoras: she lays on glass or leaves). Guppies dance bent and quivering in front of a female.
-  const FORM = { live: 'dance', shrimp: 'swarm', lava: 'swarm', mouth: 'passes', scatter: 'chase', under: 'chase', bush: 'chase', glass: 'tee', nest: 'embrace', upright: 'passes', slab: 'passes', cave: 'passes', den: 'door', float: 'wind' };
+  const FORM = { live: 'dance', shrimp: 'swarm', lava: 'swarm', mouth: 'passes', scatter: 'chase', under: 'chase', bush: 'chase', glass: 'tee', nest: 'embrace', upright: 'passes', slab: 'passes', cave: 'passes', den: 'door', float: 'wind', mop: 'chase', roots: 'chase', broad: 'chase', leafcave: 'door', jelly: 'slide', capsule: 'slide' };
   let lastCourt = 0;
   function court(her, him, spot) {
     const clutch = tank.eggs.find(e => e.dad === him.id && e.mom === her.id && Date.now() - e.laid < 6e4); if (clutch && breedsBy(her.kind) !== 'nest') spot = nest(clutch);
-    const way = breedsBy(her.kind), f = fishAt(her), m = fishAt(him), own = way === 'nest' && nestOf(him), on = WAY_WORDS(her.kind).on, all = on ? here().filter(o => on.includes(o.kind)) : [], o = spot ? null : all[Math.floor(Math.random() * all.length)], b = o && box(o);
+    const way = breedsBy(her.kind), f = fishAt(her), m = fishAt(him), own = way === 'nest' && nestOf(him), on = WAY_WORDS(her.kind).on, all = on ? here().filter(o => on.includes(plantOf(o.kind))) : [], o = spot ? null : all[Math.floor(Math.random() * all.length)], b = o && box(o);
     const p = own || spot || (b ? { x: b.x + b.w / 2, y: FLOATS.has(o.kind) ? TOP + 8 : o.group === 'plant' ? b.y + b.h * .45 : (ground(b.x + b.w / 2, o) ?? b.y) - 6 } : { x: f.x, y: f.y }), c_ = { form: FORM[way], site: { x: Math.min(W - 70, Math.max(70, p.x)), y: p.y }, t0: t, until: t + (way === 'nest' ? 1500 : 230), side: Math.random() < .5 ? -1 : 1, is: 'lure', at: t, round: 0, mouth: 0, placed: 0, eggs: [], real: !!clutch, clutch };
     f.court = { ...c_, o: him, her: true, all: c_ }; m.court = { ...c_, o: her, her: false, all: c_ }; for (const q of [f, m]) { q.act = q.kiss = q.deed = null; q.on = null; } lastCourt = t; cue('court', { pair: [her.id, him.id] }, 'heart', 230); hooks.cue?.('court');
   }
@@ -324,8 +331,9 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   }
   // Pairs that are ready court from time to time, one pair at once.
   function flirt() {
-    const ok = here().filter(i => i.group === 'fish' && !fishAt(i).court && ready(i)), kinds = [...new Set(ok.map(i => stock(i.kind)))].filter(k => ok.some(i => stock(i.kind) === k && i.sex) && ok.some(i => stock(i.kind) === k && !i.sex));
-    if (!kinds.length) return; const k = kinds[Math.floor(Math.random() * kinds.length)], one = s_ => { const l = ok.filter(i => stock(i.kind) === k && !!i.sex === s_); return l[Math.floor(Math.random() * l.length)]; }; court(one(true), one(false));
+    const ok = here().filter(i => i.group === 'fish' && !fishAt(i).court && ready(i)), kinds = [...new Set(ok.map(i => stock(i.kind)))].filter(k => BOTH.has(k) ? ok.filter(i => i.kind === k).length > 1 : ok.some(i => stock(i.kind) === k && i.sex) && ok.some(i => stock(i.kind) === k && !i.sex));
+    if (!kinds.length) return; const both = ok.filter(i => BOTH.has(i.kind)); if (both.length > 1 && Math.random() < 1 / kinds.length) return court(both[0], both[1 + Math.floor(Math.random() * (both.length - 1))]);
+    const k = kinds[Math.floor(Math.random() * kinds.length)], one = s_ => { const l = ok.filter(i => stock(i.kind) === k && !!i.sex === s_); return l[Math.floor(Math.random() * l.length)]; }; if (BOTH.has(k)) return; court(one(true), one(false));
   }
   // Only a pair that has really laid shows eggs. Each one leaves her, drifts to its place between the leaves and sticks there; practice shows none (owner: eggs fell and disappeared).
   const places = new Map(), stuck = (e, k) => { const i = here().find(o => o.id === e.on), at = `${e.id}/${k}/${W}/${i && part(i).toFixed(2)}/${i?.x}/${i?.y}/${i && FLOATS.has(i.kind) ? t : 0}`; if (!places.has(at)) { if (places.size > 400) places.clear(); places.set(at, spot_(e, k)); } return places.get(at); };
@@ -437,47 +445,53 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     const male = near(f, pals.filter(o => !o.sex), 320), female = near(f, pals.filter(o => o.sex), 320);
     if (is === 'sigmoid') { const o = !i.sex && near(f, all.filter(o => o.sex && o !== i && FISH[o.kind].family === 'guppy' && !baby(o)), 260); return o ? one({ o, until: t + 90 }) : false; }
     if (is === 'inspect') { const o = near(f, large.filter(o => FISH[o.kind].family !== 'goldfish'), 330); return o ? one({ o, until: t + 150 }) : false; }
+    if (is === 'headdown' || is === 'wag') return !i.sex && female ? one({ o: female, until: t + 130 }) : false;
+    if (is === 'leap') return f.y < TOP + (SAND - TOP) * .45 && !here().some(o => FLOATS.has(o.kind) && Math.abs(o.x * W - f.x) < box(o).w / 2 + 70) ? one({ goal: Math.min(W - 90, Math.max(90, f.x + f.dir * 30)), way: f.x > W - 170 ? -1 : f.x < 170 ? 1 : f.dir, until: t + 150 }) : false;
+    if (is === 'aim') { const p = rocks.filter(o => o.group === 'plant'), o = p[Math.floor(Math.random() * p.length)]; return o ? one({ o, s: Math.random() < .5 ? -1 : 1, up: .15 + Math.random() * .4, until: t + 170 }) : false; }
+    if (is === 'scan') { const o = Math.random() < .5 && near(f, all.filter(o => o !== i && free(o) && FISH[o.kind].room > 3), 400) || rocks[Math.floor(Math.random() * rocks.length)]; return o ? one({ o, until: t + 240 }) : false; }
     if (is === 'sail') return !i.sex && pal ? one({ o: pal, until: t + 100 }) : false;
     if (['spar', 'quarrel', 'jaw'].includes(is)) return is === 'spar' ? !i.sex && two(male) : two(pal);
     if (['shimmy', 'bow', 'pair'].includes(is)) return two(pals.length ? near(f, pals.filter(o => o.sex !== i.sex), 500) ?? pal : null);
     if (is === 'belly') return i.sex && male ? one({ o: male, until: t + 100 }) : false;
-    if (is === 'feel') { const o = near(f, all.filter(o => o !== i && !o.guest && wayOf(o) !== 'walk'), 160), p = rocks.filter(o => o.group === 'plant'); return o ? one({ o, until: t + 80 }) : p.length ? one({ o: p[Math.floor(Math.random() * p.length)], until: t + 130 }) : false; }
+    if (is === 'feel') { const o = near(f, all.filter(o => o !== i && !o.guest && !crawls(o)), 160), p = rocks.filter(o => o.group === 'plant'); return o ? one({ o, until: t + 80 }) : p.length ? one({ o: p[Math.floor(Math.random() * p.length)], until: t + 130 }) : false; }
     if (is === 'shoot') { const x = Math.min(W - 60, Math.max(60, f.x + (Math.random() - .5) * 200)); bits.push({ is: 'fly', x, y: TOP - 13, x0: x, until: t + 150 }); return one({ goal: x, fly: bits.at(-1), until: t + 150 }); }
     if (is === 'race' || is === 'glassdance') { const all_ = [i, ...pals].slice(0, 6), edge = f.x < W / 2 ? side + 6 : W - side - 6; if (all_.length < 2 || Math.random() > 1.6 / (mates.length + 1)) return false; all_.forEach((o, n) => { fishAt(o).deed = { ...base, n, edge, until: t + 170 }; }); return true; }
     if (is === 'findig') return mates.some(baby) ? one({}) : false;
     if (is === 'redo') { const p = rocks.filter(o => o.group === 'plant' || box(o).h < 40); return p.length ? one({ o: p[Math.floor(Math.random() * p.length)], until: t + 190 }) : false; }
     if (is === 'trail') return pal ? one({ o: pal, until: t + 170 }) : false;
-    if (is === 'cavefan') { const p = rocks.filter(o => ['arch', 'pot', 'coco', 'log', 'hollow'].includes(o.kind)); return !i.sex && p.length ? one({ o: p[Math.floor(Math.random() * p.length)], until: t + 320 }) : false; }
+    if (is === 'cavefan') { const p = rocks.filter(o => ['arch', 'pot', 'coco', 'log', 'hollow'].includes(o.kind)); return !i.sex && !(i.kind === 'bumble' && !female) && p.length ? one({ o: p[Math.floor(Math.random() * p.length)], until: t + 320 }) : false; }
     if (is === 'sweep') { const o = near(f, all.filter(o => o !== i && ['pleco', 'cory', 'loach'].includes(FISH[o.kind].family)), 80); return o && !f.up ? one({ o, until: t + 60 }) : false; }
     if (is === 'sulk') return one({ until: t + 200 });
     return is === 'beg' ? one({ goal: W * (.3 + Math.random() * .4), until: t + 170 }) : false;
   }
   // Encounters between kinds (owner: they ignored each other). Small fish follow one that digs and snap up what it stirs up, as tetras do behind wild corydoras (cajapio.ufma.br, Bol. Lab. Hidrobiol. 28; Sabino et al. 2017, publish.csiro.au/MF/MF15294);
   // cichlids hold a corner and shoo others out (practicalfishkeeping.co.uk); kissing gouramis nibble at the side of large calm fish (keepers' knowledge). Touching noses, swimming along and playing tag are the game's own, to make a mixed tank feel alive.
-  const MEETS = new Set(['greet', 'along', 'tag', 'crumbs', 'shoo', 'peck']), TERRITORY = new Set(['convict', 'krib', 'ram', 'yellowlab', 'dwarfg', 'oscar']), CALM = new Set(['angel', 'discus', 'goldfish', 'fantail', 'oranda', 'pleco', 'pearl']);
+  const MEETS = new Set(['greet', 'along', 'tag', 'crumbs', 'shoo', 'peck', 'sniff']), TERRITORY = new Set(['bumble', 'paro', 'convict', 'krib', 'ram', 'yellowlab', 'dwarfg', 'oscar']), CALM = new Set(['angel', 'discus', 'goldfish', 'fantail', 'oranda', 'pleco', 'pearl']);
   const digs = o => { const e = fishAt(o); return e.touch && e.gap < 14 && (e.deed?.is === 'sift' || e.act && habitOf(o) === 'dig'); };
   function meet(i, f, art, mates, all, mood, way, bottom) {
-    const s = FISH[i.kind], free = o => { const e = fishAt(o); return !baby(o) && !e.court && !e.deed && !e.act && !e.kiss && !e.flare && !e.build && !e.home && !e.up && !(e.flee > 0) && !e.gulp; }, others = all.filter(o => o !== i && stock(o.kind) !== stock(i.kind) && !o.guest && wayOf(o) !== 'walk'), base = { t0: t, way: f.dir, goal: f.x, y: f.y };
+    const s = FISH[i.kind], free = o => { const e = fishAt(o); return !baby(o) && !e.court && !e.deed && !e.act && !e.kiss && !e.flare && !e.build && !e.home && !e.up && !(e.flee > 0) && !e.gulp; }, others = all.filter(o => o !== i && stock(o.kind) !== stock(i.kind) && !o.guest && !crawls(o)), base = { t0: t, way: f.dir, goal: f.x, y: f.y };
     if (all.filter(o => MEETS.has(fishAt(o).deed?.is)).length > 3 + all.length / 12) return false;
     const say = o => { if (t - lastAct > 480) { lastAct = t; cue('act', { pair: [i.id, o.id] }, '!', 34); } return true; };
+    if (s.family === 'loach' && t > (f.fed ?? 0)) { const o = near(f, all.filter(o => isSnail(o.kind) && !(fishAt(o).shut > t) && fishAt(o).at === 'floor'), 260); if (o) { f.fed = t + 700 + Math.random() * 900; f.deed = { ...base, is: 'sniff', o, until: t + 130 }; return say(o); } }
     const digger = s.room <= 6 && (way === 'school' || way === 'play') && t > (f.full ?? 0) && near(f, others.filter(digs), 280);
     if (digger) { [i, ...mates.filter(o => free(o) && Math.hypot(fishAt(o).x - f.x, fishAt(o).y - f.y) < 120)].slice(0, 4).forEach((o, n) => { const q = fishAt(o); q.full = t + 900 + Math.random() * 900; q.deed = { ...base, is: 'crumbs', o: digger, n, until: t + 170 }; }); return say(digger); }
-    if (TERRITORY.has(i.kind) && t > (f.mad ?? 0)) { const o = near(f, others.filter(o => free(o) && FISH[o.kind].room <= s.room * 1.6), 80); if (o) { f.mad = t + 500 + Math.random() * 500; const e = fishAt(o); f.deed = { ...base, is: 'shoo', o, until: t + 70 }; e.flee = 24; e.from = f.x; e.why = `leaving the corner of ${a(i)}`; return say(o); } }
+    if (TERRITORY.has(i.kind) && t > (f.mad ?? 0)) { const o = near(f, others.filter(o => free(o) && (i.kind === 'bumble' || FISH[o.kind].room <= s.room * 1.6)), i.kind === 'bumble' ? 46 : 80); if (o) { f.mad = t + 500 + Math.random() * 500; const e = fishAt(o); f.deed = { ...base, is: 'shoo', o, until: t + 70 }; e.flee = 24; e.from = f.x; e.why = `leaving the corner of ${a(i)}`; return say(o); } }
     if (i.kind === 'kisser') { const o = near(f, others.filter(o => CALM.has(o.kind) && free(o)), 300); if (o) { f.deed = { ...base, is: 'peck', o, n: 0, until: t + 210 }; return say(o); } }
     if (way === 'school' && Math.random() < .7) return false;
-    const eats = (p, q) => (p.kind === 'angel' || p.kind === 'oscar') && FISH[q.kind].room <= 3, o = near(f, others.filter(o => free(o) && !eats(o, i) && !eats(i, o) && wayOf(o) !== 'cling' && !(isBetta(i.kind) && LONG.has(o.kind)) && !(isBetta(o.kind) && LONG.has(i.kind)) && (way === 'low') === (wayOf(o) === 'low')), 240); if (!o) return false;
+    const eats = (p, q) => ['angel', 'oscar', 'ghost'].includes(p.kind) && FISH[q.kind].room <= 3, o = near(f, others.filter(o => free(o) && !eats(o, i) && !eats(i, o) && wayOf(o) !== 'cling' && !(isBetta(i.kind) && LONG.has(o.kind)) && !(isBetta(o.kind) && LONG.has(i.kind)) && LOWLY.has(way) === LOWLY.has(wayOf(o))), 240); if (!o) return false;
     const e = fishAt(o), quick = p => ['school', 'play'].includes(wayOf(p)), roll = Math.random();
     if (quick(i) && quick(o) && roll < (mood === 'playful' ? .6 : .22)) { const mid = {}; f.deed = { ...base, is: 'tag', o, s: 1, mid, until: t + 200 }; e.deed = { ...base, is: 'tag', o: i, s: -1, mid, until: t + 200 }; return say(o); }
     if (roll < .5) { f.deed = { ...base, is: 'along', o, s: Math.random() < .5 ? -1 : 1, until: t + 190 }; return say(o); }
-    const s_ = f.x < e.x ? -1 : 1, mid = { x: Math.min(W - art.w * 1.2, Math.max(art.w * 1.2, (f.x + e.x) / 2)), y: way === 'low' ? null : (f.y + e.y) / 2 }; f.deed = { ...base, is: 'greet', o, s: s_, mid, until: t + 130 }; e.deed = { ...base, is: 'greet', o: i, s: -s_, mid, until: t + 130 }; return say(o);
+    const s_ = f.x < e.x ? -1 : 1, mid = { x: Math.min(W - art.w * 1.2, Math.max(art.w * 1.2, (f.x + e.x) / 2)), y: LOWLY.has(way) ? null : (f.y + e.y) / 2 }; f.deed = { ...base, is: 'greet', o, s: s_, mid, until: t + 130 }; e.deed = { ...base, is: 'greet', o: i, s: -s_, mid, until: t + 130 }; return say(o);
   }
   // Where and how each kind sleeps, with open eyes. Zebrafish float, level or with the head slightly up (Wikipedia, Sleep in fish); goldfish hover upright near the bottom (petmd.com); neons drift among plants, some nose down (fishtankworld.com; keepers on fishlore.com);
   // bettas rest on a broad leaf; most others sleep where they normally swim. Loaches, plecos and shrimp are awake at night.
   function bed(i, f, art, s, way, mates, top, bottom, side) {
     const n = Math.max(0, mates.concat(i).sort((a_, b) => a_.id - b.id).indexOf(i)), k = mix(Math.abs(i.id) * 23), fits = x => Math.min(W - side - 4, Math.max(side + 4, x)), plants = here().filter(o => o.group === 'plant' && !FLOATS.has(o.kind)), roof = here().filter(o => FLOATS.has(o.kind)), pick = l => l[Math.floor(mix(i.kind.length * 31 + i.kind.charCodeAt(0) * 7 + tank.at) * l.length)];
     const dir = mix(i.kind.length * 5 + i.kind.charCodeAt(1)) > .5 ? 1 : -1, home = (x, y, ang, doing, d = dir) => ({ x: fits(x), y: Math.min(bottom, Math.max(top + 4, y)), floor: y >= bottom, ang, doing, dir: d });
-    if (way === 'school') { const bush = pick(plants), x = bush ? bush.x * W : W / 2, row = n % 3, danio = s.family === 'danio', y = top + (bottom - top) * (s.zone === 'top' ? .3 : .66); return home(x + (Math.floor(n / 3) - mates.length / 6) * art.w * 1.12 + row * art.w * .4 + k * 8, y + (row - 1) * art.h * 1.35 + k * 8, danio ? -.14 : NEON.has(i.kind) ? .34 : .16, danio ? 'asleep, floating with its head a little up' : 'asleep, drifting with its nose down'); }
+    if (way === 'school') { const bush = pick(plants), x = bush ? bush.x * W : W / 2, row = n % 3, danio = s.family === 'danio', y = top + (bottom - top) * (s.zone === 'top' ? .3 : .66); return home(x + (Math.floor(n / 3) - mates.length / 6) * art.w * 1.12 + row * art.w * .4 + k * 8, y + (row - 1) * art.h * 1.35 + k * 8, danio ? -.14 : NEON.has(i.kind) ? .34 : .16, i.kind === 'pencil' ? 'asleep at a slant, in its striped night dress' : danio ? 'asleep, floating with its head a little up' : 'asleep, drifting with its nose down'); }
     if (way === 'low') return home(W * (.2 + mix(i.kind.charCodeAt(0) * 3 + tank.at) * .6) + (n - mates.length / 2) * art.w * .72, bottom, 0, mates.length ? 'asleep in a pile with its friends' : 'asleep on the sand', n % 3 ? dir : -dir);
+    if (s.zone === 'film') return home(W * (.12 + .76 * k), top + 6 + k * 8, 0, 'asleep right under the surface', k > .5 ? 1 : -1);
     if (isBetta(i.kind)) { const leaf = plants.filter(o => ['anubias', 'sword', 'jungle', 'tiger', 'crypt'].includes(o.kind)), o = leaf[n]; if (o) { const x = o.x * W + (k - .5) * box(o).w * .3; return { ...home(x, 0, .1, `asleep on a leaf of the ${lower(spec(o).name)}`, k > .5 ? 1 : -1), y: (ground(x, o) ?? bottom) - art.h * .3, floor: false, leaf: true }; } if (roof.length && n < leaf.length + roof.length) { const q = roof[n - leaf.length]; return home(q.x * W, top + 8, -.1, `asleep under the ${lower(spec(q).name)}`, k > .5 ? 1 : -1); } }
     if (s.family === 'gourami' && roof.length) { const o = roof[n % roof.length]; return home(o.x * W + (k - .5) * 60, top + 16 + k * 16, -.08, `asleep under the ${lower(spec(o).name)}`, k > .5 ? 1 : -1); }
     if (s.family === 'goldfish') return home(W * (.2 + .6 * k), bottom - 14 - k * 16, .12, 'asleep, hovering near the bottom', k > .5 ? 1 : -1);
@@ -490,11 +504,21 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     const d = f.deed, { is, o, mid, s: s_ } = d, thing = o && o.group !== 'fish', e = o && !thing ? fishAt(o) : null, who = o ? thing ? `the ${lower(spec(o).name)}` : a(o) : '', left = d.until - t, w = art.w, shake = v => { f.x += Math.sin(t * 2.1) * v; f.beat += .6; }, reach = e ? (w + shapeOf(o).w) * .5 : 0;
     if (mid && e.deed?.o !== i) { f.deed = null; return; } // the other one was called away
     if (is === 'sigmoid') { f.show = 5; f.doing = `bending into an S and quivering for ${who}`; toward(e.x + e.dir * reach * .8, e.y + Math.sin(k / 4) * 5, 4.4); f.face = -e.dir; shake(1.3); }
+    else if (is === 'headdown') { f.show = 5; f.doing = `almost standing on his head for ${who}, with every fin spread`; const d_ = toward(e.x + e.dir * (reach * .5 + 9), Math.min(bottom - w * .3, e.y - 4 + Math.sin(k / 9) * 3), 2.4); f.face = -e.dir; if (d_ < 30) f.nose = 1.15 + Math.sin(k / 7) * .12; f.beat += .3; }
+    else if (is === 'wag') { f.show = 5; f.doing = `wagging his tail at ${who}`; toward(e.x + e.dir * reach * .95, e.y, 2.6); f.face = -e.dir; if (Math.abs(e.x - f.x) < reach * 1.3) shake(k % 30 < 20 ? 1.4 : .2); }
+    else if (is === 'leap') { // up to speed, out into the air in an arc, and back with a splash
+      const surf = TOP + dip + 1, dir = d.way; f.touch = true; f.face = dir;
+      if (!d.off) { f.doing = 'getting ready to leap'; f.nose = -.6; f.gait = 2; if (toward(d.goal, surf + art.h * .5 + 5, 4.6) < 7 || k > 90) { d.off = t; bits.push({ is: 'ring', x: f.x, y: surf, until: t + 14 }); } }
+      else { const q = (t - d.off) / 15; f.doing = 'leaping out of the water'; f.leap = true; f.vx = dir * 4; f.vy = 0; f.x += dir * .6; f.y = Math.max(f.y - 5, Math.min(f.y + 5, surf + art.h * .5 - Math.sin(Math.PI * Math.min(1, q)) * (TOP - 6) * .95)); f.nose = -.75 + 1.5 * Math.min(1, q); if (q >= 1) { bits.push({ is: 'ring', x: f.x, y: surf, until: t + 14 }); for (const v of [-1.4, -.5, .6, 1.5]) bits.push({ is: 'jet', x: f.x + v * 4, y: surf, vx: v, vy: -2.2 - Math.random(), until: t + 12 }); f.deed = null; } }
+    }
+    else if (is === 'aim') { const b = box(o), p = edge(o, s_, b.y + b.h * d.up); f.doing = k % 60 < 42 ? `aiming at something tiny on ${who}` : 'picking it off'; toward.reach(p[0] + s_ * (k % 60 < 42 ? 7 : 0), p[1], -.3, 2.2, -s_); }
+    else if (is === 'scan') { const b = thing ? box(o) : { x: e.x - shapeOf(o).w / 2, y: e.y - shapeOf(o).h / 2, w: shapeOf(o).w, h: shapeOf(o).h }, dir = d.way || 1, q = Math.min(1, k / 170), from = b.x + b.w / 2 + dir * (b.w / 2 + w * .7); f.doing = `gliding backward past ${who}, feeling it with electricity`; toward(from - dir * q * (b.w + w * .8), Math.min(bottom, Math.max(top, b.y + b.h * .35)), 2.3); f.face = dir; f.back = true; }
+    else if (is === 'sniff') { f.doing = `nosing at the shell of ${who}`; if (toward.reach(e.x + (f.x < e.x ? -4 : 4), e.y, .3, 2.6, f.x < e.x ? 1 : -1) < 12 && !(e.shut > t)) { e.shut = t + 90; e.why = a(i); } }
     else if (is === 'greet') {
       if (left > 30) { const d_ = toward(mid.x + s_ * (w * .5 + (k < 45 ? 7 : 1)), Math.min(bottom, mid.y ?? bottom) + Math.sin(k / 6) * 1.2, 2.8); f.face = -s_; f.doing = d_ < 10 && k > 40 ? `touching noses with ${who}` : `swimming up to ${who} to say hello`; }
       else { f.doing = `swimming on after meeting ${who}`; f.face = s_; toward(f.x + s_ * 70, f.y - 5, 2.2); }
     }
-    else if (is === 'along') { const size_ = shapeOf(o), lowly = wayOf(o) === 'low'; f.doing = `swimming along with ${who}`; toward(e.x - e.dir * (lowly ? reach : w * .2), lowly ? bottom : e.y + s_ * (art.h + size_.h) * .42, 3.4); if (Math.abs(e.x - f.x) < reach * 1.4) f.face = e.dir; }
+    else if (is === 'along') { const size_ = shapeOf(o), lowly = LOWLY.has(wayOf(o)); f.doing = `swimming along with ${who}`; toward(e.x - e.dir * (lowly ? reach : w * .2), lowly ? bottom : e.y + s_ * (art.h + size_.h) * .42, 3.4); if (Math.abs(e.x - f.x) < reach * 1.4) f.face = e.dir; }
     else if (is === 'tag') {
       const mine = (Math.floor(k / 48) % 2 ? -1 : 1) === s_; f.doing = `${mine ? 'chasing' : 'running from'} ${who} in a game of tag`; f.gait = 1.9;
       if (mine) toward(e.x - e.dir * reach * .8, e.y, 4.3); else { if (mid.x === undefined || t > mid.new || Math.hypot(mid.x - f.x, mid.y - f.y) < 24) { mid.x = Math.min(W - 50, Math.max(50, f.x + (f.x < e.x ? -1 : 1) * (70 + Math.random() * 130))); if (f.x < 90 || f.x > W - 90) mid.x = W / 2; mid.y = top + Math.random() * (bottom - top) * .85; mid.new = t + 40; } toward(mid.x, mid.y, 4.7); }
@@ -526,6 +550,55 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     else if (is === 'sulk') { f.lie = Math.abs(f.y - bottom) < 10; f.doing = i.kind === 'clown' ? 'lying on its side, just resting' : 'lying on its side at the bottom, sulking'; toward(d.goal, bottom + 6, 1.6); f.beat -= .22; }
     else if (is === 'beg') { f.doing = 'wiggling at the front glass, begging for food'; toward(d.goal + Math.sin(k / 5) * 9, top + 16 + Math.sin(k / 9) * 5, 3.2); f.beat += .7; if (k % 40 === 30) bubbles.push({ x: f.x + f.dir * w * .4, y: f.y, r: 2 }); }
   }
+  /* ----- snails ----- */
+  // A snail is always on something: the ground and what stands on it, the glass at the sides, or, a ramshorn, the underside of the surface. It goes from one to the next at the corners and never swims.
+  // Nerites clean the glass and climb out of the water for a while; ramshorns walk upside down under the surface and drop when they are in trouble (ask.ifas.ufl.edu/in1234);
+  // assassins lie in the sand with only their siphon out and come up when they smell a ramshorn (aquariumcoop.com). The hunt always fails here: nobody dies (owner).
+  function slither(i, f, art, mates, all, rocks, food, eating, side, large, slow) {
+    const kind = i.kind, half = art.h / 2 - 1, edge_ = q => q < 0 ? half : W - half, surf = TOP + dip + 1, v = (kind === 'nerite' ? .34 : .4) * slow * (baby(i) ? .8 : 1), little = i.kind === 'ramshorn'; f.at ??= 'floor'; f.doing ||= 'gliding along'; f.dry = false;
+    const flat = x => (f.on && rocks.includes(f.on) ? ground(x, f.on) ?? foot(x, 6 + i.id % 6) : foot(x, 6 + i.id % 6)) - half, go = x => { const d = x - f.x; if (Math.abs(d) < 1) return true; f.dir = Math.sign(d); f.x += f.dir * Math.min(v, Math.abs(d)); f.beat += .16; return false; };
+    const done = () => { f.side = f.dir; f.x = Math.min(W - half, Math.max(half, f.x)); };
+    if (f.at === 'fall') { f.up = 0; f.roll = f.down = false; f.show = 7; f.doing = `letting go and sinking away${f.why ? ` from ${f.why}` : ''}`; f.y += 1.15; f.x += Math.sin(t / 7 + i.id) * .35; if (f.y >= foot(f.x, 6 + i.id % 6) - half) { f.at = 'floor'; f.on = null; f.shut = t + 60; f.goal = null; } return done(); }
+    const big = !(f.brave > t) && near(f, all.filter(o => FISH[o.kind].family === 'loach' || large.includes(o)), 46); if (big && f.at !== 'roof') { f.shut = t + 70; f.brave = t + 900 + Math.random() * 900; f.why = a(big); }
+    if (f.shut > t) { f.show = 7; f.dug = 0; f.doing = f.why ? `pulled into its shell, away from ${f.why}` : 'pulled into its shell'; if (f.at === 'floor' && !f.up) f.y += Math.max(-1, Math.min(1, flat(f.x) - f.y)); return done(); } if (f.shut) { f.shut = 0; f.why = ''; }
+    if (f.court) { const c_ = f.court, e = fishAt(c_.o), late = c_.until - t < 90; if (f.at !== 'floor') { f.court = null; return done(); } if (t === c_.all.t0 + 1 && Math.abs(e.x - f.x) > 60) { c_.until = f.court.until = t + 900; } f.dug = 0; if (c_.her) { f.doing = late || Math.abs(e.x - f.x) < 12 ? 'carrying its mate on its shell' : 'waiting for its mate'; } else if (go(e.x - e.dir * 4) || Math.abs(e.x - f.x) < 9) { f.doing = 'riding on the shell of its mate'; f.on = c_.o; f.dir = e.dir; f.y += Math.max(-.6, Math.min(.6, e.y - art.h * .5 - f.y)); if (t % 60 === 0) heart(f); return done(); } else f.doing = 'following the trail of a mate'; f.on = null; f.up = 0; f.y += Math.max(-.6, Math.min(.6, flat(f.x) - f.y)); return done(); }
+    if (food && food.y > foot(food.x, 0) - 30 && f.at === 'floor') { f.dug = 0; f.doing = Math.abs(food.x - f.x) < art.w * .5 ? eating : 'smelling food and gliding over'; f.goal = null; f.on = null; f.up = 0; if (Math.abs(food.x - f.x) < art.w * .5) { if (t % 3 === 0) bite(food); } else { go(food.x); f.x += f.dir * .25; } f.y += Math.max(-1, Math.min(1, flat(f.x) - f.y)); return done(); }
+    // The hunt.
+    if (kind === 'assassin' && f.at === 'floor') {
+      const prey = t > (f.sated ?? 0) && near(f, all.filter(o => o.kind === 'ramshorn' && fishAt(o).at === 'floor' && !(fishAt(o).shut > t)), 330);
+      if (prey) { const e = fishAt(prey); f.dug = 0; f.goal = null; f.doing = `following the smell of ${a(prey)}`; f.hunt = (f.hunt ?? 0) + 1; f.x += f.dir * .22; go(e.x); if (Math.abs(e.x - f.x) < art.w * .75) { e.shut = t + 150; e.why = a(i); f.sated = t + 2600 + Math.random() * 2600; f.wait = 90; f.hunt = 0; f.doing = `giving up: ${a(prey)} closed its shell`; if (t - lastAct > 480) { lastAct = t; cue('act', { pair: [i.id, prey.id] }, '!', 34); } } else if (f.hunt > 1100) { f.hunt = 0; f.sated = t + 1800; } f.on = null; f.up = 0; f.y += Math.max(-1, Math.min(1, flat(f.x) - f.y)); return done(); }
+      if (f.dug > t) { f.show = 8; f.doing = 'buried in the sand, only its snorkel out'; f.y += Math.max(-.4, Math.min(.4, foot(f.x, 6 + i.id % 6) - half - f.y)); f.beat += .05; return done(); }
+    }
+    if (f.wait > 0) { f.wait--; f.beat += .05; if (f.at === 'floor' && !f.up) f.y += Math.max(-.6, Math.min(.6, flat(f.x) - f.y)); if (f.at === 'roof') f.y = surf + half; if (f.at === 'wall' && f.goal?.dry) f.dry = true; return done(); }
+    // Where to next?
+    if (!f.goal) {
+      const roll = Math.random(), wall = kind === 'nerite' ? .55 : little ? .3 : .08;
+      if (kind === 'assassin' && roll > .55 && !f.on) { f.dug = t + 700 + Math.random() * 1600; return done(); }
+      if (roll < wall) f.goal = { at: 'wall', s: f.at === 'wall' ? f.up : f.x < W / 2 ? -1 : 1, y: TOP + (SAND - TOP) * (.15 + Math.random() * .65), dry: kind === 'nerite' && Math.random() < .16 };
+      else if (little && roll < .5) f.goal = { at: 'roof', s: f.x < W / 2 ? -1 : 1, x: side + 30 + Math.random() * (W - side * 2 - 60) };
+      else { const best = favorites(i).filter(o => rocks.includes(o)), from = best.length && Math.random() < .5 ? best : rocks.filter(o => Math.abs(o.x * W - f.x) < 330), o = from[Math.floor(Math.random() * from.length)]; f.goal = o && Math.random() < .75 ? { at: 'floor', o, x: o.x * W + (Math.random() - .5) * box(o).w * .5 } : { at: 'floor', x: side + Math.random() * (W - side * 2) }; f.goal.s = f.x < W / 2 ? -1 : 1; }
+      if (f.goal.dry) f.goal.y = surf - art.w * .3;
+    }
+    const g = f.goal, rest_ = more => { f.goal = more ? { ...g } : null; if (!more) f.goal = null; f.wait = 200 + Math.random() * 500; };
+    if (f.at === 'floor') {
+      f.down = false; const to = g.at === 'floor' ? g.x : g.s < 0 ? half : W - half, o = f.on && rocks.includes(f.on) ? f.on : null, b = o && box(o); if (o && (f.x < b.x + 3 || f.x > b.x + b.w - 3)) f.on = null;
+      if (g.o && !f.on) { const q = box(g.o); if (f.x > q.x + 6 && f.x < q.x + q.w - 6 && Math.abs(q.x + q.w / 2 - f.x) < q.w * .5) f.on = g.o; }
+      const y = flat(f.x), off = y - f.y; if (f.up ? Math.abs(off) > 2 : Math.abs(off) > 10) { if (!f.up) f.up = f.dir; f.down = off > 0; f.y += Math.sign(off) * Math.min(v * 1.3, Math.abs(off)); f.beat += .16; f.doing = `${f.down ? 'climbing down from' : 'climbing up'} ${f.on ? `the ${lower(spec(f.on).name)}` : 'something'}`; if (f.down && !f.on) f.doing = 'climbing down'; f.side = f.dir; return; }
+      f.up = 0; f.y += Math.max(-.7, Math.min(.7, off)); if (go(to)) { if (g.at === 'floor') { const it = f.on && `the ${lower(spec(f.on).name)}`; f.doing = kind === 'assassin' ? 'smelling the water with its siphon' : it ? `grazing on ${it}` : 'grazing on the ground'; f.goal = null; f.wait = 200 + Math.random() * 500; } else { f.at = 'wall'; f.up = g.s; f.on = null; } } else f.doing = g.at === 'floor' ? g.o ? `gliding toward the ${lower(spec(g.o).name)}` : 'gliding over the ground' : 'gliding toward the glass';
+      return done();
+    }
+    if (f.at === 'wall') {
+      const s_ = f.up || g.s, floor_ = foot(edge_(s_), 6) - art.w * .4, stay = g.at === 'wall' && g.s === s_, to = stay ? g.y : g.at === 'floor' || g.at === 'wall' ? floor_ : surf + art.w * .4, d = to - f.y; f.up = s_; f.x = edge_(s_);
+      if (Math.abs(d) < 1) { if (stay) { f.doing = g.dry ? 'sitting above the water for a while' : 'cleaning the glass'; f.dry = !!g.dry; f.wait = 260 + Math.random() * 600; if (g.dry) f.goal = { at: 'wall', s: s_, y: TOP + (SAND - TOP) * .4 }; else f.goal = null; if (g.dry) f.dry = true; } else if (g.at === 'roof') { f.at = 'roof'; f.up = 0; f.dir = -s_; f.y = surf + half; } else { f.at = 'floor'; f.up = 0; f.down = false; f.dir = -s_; if (g.at === 'wall') f.goal = null; } return; }
+      f.down = d > 0; f.y += Math.sign(d) * Math.min(v, Math.abs(d)); f.beat += .16; f.dry = f.y - art.w / 2 < surf; f.doing = f.dry && !f.down ? 'climbing out of the water' : `cleaning the glass on its way ${f.down ? 'down' : 'up'}`; return;
+    }
+    // Upside down under the surface.
+    f.roll = true; f.up = 0; f.y = surf + half; if (g.at !== 'roof') { if (little && Math.random() < .5) { f.at = 'fall'; f.roll = false; f.why = ''; return; } if (go(g.s < 0 ? half : W - half)) { f.at = 'wall'; f.up = g.s; f.roll = false; } f.doing = 'walking upside down under the surface'; return done(); }
+    f.doing = 'walking upside down under the surface'; if (go(g.x)) { f.goal = null; f.wait = 160 + Math.random() * 320; f.doing = 'hanging from the surface, taking a breath'; } done();
+  }
+  // Grown nerites leave small hard white eggs on wood and stone. They never hatch in fresh water, and wear off after months.
+  const specks = () => { const n = Math.min(14, here().filter(i => i.kind === 'nerite' && i.sex && part(i) === 1).length * 5); if (!n || still) return; const on = here().filter(i => i.group === 'rock' && box(i).h > 14 && i.y < 6); if (!on.length) return;
+    for (let k = 0; k < n; k++) { const o = on[k % on.length], s = shapeOf(o), b = box(o), u = Math.floor((.2 + mix(o.id * 7 + k * 19) * .6) * s.w); let v = 0; while (v < s.h && !(s.d[v * s.w + u] > 3)) v++; v += 3 + Math.floor(mix(k * 23 + o.id) * (s.h - v) * .4); if (s.d[v * s.w + u] > 3) { dot(b.x + u, b.y + v, tank.color ? c.white : 2); dot(b.x + u + 1, b.y + v, tank.color ? c.cream : 2); } } };
   const watching = i => tank.eggs.some(e => e.tank === tank.at && guards(e).some(q => q.id === i.id));
   function step() {
     t++;
@@ -544,13 +617,13 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (!rest && !dance && t % 45 === 0 && t - lastCourt > 900 && Math.random() < .5) flirt();
     for (const i of all) {
       const f = fishAt(i), s = FISH[i.kind], art = shapeOf(i), [own_, quick] = TRAITS[i.trait ?? 5], mood = own_ === 'shy' && shade_ ? 'calm' : own_, way = wayOf(i), side = Math.min(W / 2, art.w * .4 + 4), owl = s.family === 'loach' || s.family === 'pleco';
-      const aged = !i.guest && old(i), top = TOP + dip + art.h / 2 + 2, bottom = foot(f.x, f.deed?.is === 'sift' ? 5 : way === 'low' || way === 'cling' ? 3 : -2) - art.h / 2;
+      const aged = !i.guest && old(i), top = TOP + dip + art.h / 2 + 2, bottom = foot(f.x, f.deed?.is === 'sift' ? 5 : way === 'perch' ? 4 : LOWLY.has(way) ? 3 : -2) - (way === 'perch' ? tight(art)[3] - art.h / 2 + 1 : art.h / 2);
       const go = f.speed * quick * slow * (i.carry ? .7 : 1) * (rest && way !== 'low' && !owl ? .4 : 1) * (s.room >= 25 ? .75 : 1) * (s.family === 'danio' ? 1.5 : 1) * (aged ? .7 : 1);
-      const near_ = flakes.length && !f.nip ? flakes.filter(x => Math.hypot(x.x - f.x, x.y - f.y) < 260 && (way === 'low' || way === 'walk' || way === 'cling' ? x.y > foot(x.x, 0) - 60 || loves(i.kind, x.food) : !FOODS[x.food].heavy || loves(i.kind, x.food))) : [];
+      const near_ = flakes.length && !f.nip ? flakes.filter(x => Math.hypot(x.x - f.x, x.y - f.y) < 260 && (LOWLY.has(way) || way === 'walk' || way === 'crawl' ? x.y > foot(x.x, 0) - 60 || loves(i.kind, x.food) : !FOODS[x.food].heavy || loves(i.kind, x.food))) : [];
       const food = near_.length ? near_.reduce((p, q) => Math.hypot(p.x - f.x, p.y - f.y) < Math.hypot(q.x - f.x, q.y - f.y) ? p : q) : null, eating = food && `eating ${FOODS[food.food].name.toLowerCase()}`;
       const mates = kin[stock(i.kind)].filter(o => o !== i), lead = kin[stock(i.kind)][0];
       let tx = 0, ty = 0; const x0 = f.x, y0 = f.y, b0 = f.beat; // the speed it wants right now, and where it was
-      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; f.gait = 0; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 330))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
+      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; f.gait = 0; f.leap = f.back = false; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 330))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
       const toward = (x, y, v) => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1; tx = dx / d * Math.min(v, d * .2); ty = dy / d * Math.min(v, d * .2); return d; };
       // reach: brings the mouth, not the middle of the picture, exactly to a point (owner). ang: nose up is below 0, nose down above.
       const surf = TOP + dip + 1, low_ = way === 'low' || way === 'cling'; f.nose = 0; f.touch = false;
@@ -559,6 +632,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         const [mx, my] = mouthOf(art, low_), a_ = f.lean ?? 0, cx = x - (mx * Math.cos(a_) - my * Math.sin(a_)) * dir, cy = y - mx * Math.sin(a_) - my * Math.cos(a_), d = toward(cx, cy, v);
         f.face = dir; f.nose = d < art.w * 1.4 ? ang : ang * .3; f.touch = true; f.gap = d; if (d < 8) { f.x += (cx - f.x) * .35; f.y += (cy - f.y) * .35; tx = ty = 0; f.vx *= .5; f.vy *= .5; } return d;
       };
+      if (way === 'crawl') { slither(i, f, art, mates, all, rocks, food, eating, side, large, slow); continue; }
       if (way === 'walk') {
         if (f.court) { // males swim through the whole tank, looking for a female that is ready
           const c_ = f.court, e = fishAt(c_.o), k = t - c_.t0, last = c_.until - t < 70;
@@ -567,6 +641,10 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
           f.x = Math.min(W - side, Math.max(side, f.x)); f.beat += .8; continue;
         }
         const scare = near(f, large, 115), stand = stand_(i), fan = i.kind === 'bamboo' || i.kind === 'vampire';
+        // Shrimp like to pick at the shell of a snail that passes by.
+        if (f.ride && (t > f.ride.until || scare || food || !all.includes(f.ride.o) || fishAt(f.ride.o).at !== 'floor')) f.ride = f.on = null;
+        else if (!f.ride && !scare && !food && !fan && !f.hop && Math.random() < .0012) { const o = near(f, all.filter(o => isSnail(o.kind) && fishAt(o).at === 'floor' && !fishAt(o).up), 90); if (o && !all.some(q => fishAt(q).ride?.o === o)) f.ride = { o, until: t + 260 }; }
+        if (f.ride) { const e = fishAt(f.ride.o), gy = e.y - shapeOf(f.ride.o).h * .32 - art.h * .34, dx = e.x - e.dir * 3 - f.x; f.doing = Math.abs(dx) > 10 ? `walking over to ${a(f.ride.o)}` : `picking at the shell of ${a(f.ride.o)}`; f.x += Math.max(-1.6, Math.min(1.6, dx)); if (Math.abs(dx) < 12) f.y += Math.max(-1.6, Math.min(1.6, gy - f.y)); if (Math.abs(dx) > 4) f.dir = Math.sign(dx); f.on = f.ride.o; f.beat += .3; continue; }
         if (food && food.y > foot(food.x, 0) - 40 && !scare) { f.doing = eating; tx = Math.sign(food.x - f.x) * 1.5; if (Math.abs(food.x - f.x) < 9 + art.w * .3) { tx *= .1; bite(food); } f.on = null; }
         else if (scare && rocks.length && !fan) {
           const cover = rocks.reduce((p, q) => Math.abs(p.x * W - f.x) < Math.abs(q.x * W - f.x) ? p : q);
@@ -577,7 +655,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
           if (!f.goal || !rocks.includes(f.goal) || Math.random() < .002) { const best = favorites(i).filter(o => rocks.includes(o)), from = best.length && Math.random() < .6 ? best : rocks; f.goal = from[Math.floor(Math.random() * from.length)] ?? null; f.gx = Math.random() * 24 - 12; }
           const gx = f.goal ? f.goal.x * W + f.gx : f.x + f.dir * 40;
           tx = Math.sign(gx - f.x) * go * .7; f.doing = f.goal ? `on its way to the ${lower(spec(f.goal).name)}` : 'looking for food'; f.fond = false;
-          if (f.goal && Math.abs(gx - f.x) < 4) { f.wait = 120 + Math.random() * 260; f.on = f.goal.group === 'rock' ? f.goal : null; f.fond = s.loves.includes(f.goal.kind); f.doing = fan ? `fanning the water for food by the ${lower(spec(f.goal).name)}` : `grazing on the ${lower(spec(f.goal).name)}`; f.goal = null; }
+          if (f.goal && Math.abs(gx - f.x) < 4) { f.wait = 120 + Math.random() * 260; f.on = f.goal.group === 'rock' ? f.goal : null; f.fond = s.loves.includes(plantOf(f.goal.kind)); f.doing = fan ? `fanning the water for food by the ${lower(spec(f.goal).name)}` : `grazing on the ${lower(spec(f.goal).name)}`; f.goal = null; }
         }
         if (scare && !f.hop && !fan && !(f.flick > t - 90)) { f.flick = t; f.dir = Math.sign(fishAt(scare).x - f.x) || 1; } // a flick of the tail shoots it backward (petmd.com)
         if (t - (f.flick ?? -99) < 9) { f.doing = `flicking its tail to shoot away from ${a(scare ?? i)}`; f.x -= f.dir * 5; f.y -= t - f.flick < 5 ? 3 : -1; f.x = Math.min(W - side, Math.max(side, f.x)); f.beat += 1.5; continue; }
@@ -592,12 +670,12 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       // Someone holding a finger to the glass: the ones that know you come closer, shy ones watch from a distance.
       const tame = i.trust >= 3 || mood === 'bold' || mood === 'curious' || s.family === 'goldfish' || isBetta(i.kind) || i.kind === 'oscar', called = lure && !food && way !== 'cling' && Math.hypot(lure.x - f.x, lure.y - f.y) < (lure.hold ? 420 : 190);
       // A favorite thing in the tank: visit it now and then.
-      if (!f.act && !f.flare && !food && !lure && !rest && !i.guest && !(f.flee > 0) && !f.nip && (way !== 'school' || i === lead) && Math.random() < .0022 * slow) { const best = favorites(i); if (best.length) { f.act = { with: best[Math.floor(Math.random() * best.length)], until: t + 170 + Math.random() * 200 }; hooks.spot?.(i); if (t - lastAct > 480) { lastAct = t; cue('act', { pair: [i.id] }, '!', 34); } } }
+      if (!f.act && !f.flare && !food && !lure && !rest && !i.guest && !(f.flee > 0) && !f.nip && (way !== 'school' || i === lead) && way !== 'perch' && way !== 'ghost' && Math.random() < .0022 * slow) { const best = favorites(i); if (best.length) { f.act = { with: best[Math.floor(Math.random() * best.length)], until: t + 170 + Math.random() * 200 }; hooks.spot?.(i); if (t - lastAct > 480) { lastAct = t; cue('act', { pair: [i.id] }, '!', 34); } } }
       if (f.deed && (t >= f.deed.until || food || called || f.flee > 0 || f.court || f.deed.o && !here().includes(f.deed.o))) f.deed = null;
       if (f.act && (t > f.act.until || food || called || f.flee > 0 || !here().includes(f.act.with))) f.act = null;
       f.behind = false; f.lie = f.roll = false;
       // Bedtime: when it gets dark everyone turns in at its own moment. When the light comes on they wake up one after another.
-      const sleeper = way !== 'cling' && s.family !== 'loach' && !dance && !state.air;
+      const sleeper = way !== 'cling' && way !== 'ghost' && s.family !== 'loach' && !dance && !state.air;
       if (rest && sleeper) { f.wake = null; f.drowsy ??= t < 5 ? 0 : t + 20 + Math.random() * 260; if (t >= f.drowsy && !f.home) { f.home = bed(i, f, art, s, way, mates, top, bottom, side); f.act = f.deed = f.build = f.kiss = f.sneak = null; if (t < 5) { f.x = f.home.x; f.y = f.home.y; f.dir = f.home.dir; f.lean = f.home.ang; } } }
       else if (f.home) { f.wake ??= t + Math.random() * 70; if (t >= f.wake || !sleeper) f.home = f.drowsy = f.wake = null; } else f.drowsy = null;
       if (!f.gulp) f.up_ = null;
@@ -606,16 +684,16 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         if (reach(u.x, surf, -.6, 4, u.dir) < 3) u.n++; if (u.n > 7 || t - u.t0 > 220) { f.gulp = 0; const [x, y] = toward.mouth(); bubbles.push({ x, y: y + 8, r: 3 }); }
       }
       else if (food) { f.doing = eating; if (reach(food.x, food.y, food.y < surf + 10 ? -.5 : food.y > foot(food.x, 0) - 8 ? low_ ? .22 : .55 : Math.max(-.35, Math.min(.35, (food.y - f.y) / 60)), mood === 'shy' ? 2.6 : 3.8) < 9) bite(food); }
-      else if (f.court) courting(i, f, art, toward, bottom);
+      else if (f.court) { courting(i, f, art, toward, bottom); if (i.kind === 'paro' && f.court && !f.court.her && t - f.court.t0 < 120) { f.show = 5; f.nose = 1.1 + Math.sin(t / 7) * .12; f.doing = 'courting almost upside down, with every fin spread'; } }
       else if (called && lure.hold) {
         const d = Math.hypot(lure.x - f.x, lure.y - f.y), n = Math.abs(i.id);
         if (tame) { f.doing = i.trust >= 6 ? 'following your finger, it knows you' : 'following your finger'; toward(lure.x + (mix(n * 5) - .5) * 80, way === 'low' ? bottom : lure.y + (mix(n * 9) - .5) * 50, 2.2 + quick); if (way === 'low' ? Math.abs(lure.x - f.x) < 60 : d < 80) { f.close = (f.close ?? 0) + 1; if (f.close === 30) { heart(f); hooks.follow?.(i); } } }
         else { f.doing = 'watching you from a distance'; f.close = (f.close ?? 0) + 1; if (f.close === 70) hooks.follow?.(i); if (d > 130) toward(lure.x, lure.y, 1.2); else f.dir = Math.sign(lure.x - f.x) || f.dir; }
       } else if (watched.has(i.id)) { // a parent stays with its eggs and drives others away
-        const p = nest(watched.get(i.id)), foe = near(f, all.filter(o => stock(o.kind) !== stock(i.kind) && !o.guest && wayOf(o) !== 'walk'), Math.hypot(p.x - f.x, p.y - f.y) < 110 ? 95 : 0), e = foe && fishAt(foe), k = t / 16 + i.id;
+        const p = nest(watched.get(i.id)), foe = near(f, all.filter(o => stock(o.kind) !== stock(i.kind) && !o.guest && !crawls(o)), Math.hypot(p.x - f.x, p.y - f.y) < 110 ? 95 : 0), e = foe && fishAt(foe), k = t / 16 + i.id;
         if (e && Math.hypot(e.x - p.x, e.y - p.y) < 85) { f.doing = `chasing ${a(foe)} away from its eggs`; if (isBetta(i.kind)) { f.show = 4; f.doing = `flaring to keep ${a(foe)} away from its eggs`; } toward(e.x, e.y, 3); if (Math.hypot(e.x - f.x, e.y - f.y) < art.w * .6 + 12) { e.flee = 22; e.from = p.x; e.why = 'getting away from a guarding parent'; } }
         else { f.doing = p.way === 'foam' ? 'looking after its bubble nest' : 'fanning fresh water over its eggs'; const s_ = f.x < p.x ? -1 : 1; toward(p.x + s_ * (art.w * .45 + 6) + Math.sin(k) * 3, Math.min(bottom, Math.max(top, p.y + (p.way === 'foam' ? art.h * .5 + 6 : 0))), Math.hypot(p.x - f.x, p.y - f.y) > 70 ? 4 : 2); if (Math.abs(f.vx) < .6) f.dir = -s_; if (p.way === 'foam' && t % 40 === 0) bits.push({ is: 'foam', x: p.x + Math.random() * 30 - 15, y: p.y, until: t + 200 }); }
-      } else if (f.sneak || clutch.length && way !== 'cling' && s.family !== 'gourami' && s.family !== 'pleco' && !rest && !(f.flee > 0) && Math.random() < .0012) { // others would like a snack
+      } else if (f.sneak || clutch.length && way !== 'cling' && way !== 'ghost' && i.kind !== 'neongoby' && s.family !== 'gourami' && s.family !== 'pleco' && !rest && !(f.flee > 0) && Math.random() < .0012) { // others would like a snack
         f.sneak ??= { e: clutch[Math.floor(Math.random() * clutch.length)], until: t + 110 }; const { e, until } = f.sneak;
         if (t > until || f.flee > 0 || !clutch.includes(e)) f.sneak = null; else { const p = nest(e); f.doing = 'looking for eggs to eat'; reach(p.x, p.y + 3, Math.max(-.4, Math.min(.5, (p.y - f.y) / 40)), 2.2); }
       } else if (called && way !== 'low' && mood !== 'lazy' && (mood === 'shy' || tame)) {
@@ -673,9 +751,9 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         }
         else if (is === 'show') { f.show = 5; f.doing = 'standing still and showing its fins'; toward(goal, f.deed.y, .6); f.beat -= .12; }
         else act_(i, f, art, toward, top, bottom, side, k);
-      } else if (!f.act && !rest && !i.guest && !baby(i) && way !== 'cling' && !(f.build || f.flare || f.kiss) && Math.random() < .0035 && meet(i, f, art, mates, all, mood, way, bottom)) f.doing ||= '';
-      else if (!f.act && !rest && !i.guest && !baby(i) && GESTURES[i.kind] && !(f.build || f.flare || f.kiss) && Math.random() < (way === 'school' ? .0011 : way === 'cling' ? .0018 : .0034) && gesture(i, f, art, mates, all, large, rocks, side)) f.doing ||= '';
-      else if (!f.act && !rest && !(f.wait > 0 && way === 'low' && f.push) && way !== 'school' && way !== 'cling' && Math.random() < (way === 'low' ? .007 : GESTURES[i.kind] ? .0014 : .0035)) {
+      } else if (!f.act && !rest && !i.guest && !baby(i) && way !== 'cling' && !(f.build || f.flare || f.kiss) && !(way === 'ghost' && !(f.out > t)) && Math.random() < .0035 && meet(i, f, art, mates, all, mood, way, bottom)) f.doing ||= '';
+      else if (!f.act && !rest && !i.guest && !baby(i) && GESTURES[i.kind] && !(way === 'ghost' && !(f.out > t)) && !(f.build || f.flare || f.kiss) && Math.random() < (way === 'school' ? .0011 : way === 'cling' ? .0018 : .0034) && gesture(i, f, art, mates, all, large, rocks, side)) f.doing ||= '';
+      else if (!f.act && !rest && !(f.wait > 0 && way === 'low' && f.push) && !['school', 'cling', 'perch', 'ghost'].includes(way) && Math.random() < (way === 'low' ? .007 : GESTURES[i.kind] ? .0014 : .0035)) {
         const stones = rocks.filter(o => o.group === 'rock' && box(o).h < 120), roll = Math.random(), way_ = Math.random() < .5 ? -1 : 1, pal = near(f, mates, 260), base = { t0: t, way: way_, goal: Math.min(W - side - 40, Math.max(side + 40, f.x)), y: f.y, until: t + 110 + Math.random() * 70 };
         const is = way === 'low' ? s.family === 'loach' ? pal && roll < .6 ? 'shadow' : 'sift' : roll < .5 || !stones.length ? 'sift' : roll < .85 ? 'graze' : 'glass' : s.family === 'goldfish' || ['ram', 'krib', 'yellowlab'].includes(i.kind) ? 'sift' : i.kind === 'kisser' && stones.length ? 'graze' : s.family === 'gourami' ? 'sip' : s.family === 'guppy' || s.family === 'molly' ? 'skim' : 'show';
         f.deed = { ...base, is, o: is === 'graze' ? stones[Math.floor(Math.random() * stones.length)] : pal, edge: f.x < W / 2 ? side : W - side }; f.wait = 0;
@@ -750,6 +828,25 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         if (f.up && f.up !== f.wall) { ty = 1.5; f.doing = 'climbing down the glass'; if (f.y > bottom - art.w * .5) f.up = 0; } // down the same side, and only then to another place
         else if (f.wall && (f.up || Math.abs(f.x - (f.wall < 0 ? side : W - side)) < 5)) { f.up = f.wall; ty = Math.max(-1.1, Math.min(1.1, (f.gy - f.y) * .2)); if (Math.abs(f.gy - f.y) < 8) f.wait--; f.doing = Math.abs(f.gy - f.y) > 8 ? 'climbing the glass' : f.plan; }
         else { const d = toward(f.wall ? f.wall < 0 ? side : W - side : f.gx, bottom, go * (s.room >= 25 ? 1.8 : 1.3)); f.doing = d > 14 ? 'gliding along the floor' : f.plan; if (d < 14 && !f.wall) f.wait--; if (d < 6) tx = ty = 0; }
+      } else if (way === 'perch') {
+        // Gobies have no use for open water: they sit on their fins on a stone and hop to the next one. The blue neon goby creeps on and scrapes while it sits.
+        const creep = i.kind === 'neongoby', stones = rocks.filter(o => o.group === 'rock'), s_ = f.seat;
+        if (!s_ || f.wait-- < 0 || s_.on && !rocks.includes(s_.on)) {
+          const love = favorites(i).filter(o => o.group === 'rock'), close = stones.filter(o => Math.abs(o.x * W - f.x) < 300), from = love.length && Math.random() < .4 ? love : close, o = Math.random() < .72 && from.length ? from[Math.floor(Math.random() * from.length)] : null;
+          const x = Math.min(W - side, Math.max(side, o ? o.x * W + (Math.random() - .5) * box(o).w * .6 : f.x + (Math.random() - .5) * 260)), high = o && ground(x, o); f.seat = { x, on: high && high > TOP + 40 ? o : null }; f.wait = creep ? 260 + Math.random() * 420 : 70 + Math.random() * 260; f.hops = 0;
+        }
+        const q = f.seat, sole = tight(art)[3] - art.h / 2 + 1, floor_ = (q.on && ground(q.x, q.on) || foot(q.x, 4)) - sole, far = Math.hypot(q.x - f.x, floor_ - f.y), it = q.on ? `the ${lower(spec(q.on).name)}` : 'the sand';
+        if (far > 7) { f.hops++; f.doing = `hopping over to ${it}`; toward(q.x, floor_ - Math.min(26, Math.abs(q.x - f.x) * .3), creep ? 2.6 : f.hops % 22 < 14 ? 4.4 : .8); f.wait = Math.max(f.wait, 40); if (f.hops > 260) f.seat = null; }
+        else { tx = (q.x - f.x) * .2; ty = (floor_ - f.y) * .3; f.vx *= .4; f.vy *= .4; if (creep && !rest) { const nx = q.x + f.dir * .16, y_ = q.on ? ground(nx, q.on) : foot(nx, 4); if (!y_ || Math.abs(y_ - sole - floor_) > 3 || nx < side || nx > W - side) f.face = -f.dir; else q.x = nx; f.doing = `scraping the thin green layer off ${it}`; } else { f.doing = `sitting on ${it}, watching`; if (Math.random() < .008) f.face = -f.dir; } }
+        f.on = q.on && far < 14 ? q.on : null; f.still = far <= 7;
+      } else if (way === 'ghost') {
+        // The black ghost hides while it is light and explores in the dark, swimming forward and backward alike.
+        const dens = rocks.filter(o => ['hollow', 'log', 'mosslog', 'roots', 'stump', 'arch', 'span', 'tangle'].includes(o.kind)), den = dens.length ? dens.reduce((p, q) => box(q).w > box(p).w ? q : p) : null, dim = rest || now === 'amber' && Math.sin(t / 700 + i.id) > .2; if (dim) f.out = t + 60;
+        if (!dim) { const b = den && box(den), out_ = f.den ||= den && den.x > .5 ? -1 : 1, x = Math.min(W - side, Math.max(side, b ? b.x + b.w / 2 + out_ * (b.w / 2 - art.w * .14) + Math.sin(t / 90) * 9 : W * .12)), d = toward(x, bottom - (b ? Math.min(b.h * .22, 26) : 0), 1.9); f.doing = d > 30 ? 'slipping back into its hiding place' : `peeking out from ${den ? `behind the ${lower(spec(den).name)}` : 'a corner'}, waiting for the dark`; f.behind = !!den && d < 120; f.face = d < 40 ? out_ : 0; } // only its head looks out
+        else {
+          f.den = 0; if (!f.gx || Math.hypot(f.gx - f.x, f.gy - f.y) < 16 || f.wait-- < 0) { const to = Math.random() < .5 && rocks.length ? rocks[Math.floor(Math.random() * rocks.length)].x * W : side + Math.random() * (W - side * 2); f.gx = Math.min(W - side, Math.max(side, to)); f.gy = top + (bottom - top) * (.35 + Math.random() * .6); f.back_ = Math.random() < .42; f.wait = 260; }
+          toward(f.gx, f.gy, 1.9 * slow); const to = Math.sign(f.gx - f.x) || 1; if (Math.abs(f.gx - f.x) > 20) f.face = f.back_ ? -to : to; f.back = f.back_; f.doing = f.back_ ? 'gliding backward through the dark' : 'exploring in the dark, feeling its way with electricity';
+        }
       } else {
         // Guppies, gouramis, goldfish and cichlids swim where they like; pairs and groups drift back together.
         const pals = way === 'play' ? fam[s.family] : kin[stock(i.kind)], pal = pals.length > 1 && near(f, pals, 400), high = way === 'play' || s.zone === 'top', deep = s.zone === 'bottom';
@@ -757,22 +854,24 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
           f.parade = f.parade > 0 ? f.parade - 1 : 60; if (f.parade % 20 < 12) f.show = 5; const e = fishAt(pal), k = t / 5 + i.id;
           toward(e.x + Math.cos(k) * 34, e.y + Math.sin(k) * 14, 2.6); f.doing = `showing off to ${a(pal)}`;
         } else {
-          if (f.gx === 0 || f.wait-- < 0 || Math.hypot(f.gx - f.x, f.gy - f.y) < 10) {
+          if (f.gx === 0 || f.wait-- < 0 || s.zone !== 'film' && Math.hypot(f.gx - f.x, f.gy - f.y) < 10) {
             const e = pal && Math.random() < (isBetta(i.kind) ? 0 : .7) ? fishAt(pal) : null, his = nests(i) && i.nest?.n > .2 && Math.random() < .4 && nestOf(i), shade = !his && roof.length && (mood === 'shy' || isBetta(i.kind)) && Math.random() < .5 && roof[Math.floor(Math.random() * roof.length)], bush = !his && !shade && mood === 'shy' && rocks.filter(o => o.group === 'plant');
             f.gx = e ? e.x + (Math.random() < .5 ? -1 : 1) * (art.w * .55 + shapeOf(pal).w * .5 + Math.random() * 40) : shade ? shade.x * W + (Math.random() - .5) * 30 : bush?.length ? bush[Math.floor(Math.random() * bush.length)].x * W : side + Math.random() * (W - side * 2);
-            if (his) f.gx = his.x + Math.random() * 30 - 15; f.gy = his ? top + 12 : e ? e.y + (Math.random() - .5) * art.h * .9 : shade ? top + 14 : top + (deep ? .55 : 0) * (bottom - top) + Math.random() * (bottom - top) * (deep ? .45 : high ? .55 : 1); f.wait = 70 + Math.random() * (mood === 'lazy' ? 260 : 130);
-            f.plan = his ? 'staying close to his bubble nest' : e ? `swimming with ${a(pal)}` : shade ? `resting in the shade of the ${lower(spec(shade).name)}` : bush?.length ? 'hiding among the plants' : aged ? 'taking it slowly, it is an old fish' : mood === 'lazy' ? 'taking it easy' : s.family === 'goldfish' && Math.random() < .5 ? 'looking around for something to eat' : 'exploring the tank';
+            if (his) f.gx = his.x + Math.random() * 30 - 15; f.gy = his ? top + 12 : e ? e.y + (Math.random() - .5) * art.h * .9 : shade ? top + 14 : top + (deep ? .62 : 0) * (bottom - top) + Math.random() * (bottom - top) * (deep ? .38 : high ? .55 : 1); f.wait = 70 + Math.random() * (mood === 'lazy' ? 260 : 130);
+            if (s.zone === 'film') { f.gy = top + Math.random() * 18; f.wait = 90 + Math.random() * 260; }
+            const nook = i.kind === 'paro' && Math.random() < .6 && rocks.filter(o => ['almond', 'arch', 'pot', 'coco', 'log', 'hollow', 'crypt'].includes(o.kind)), o_ = nook?.length && nook[i.id % nook.length]; if (o_) { f.gx = o_.x * W + (Math.random() - .5) * box(o_).w * .8; f.gy = bottom - Math.random() * 24; f.wait = 160 + Math.random() * 300; }
+            f.plan = o_ ? `keeping close to the ${lower(spec(o_).name)}` : s.zone === 'film' ? 'hanging still under the surface, watching for something small' : his ? 'staying close to his bubble nest' : e ? `swimming with ${a(pal)}` : shade ? `resting in the shade of the ${lower(spec(shade).name)}` : bush?.length ? 'hiding among the plants' : aged ? 'taking it slowly, it is an old fish' : mood === 'lazy' ? 'taking it easy' : s.family === 'goldfish' && Math.random() < .5 ? 'looking around for something to eat' : 'exploring the tank';
           }
           toward(f.gx, f.gy, go * 1.15); f.doing = rest ? 'resting for the night' : f.plan;
         }
       }
       const ax_ = tx, ay_ = ty;
       // Everyone keeps a little room, so different kinds do not swim as one knot.
-      if (!food && !dance && !watched.has(i.id) && way !== 'cling') for (const o of all) if (o !== i && f.kiss?.o !== o && f.court?.o !== o && f.deed?.o !== o && (way !== 'school' || o.kind !== i.kind) && wayOf(o) !== 'walk') { const e = fishAt(o), dx = f.x - e.x, dy = f.y - e.y; if (Math.abs(dx) > 220 || Math.abs(dy) > 200) continue; const b = shapeOf(o), big = Math.min(s.room, FISH[o.kind].room) >= 8, nx = dx / ((art.w + b.w) * .45), ny = dy / ((art.h + b.h) * (big ? .4 : .5)), d = Math.hypot(nx, ny) || 1; if (d < 1) { const k = (1 - d) * (f.act ? big ? 1 : .5 : big ? 2.4 : 1.3); tx += (nx || .1) / d * k; if (way !== 'low') ty += (ny || .1) / d * k; } }
+      if (!food && !dance && !watched.has(i.id) && way !== 'cling' && !(way === 'perch' && f.still && !f.deed) && !f.leap) for (const o of all) if (o !== i && f.kiss?.o !== o && f.court?.o !== o && f.deed?.o !== o && (way !== 'school' || o.kind !== i.kind) && !crawls(o)) { const e = fishAt(o), dx = f.x - e.x, dy = f.y - e.y; if (Math.abs(dx) > 220 || Math.abs(dy) > 200) continue; const b = shapeOf(o), big = Math.min(s.room, FISH[o.kind].room) >= 8, nx = dx / ((art.w + b.w) * .45), ny = dy / ((art.h + b.h) * (big ? .4 : .5)), d = Math.hypot(nx, ny) || 1; if (d < 1) { const k = (1 - d) * (f.act ? big ? 1 : .5 : big ? 2.4 : 1.3); tx += (nx || .1) / d * k; if (way !== 'low') ty += (ny || .1) / d * k; } }
       if (f.home && !food) { const h = f.home; if (way !== 'low' && !isBetta(i.kind)) { h.x = Math.min(W - side, Math.max(side, h.x + (tx - ax_) * .5)); if (way === 'school' || way === 'play') h.y = Math.min(bottom, Math.max(top + 2, h.y + (ty - ay_) * .35)); } tx = ax_; ty = ay_; } // two that lie in each other's way move their beds, not each other
       f.vx += (tx - f.vx) * .16; f.vy += (ty - f.vy) * .14;
       f.x += f.vx; f.y += f.vy;
-      if (flow && !food && way !== 'low' && way !== 'cling') f.x -= .35; // the current pushes back a little
+      if (flow && !food && !LOWLY.has(way)) f.x -= .35; // the current pushes back a little
       if (Math.abs(f.vx) > .3 + Math.abs(f.vy) * .4 && Math.sign(f.vx) !== f.dir && t - (f.spun ?? -99) > 10 && !f.flare && !(f.kiss && Math.abs(f.kiss.at.x - f.x) < art.w)) { f.dir = Math.sign(f.vx); f.spun = t; }
       if (f.face) f.dir = f.face;
       if (way === 'cling' && (!f.wall || f.court || f.act || f.deed || food || f.flee > 0)) f.up = 0;
@@ -781,7 +880,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (f.deed && f.touch && f.gap > 10 && !['sip', 'shoot'].includes(f.deed.is) && (f.deed.far = (f.deed.far ?? 0) + 1) < 200) { f.deed.t0++; f.deed.until++; } // its time starts when it has arrived
       f.lean = (f.lean ?? 0) + (f.nose - (f.lean ?? 0)) * .22;
       f.x = x0 + Math.max(-12, Math.min(12, f.x - x0)); f.y = y0 + Math.max(-5, Math.min(5, f.y - y0)); // nothing ever jumps
-      f.beat += f.gait ? f.gait * (aged ? .8 : 1) : (way === 'cling' ? .08 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45;
+      f.beat += f.gait ? f.gait * (aged ? .8 : 1) : (way === 'cling' ? .08 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45; if (way === 'perch' && f.still && !f.deed) f.beat = b0 + .1; if (f.back) f.beat = b0 - .55;
       f.beat = Math.min(f.beat, b0 + 2); // there are 8 pictures in one tail beat: with more than 2 per step the tail seems to stand still or jump
       // The nose points where it swims, instead of sliding up and down with a level body.
       const small = (way === 'school' || way === 'play') && !f.touch && !f.nose && !f.lie && !f.roll && !f.flare; // only small fish; the others stay level (owner)
@@ -965,24 +1064,24 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) dot(x, y, (y + t) % 6 < 3 ? mark : clear);
     };
   const show = (i, f = fishAt(i)) => {
-      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.up) s = climbing(s, f.up); else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); s = turning(s, Math.abs(side)); if (!still && !f.lie && !f.roll) s = leaning(s, (f.lean ?? 0) + (f.tilt ?? 0) * Math.abs(side)); } // it levels out while it turns around
+      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.up) { s = climbing(s, f.up); if (f.down) s = upside(s); } else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); s = turning(s, Math.abs(side)); if (!still && !f.lie && !f.roll) s = leaning(s, (f.lean ?? 0) + ((f.tilt ?? 0) + (i.kind === 'pencil' && !f.touch ? -.5 : 0)) * Math.abs(side)); } // it levels out while it turns around
       const y = f.y - s.h / 2 + (f.lie ? (tall - s.h) / 2 : 0);
       if (!still && i.id === state.pick) { // a small arrow marks the selected animal
         const ax = Math.round(f.x), ay = Math.round(Math.max(8, y - 7 + Math.sin(t / 3) * 1.5));
         for (let k = 0; k < 7; k++) for (let e = -6 + k; e <= 6 - k; e++) dot(ax + e, ay - 7 + k, k === 0 || Math.abs(e) >= 5 - k ? clear : mark);
       }
       const flip = !f.up && side < 0; if (color) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
-      stamp(s, f.x - s.w / 2, y, { flip, night, roof: Math.max(0, TOP + Math.round(dip) - 2) });
+      stamp(s, f.x - s.w / 2, y, { flip, night, roof: f.leap || f.dry ? 0 : Math.max(0, TOP + Math.round(dip) - 2) });
       if (color && (NEON.has(i.kind) || GLINT.has(i.kind)) && !(i.sex && DULL.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
     };
     const things = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y), moving = still ? here().filter(i => i.group === 'fish') : swimmers();
     if (color) { // shadows first, so everything else lies on top of them
       for (const i of things) { const b = box(i), [l, , w] = tight(shapeOf(i)), rx = (w - l) / 2 + 3, x = b.x + (l + w) / 2; if (FLOATS.has(i.kind)) shadow(x, foot(x, 7), rx, 6, .4); else { shadow(x + rx * .16, b.y + b.h - 3, rx * 1.14, Math.max(3, Math.min(10, rx * .2)), 1, 1); shadow(x + rx * .05, b.y + b.h - 3, rx * .96, Math.max(2, Math.min(5, rx * .1)), 1.4, 1); touch(shapeOf(i), b.x, b.y); } }
-      for (const i of moving) { const f = fishAt(i); if (f.on || f.up) continue; const s = shapeOf(i), way = wayOf(i), y = foot(f.x, way === 'low' || way === 'cling' ? 3.6 : way === 'walk' ? deepAt(f.x, f.y + s.h / 2) : 6), up = Math.max(0, Math.min(1, (y - f.y - s.h / 2) / (SAND - TOP))); shadow(f.x, y, s.w * (.34 + up * .1), Math.max(2, s.w * .06), .95 - up * .6); }
+      for (const i of moving) { const f = fishAt(i); if (f.on || f.up) continue; const s = shapeOf(i), way = wayOf(i), y = foot(f.x, LOWLY.has(way) ? 3.6 : way === 'walk' || way === 'crawl' ? deepAt(f.x, f.y + s.h / 2) : 6), up = Math.max(0, Math.min(1, (y - f.y - s.h / 2) / (SAND - TOP))); shadow(f.x, y, s.w * (.34 + up * .1), Math.max(2, s.w * .06), .95 - up * .6); }
     }
     moving.filter(i => fishAt(i).behind).forEach(i => show(i));
     const mine = tank.eggs.filter(e => e.tank === tank.at), front = e => { const o = things.find(i => i.id === e.on); return o && o.y >= 6; };
-    things.filter(i => i.y < 6).forEach(put); rafts(); mine.filter(e => !front(e)).forEach(eggs);
+    things.filter(i => i.y < 6).forEach(put); rafts(); specks(); mine.filter(e => !front(e)).forEach(eggs);
     moving.filter(i => !fishAt(i).on && !fishAt(i).behind).forEach(i => show(i));
     things.filter(i => i.y >= 6).forEach(put); mine.filter(front).forEach(eggs);
     moving.filter(i => fishAt(i).on).forEach(i => show(i));
@@ -1067,7 +1166,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     const m = minis.get(at);
     [W, H, SAND, sheet, veil, swim, dip, waters] = [S.w, S.h, S.h - 44, new Uint8Array(S.w * S.h), new Uint8Array(S.w * S.h), m.swim, 0, m.waters]; still = true; tank.at = at;
     try {
-      for (const i of here()) if (i.group === 'fish') { const f = fishAt(i); f.x += f.dir * (wayOf(i) === 'cling' ? 0 : 3); f.beat += 1; if (f.x < 30 || f.x > W - 30) f.dir = f.x < 30 ? 1 : -1; }
+      for (const i of here()) if (i.group === 'fish') { const f = fishAt(i); f.x += f.dir * (['cling', 'crawl', 'perch'].includes(wayOf(i)) ? 0 : 3); f.beat += 1; if (f.x < 30 || f.x > W - 30) f.dir = f.x < 30 ? 1 : -1; }
       const light = paint(), ctx = el.getContext('2d');
       if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
       const data = ctx.createImageData(W, H), dots = new Uint32Array(data.data.buffer);
@@ -1085,7 +1184,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     cueAt(x, y) { for (const [key, q] of [...cues].reverse()) if (q.box && x > q.box.x - 3 && x < q.box.x + q.box.w + 3 && y > q.box.y - 3 && y < q.box.y + q.box.h + 6) return [key, q]; return null; },
     foot: (x, d) => foot(x * W, d), deepAt, brush,
     // A new animal goes in where the water was tapped.
-    drop(i, p) { const f = fishAt(i), low = !['school', 'play', 'roam'].includes(wayOf(i)); f.x = Math.max(12, Math.min(W - 12, p.x)); f.y = Math.max(TOP + 12, Math.min(foot(p.x, low ? 3 : 0) - 8, p.y)); f.vy = 2; f.doing = 'just moved in'; for (let k = 0; k < 6; k++) bubbles.push({ x: f.x + Math.random() * 24 - 12, y: f.y + Math.random() * 10 - 5, r: 2 + Math.floor(Math.random() * 3) }); },
+    drop(i, p) { const f = fishAt(i), low = !['school', 'play', 'roam'].includes(wayOf(i)); f.x = Math.max(12, Math.min(W - 12, p.x)); f.y = Math.max(TOP + 12, Math.min(foot(p.x, low ? 3 : 0) - 8, p.y)); f.vy = 2; f.doing = 'just moved in'; if (isSnail(i.kind)) f.at = 'fall'; for (let k = 0; k < 6; k++) bubbles.push({ x: f.x + Math.random() * 24 - 12, y: f.y + Math.random() * 10 - 5, r: 2 + Math.floor(Math.random() * 3) }); },
     mini, fishAt, box, nest, shapeOf, swimmers, wipe,
     get W() { return W; }, get H() { return H; }, get SAND() { return SAND; }, get busy() { return dipping > 0; },
     resize(wide, high) {

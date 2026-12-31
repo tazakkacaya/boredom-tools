@@ -11,7 +11,7 @@ export const ageOf = (part, baby) => part >= 1 ? 1 : floor(max(0, (part - baby) 
 // fins: how long they are at the start. fade: how pale the color is at the start. tint: the color of the baby that it grows out of. clear: the same for the fins, when they differ.
 const FAMILY = {
   guppy: { fins: .42, fade: .62, tint: 'silver' }, molly: { fins: .55, fade: .55, tint: 'silver' }, tetra: { fins: .72, fade: .6, tint: 'silver' }, rasbora: { fins: .72, fade: .6, tint: 'cream' }, danio: { fins: .72, fade: .55, tint: 'cream' },
-  cory: { fins: .74, fade: .55, tint: 'tan' }, loach: { fins: .75, fade: .35, tint: 'peach' }, pleco: { fins: .7, fade: .25, tint: 'tan' }, gourami: { fins: .66, fade: .6, tint: 'tan', clear: 'silver' }, cichlid: { fins: .68, fade: .55, tint: 'silver' }, goldfish: { fins: .66, fade: .75, tint: 'olive' },
+  cory: { fins: .74, fade: .55, tint: 'tan' }, loach: { fins: .75, fade: .35, tint: 'peach' }, pleco: { fins: .7, fade: .25, tint: 'tan' }, gourami: { fins: .66, fade: .6, tint: 'tan', clear: 'silver' }, cichlid: { fins: .68, fade: .55, tint: 'silver' }, goldfish: { fins: .66, fade: .75, tint: 'olive' }, killi: { fins: .55, fade: .55, tint: 'tan', clear: 'silver' }, goby: { fins: .75, fade: .45, tint: 'cream' }, knife: { fins: 1, fade: 0, tint: 'slate' },
 };
 const OWN = {
   betta: { fins: .38, fade: .62, tint: 'tan', clear: 'silver' }, fantail: { fins: .5 }, oranda: { fins: .45 }, angel: { fins: .62, fade: .5 }, discus: { fins: .8, fade: .72, tint: 'tan' }, blackmolly: { fade: 0 }, platy: { fins: .7, tint: 'cream' },

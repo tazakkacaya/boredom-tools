@@ -2,8 +2,9 @@
 import { PASTELS, tone } from './art-core.js';
 import { BABY } from './art-babies.js';
 import { ageOf } from './art-young.js';
+import { SHELLED } from './fish-facts.js';
 import { differs, fishLong, fishShape } from './art-fish.js';
-import { plantShape, rockShape } from './art-plants.js';
+import { plantOf, plantShape, rockShape } from './art-plants.js';
 import { trophyShape } from './art-trophies.js';
 import * as A from './tank-awards.js';
 import * as F from './tank-family.js';
@@ -164,7 +165,7 @@ export function setupAquarium() {
     box.firstElementChild.textContent = `Lv ${n}`; box.querySelector('i').style.width = `${to ? (t.xp - from) / (to - from) * 100 : 100}%`;
     label(box, to ? `Level ${n}: ${Math.floor(t.xp - from)} of ${to - from} points to level ${n + 1}. See all levels` : `Level ${n}, the highest. See all levels`);
     $('#aqua-bubbles').textContent = TEST ? 'Unlimited' : Math.floor(t.bubbles).toLocaleString('en');
-    view.setAttribute('aria-label', `Tank ${t.at + 1}: ${count('fish')} fish and shrimp, ${plural(count('plant'), 'plant')}, ${plural(count('rock'), 'piece')} of decor. Move the ring with the arrow keys and press Enter to select.`);
+    view.setAttribute('aria-label', `Tank ${t.at + 1}: ${count('fish')} animals, ${plural(count('plant'), 'plant')}, ${plural(count('rock'), 'piece')} of decor. Move the ring with the arrow keys and press Enter to select.`);
     lamp.hidden = false; label(lamp, R.lampOn() ? 'Switch the lamp off (L)' : 'Switch the lamp on (L)'); lamp.setAttribute('aria-pressed', R.lampOn());
     for (const b of main.children) b.setAttribute('aria-expanded', b.dataset.open === (page ?? open));
     const done = t.goals.filter(g => g.done).length; goals.textContent = `Goals: ${done} of ${t.goals.length} done`; goals.setAttribute('aria-expanded', open === 'goals' && !page);
@@ -329,7 +330,7 @@ export function setupAquarium() {
       const sort = button(() => { order = (order + 1) % SORTS.length; render(); top.querySelector('.sort').focus({ preventScroll: true }); }, 'flat sort', `Sorted by ${SORTS[order]}`), feel = i => R.happy(i) ? 'Happy' : FISH[i.kind].group === 1 ? 'Wants to be alone' : `Wants ${FISH[i.kind].group - R.company(i)} more`;
       if (order) { // one tile for every animal
         const fish = all.sort((a, b) => order === 1 ? a.born - b.born : order === 2 ? R.happy(a) - R.happy(b) || a.trust - b.trust : rank(b) - rank(a));
-        const [some_, turn_] = pages('mine', fish, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(i => { const b = button(() => choose(i, true), '', picture(today(i)), make('span', `${i.called || named(i)} ${i.sex ? '♀' : '♂'}`), small(order === 1 ? `${years(i)} old` : order === 2 ? feel(i) : i.carry ? 'Expecting' : F.eggsOf(i) ? 'Has eggs' : F.ready(i) ? 'Ready to breed' : F.wayOf(i.kind) ? i.rest > Date.now() ? 'Resting' : 'Not ready yet' : 'Does not breed')); b.dataset.kind = i.kind; return b; }), colsTray())];
+        const [some_, turn_] = pages('mine', fish, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(i => { const b = button(() => choose(i, true), '', picture(today(i)), make('span', `${i.called || named(i)}${R.sexOf(i)}`), small(order === 1 ? `${years(i)} old` : order === 2 ? feel(i) : i.carry ? 'Expecting' : F.eggsOf(i) ? 'Has eggs' : F.ready(i) ? 'Ready to breed' : F.wayOf(i.kind) ? i.rest > Date.now() ? 'Resting' : 'Not ready yet' : 'Does not breed')); b.dataset.kind = i.kind; return b; }), colsTray())];
       }
       const kinds = [...new Set(all.map(i => i.kind))], some = kinds.map(k => all.filter(i => i.kind === k));
       const [some_, turn_] = pages('mine', some, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(same => {
@@ -398,7 +399,7 @@ export function setupAquarium() {
   /* ----- the shop ----- */
   const byLevel = kinds => Object.keys(kinds).sort((a, b) => kinds[a].level - kinds[b].level);
   const SHOP = {
-    fish: ['Fish', 'fish', () => byLevel(FISH).filter(k => FISH[k].family !== 'shrimp')], shrimp: ['Shrimp', 'fish', () => byLevel(FISH).filter(k => FISH[k].family === 'shrimp')],
+    fish: ['Fish', 'fish', () => byLevel(FISH).filter(k => !SHELLED.has(FISH[k].family))], shrimp: ['Shrimp and snails', 'fish', () => byLevel(FISH).filter(k => SHELLED.has(FISH[k].family))],
     plant: ['Plants', 'plant', () => byLevel(R.PLANTS).filter(k => !FLOATS.has(k) && !BACK.has(k))], back: ['Tall plants', 'plant', () => byLevel(R.PLANTS).filter(k => BACK.has(k))], float: ['Floating', 'plant', () => byLevel(R.PLANTS).filter(k => FLOATS.has(k))],
     rock: ['Decor', 'rock', () => byLevel(R.DECOR)], theme: ['Themes', 'theme', () => byLevel(R.THEMES)], floor: ['Floors', 'floor', () => byLevel(R.FLOORS)], light: ['Lights', 'light', () => byLevel(R.LIGHTS)], scene: ['Backdrops', 'scene', () => byLevel(R.SCENES)],
   };
@@ -614,11 +615,11 @@ export function setupAquarium() {
       if (grown && same.length > 1) acts.append(button(e => release(same, e), 'flat', `All ${same.length}, +${same.reduce((sum, o) => sum + reward(o), 0)}`));
       const trust = make('span', hearts(i), 'soft trust'); label(trust, `Trust: ${Math.floor(i.trust / 3)} of 4 hearts. Let it follow your finger to grow it`); trust.setAttribute('role', 'img');
       setTimeout(watch);
-      const sex = make('span', i.sex ? '♀' : '♂', 'sex'); label(sex, i.sex ? 'Female' : 'Male'); sex.setAttribute('role', 'img');
+      const both = R.BOTH.has(i.kind), sex = make('span', both ? '♀♂' : i.sex ? '♀' : '♂', 'sex'); label(sex, both ? 'Both male and female' : i.sex ? 'Female' : 'Male'); sex.setAttribute('role', 'img');
       return [[make('b', named(i)), sex, name, trust, acts], one];
     }
     one.append(picture(drawn(i.group, i.kind, { shape: i.shape, size: i.size, moss: part(i), grow: part(i), room: 120 }), { w: 140, h: 96 }), text);
-    const fans = Object.values(FISH).filter(f => f.loves.includes(i.kind)).slice(0, 4).map(f => plain(f.name));
+    const fans = Object.values(FISH).filter(f => f.loves.includes(plantOf(i.kind))).slice(0, 4).map(f => plain(f.name));
     text.append(make('p', `${NAMES[i.size]}, ${i.group === 'plant' ? part(i) === 1 ? 'fully grown' : `${Math.floor(part(i) * 100)}% grown` : part(i) < .05 ? 'clean' : part(i) < 1 ? 'getting mossy' : 'covered in moss'}.`), make('p', `${fans.length ? `Loved by ${listed(fans)}. ` : ''}Drag it to move it.`, 'soft'), ...i.group === 'plant' ? [make('p', part(i) < .5 ? 'It is too young to give off oxygen.' : `It gives off oxygen in the light. The plants in this tank make about ${R.air() < 1 ? 'one bubble every ' + (R.air() < .3 ? 'few hours' : 'hour or two') : `${R.air().toFixed(1).replace('.0', '')} bubbles an hour`} together.`, 'soft')] : []);
     if (R.opened() > 1) acts.append(tool_('move', 'Move to another tank', () => { moving = i; go('shelf'); }, 'Move'));
     acts.append(tool_('bag', 'Put it in your backpack', e => stash(i, e), 'Backpack'));
@@ -787,7 +788,7 @@ export function setupAquarium() {
   function kindPage() {
     const f = FISH[kind], known = T().book[kind] ?? 0, box = make('div', '', 'kind'), looks = make('div', '', 'fish-looks'), list = make('dl'), add = (term, text) => { const d = make('div'); d.append(make('dt', term), make('dd', text)); list.append(d); };
     for (let n = 0; n <= R.looksOf(kind); n++) { const has = known & 2 ** n, fig = make('figure'); fig.append(picture(portrait(kind, n, 140, 104), { unknown: !has, w: 144, h: 108 }), make('figcaption', has ? n ? R.nameOf(kind, n) : differs(kind) ? 'Male' : f.name : 'Not found yet')); looks.append(fig); if (!n && has && differs(kind)) { const her = make('figure'); her.append(picture(portrait(kind, 0, 140, 104, 0, 1, 1), { w: 144, h: 108 }), make('figcaption', 'Female')); looks.append(her); } }
-    if (known) { const fig = make('figure'); fig.append(picture(young(kind), { w: 144, h: 108 }), make('figcaption', 'As a baby')); looks.append(fig); if (FISH[kind].family !== 'shrimp') { const mid = make('figure'); mid.append(picture(portrait(kind, 0, 140, 104, 0, .25), { w: 144, h: 108 }), make('figcaption', 'Growing up')); looks.append(mid); } }
+    if (known) { const fig = make('figure'); fig.append(picture(young(kind), { w: 144, h: 108 }), make('figcaption', 'As a baby')); looks.append(fig); if (!SHELLED.has(FISH[kind].family)) { const mid = make('figure'); mid.append(picture(portrait(kind, 0, 140, 104, 0, .25), { w: 144, h: 108 }), make('figcaption', 'Growing up')); looks.append(mid); } }
     if (known) {
       const fav = Object.entries(FOODS).filter(([k]) => R.loves(kind, k)).map(([, v], k) => k ? v.name.toLowerCase() : v.name);
       add('Species', f.species); add('Comes from', f.from); add('Size', f.size); add('Lives', `${f.life[0]} to ${f.life[1]} years, in real time here too`); add('Personality', f.nature); add('With others', f.others); add('Favorite things', upper(listed(f.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name))))); if (fav.length) add('Favorite food', listed(fav)); add('Good to know', f.fact); add('Family', F.wayOf(kind) ? `${{ pregnant: 'The mother gives birth to live young.', 'carrying eggs': 'The mother carries the eggs under her tail.', 'keeping eggs in her mouth': 'The mother keeps the eggs in her mouth until they can swim.' }[F.WAY_WORDS(kind).carry] ?? { dad: 'The father guards the eggs.', both: 'Both parents guard the eggs.' }[F.WAY_WORDS(kind).guard] ?? 'The eggs are left alone, so others may eat them.'} Needs: ${plain(F.WAY_WORDS(kind).need)}.${T().kin[kind] ? ' You have bred it.' : ''}` : F.WHY_NOT[kind]);
@@ -858,7 +859,7 @@ export function setupAquarium() {
     const i = holds('sponge') || holds('hand') ? null : under(p), fish = i && i.group === 'fish' && !tool;
     view.style.cursor = tool ? CURSOR[tool.is] : scene.wingAt(p.x, p.y) || scene.cueAt(p.x, p.y) ? 'pointer' : i ? fish ? 'pointer' : 'grab' : '';
     tip.hidden = !fish || i.id === st.pick; if (tip.hidden) return;
-    const words = i.guest ? 'A wild visitor' : i.carry ? F.status(i) : needs(i); if (tip.dataset.at !== `${i.id}${words}`) { tip.dataset.at = `${i.id}${words}`; tip.replaceChildren(make('b', `${i.called || named(i)}${i.guest ? '' : i.sex ? ' ♀' : ' ♂'}`), small(words)); }
+    const words = i.guest ? 'A wild visitor' : i.carry ? F.status(i) : needs(i); if (tip.dataset.at !== `${i.id}${words}`) { tip.dataset.at = `${i.id}${words}`; tip.replaceChildren(make('b', `${i.called || named(i)}${i.guest ? '' : R.sexOf(i)}`), small(words)); }
     const r = stage.getBoundingClientRect(), x = e.clientX - r.x + 14, y = e.clientY - r.y + 18; tip.style.left = `${Math.min(x, r.width - tip.offsetWidth - 4)}px`; tip.style.top = `${y + tip.offsetHeight > r.height ? y - tip.offsetHeight - 30 : y}px`;
   });
   view.addEventListener('pointerleave', () => { tip.hidden = true; if (holds('sponge')) st.ring = null; if (st.ghost) { st.ghost = null; aimed = null; if (paused) scene.draw(); } });

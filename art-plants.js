@@ -8,11 +8,15 @@ export const SHAPES = 6, SCALES = [.6, .8, 1, 1.3, 1.65];
 export const PLANT_SIZE = { grass: [54, 40], moss: [30, 24], kelp: [52, 150], crypt: [62, 36], val: [44, 170], leaf: [62, 84], cabomba: [60, 112], fern: [66, 58], red: [60, 74], anubias: [62, 40], sword: [112, 80], tiger: [80, 76], lily: [66, 0], duck: [72, 7], salvinia: [70, 12], frogbit: [78, 34], redroot: [70, 26], lettuce: [64, 40],
   // Tall and wide ones for the back of the tank.
   ludwigia: [122, 124], rotala: [136, 112], hygro: [138, 154], ambulia: [128, 142], giantval: [140, 192], bacopa: [114, 116], jungle: [166, 134], bolbitis: [136, 104], bamboo: [112, 178], crinum: [150, 172], hornwort: [140, 184], mosswall: [140, 116],
+  // Version 14: the lace plant, pennywort, banana lily, moneywort and more anubias. Heights keep the real order: petite 5 cm, nana 13, coffeefolia 15, barteri 30 (buildyouraquarium.com, portlandaquarium.net, buceplant.com).
+  lace: [132, 98], penny: [84, 100], banana: [78, 74], moneywort: [80, 96], anupetite: [44, 18], anugold: [56, 32], anucoffee: [78, 50], anupinto: [60, 38], anubarteri: [104, 80],
   // Low and very wide ones for the front.
   carpet: [140, 14], sag: [136, 28] };
 // The silhouette of a bush in each of the six shapes: how high it is at u, from -1 on the left to 1 on the right.
 const CROWN = [u => (1 - u * u * .8) ** .7, u => .32 + .68 * sin(clamp((u + 1.1) / 1.75, 0, 1.1) * PI / 2) ** 1.6, u => max(1 - ((u + .5) / .62) ** 2 * .6, .72 - ((u - .55) / .6) ** 2 * .5, .3), u => max(.28, 1 - abs(u + .1) ** 1.1 * 1.05), u => .3 + .7 * sin(clamp((1.05 - u) / 1.6, 0, 1.15) * PI / 2) ** 2, u => max(.35, .8 + .2 * sin(u * 5 + 1) - max(0, abs(u) - .7) * 1.4)];
-const SPILL = { crinum: 44, bolbitis: 26 }; // extra room for leaves that reach far to the side
+// Every anubias counts as anubias for animals that like one.
+export const plantOf = kind => kind.startsWith('anu') ? 'anubias' : kind;
+const SPILL = { lace: 26, anubarteri: 20, crinum: 44, bolbitis: 26 }; // extra room for leaves that reach far to the side
 export const FLOATS = new Set(['duck', 'salvinia', 'frogbit', 'redroot', 'lettuce']);
 // room is the way up to the surface, for the lily. The scene makes it sway.
 // The result of a floating plant has line, the row that sits on the water.
@@ -28,6 +32,7 @@ export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, co
     const flower = (x, y, petal) => { for (let a = -6; a <= 6; a++) for (let b = -6; b <= 6; b++) { const r = hypot(a, b), q = abs(sin(atan2(b, a) * 2.5)); if (r < 3 + 3.2 * q) dot(x + a, y + b, r < 1.8 ? E(1, 'orange') : r > 5 ? E(2, petal) : E(2, `${petal}+`)); } };
     const pad = (x, y, rx, ry, v) => { for (let a = -rx; a <= rx; a++) for (let b = -ry; b <= ry; b++) if ((a / rx) ** 2 + (b / ry) ** 2 <= 1) dot(x + a, y + b, b < -ry * .3 ? darker(v) : v); };
     const root = (x, len, v) => { for (let y = 0; y < len; y += .8) dot(x + sin(y / 6 + x) * min(2.5, y / 7), -y, v); };
+    const cloudy = (x, y, i) => mix(floor(x / 2.6) * 71 + floor(y / 2.6) * 131 + i * 17);
     // A few stems of different heights, spread around the middle.
     const stems = (n, gap, low) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * gap * k + (R(i + 20) - .5) * gap * .5, high: tall * (i === floor(R(9) * n) ? 1 : lerp(low, .92, R(i + 30))), lean: (i - (n - 1) / 2) * .05 + (R(i + 40) - .5) * .12, i }));
     // Tools for the bushes. A blade is a leaf with a dark lower edge, so leaves stay apart when they overlap.
@@ -139,10 +144,39 @@ export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, co
         leaf(u * 9 * z, 0, a, len, 2.6 * k, u * .7, v);
         if (shape > 2) for (const d of [-1, 1]) leaf(u * 9 * z + cos(a) * len * .5, sin(a) * len * .5, a + d * .7, len * .34, 1.6 * k, 0, v, false); // some have side lobes
       }
-    } else if (kind === 'anubias') {
+    } else if (kind === 'lace') { // only the veins of the leaf are there, with open windows between them, so the water shows through
+      const n = 4 + floor(grow * pickN(1, 5, 8));
+      for (let i = 0; i < n; i++) {
+        const d = i % 2 ? 1 : -1, out = (n - i) / n, len = tall * (1.12 - out * .1) * (.84 + R(i + 50) * .26), fat = (3 + grow * 5) * k * (.8 + R(i + 80) * .35), v = i % 4 === 3 ? 'olive' : i % 3 ? 'leaf' : 'green', bare_ = .3, cells = max(5, round(len * .7 / (4.4 * k)));
+        let px = d * out * 3, py = 0; const a0 = PI / 2 - d * out * (.34 + R(i + 60) * .3), droop = d * out * 1.1;
+        for (let s = 0; s <= len; s += .4) {
+          const t = s / len, a = a0 - droop * t, ca = cos(a), sa = sin(a); px += ca * .4; py += sa * .4; dot(px, py, E(1, v)); if (t < bare_) { continue; }
+          const u = (t - bare_) / (1 - bare_), w = fat * sin(PI * min(1, u * .96 + .04) ** .7) ** .75, rung = u * cells % 1 < .3; if (w < .8) continue;
+          for (let q = -w; q <= w; q += .5) if (rung || w - abs(q) < .8 || abs(abs(q) - w * .5) < .42) dot(px - sa * q, py + ca * q, E(w - abs(q) < .8 ? 1 : 2, v));
+        }
+      }
+      if (grow === 1 && shape % 2) { const at = stalk(0, tall * 1.04, .12, E(1, 'olive')); for (const d of [-1, 1]) for (let y = 0; y < 9; y++) dot(at(tall * 1.04) + d * (1 + y * .5), tall * 1.04 + y, E(2, y % 2 ? 'white' : 'lilac')); }
+    } else if (kind === 'penny') for (const { x, high, lean, i } of stems(pickN(1, 5, 8), 11, .45)) { // round leaves with a notch, one at a time, on a stem that wanders
+      const at = y => x + lean * y * 1.4 + sway(y) + sin(y / 13 + i * 2) * 3; for (let y = 0; y < high; y += .6) dot(at(y), y, E(1, 'olive'));
+      for (let y = 5 + i % 3 * 3, n = i; y < high + 3; y += 9.5 * k, n++) { const d = n % 2 ? 1 : -1, t = y / high, r = k * min(6.6, 3.4 + (high - y) / 9), X = at(y) + d * (r + 2.5), Y = y + 3.5; line(g, cx + at(y), ground - y, cx + X, ground - Y, E(1, 'olive')); const v = E(i % 3 ? 2 : 1, t > .8 ? 'mint' : i % 2 ? 'green' : 'leaf+');
+        for (let a = -r; a <= r; a++) for (let b = -r * .8; b <= r * .8; b++) { const q = hypot(a / r, b / (r * .8)), an = atan2(b, a * -d); if (q <= 1 - .1 * max(0, cos(an * 7)) && !(abs(an) < .32 && q > .3)) dot(X + a, Y + b, q > .82 && b < 0 ? darker(v) : q > .25 && abs(sin(an * 3.5)) < .16 ? darker(v) - (v & 1 ? 0 : 1) : v); } }
+    } else if (kind === 'banana') { // a bunch of thick roots like bananas, and small lily leaves
+      const n = pickN(1, 5, 8);
+      for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, high = tall * (.4 + R(i + 50) * .6), at = stalk(u * 3, high, u * .3, E(1, 'olive')), r = (4.5 + grow * 5.5) * k * (.8 + R(i + 60) * .35), X = at(high), v = E(2, R(i + 70) < .35 ? 'peach' : i % 2 ? 'green' : 'mint');
+        for (let a = -r; a <= r; a++) for (let b = -r * .62; b <= r * .62; b++) { const q = hypot(a / r, b / (r * .62)); if (q <= 1 && !(b < 0 && abs(a) < -b * .45)) dot(X + a, high + b, q > .8 && b < 0 ? darker(v) : abs(a) < .6 || abs(abs(a) - b * .9 - 1) < .5 ? darker(v) - 1 : v); } }
+      for (let i = 0; i < 7; i++) { const u = i / 6 * 2 - 1, len = (13 + (1 - abs(u)) * 4) * k; for (let s = 0; s <= len; s += .5) { const t = s / len, a = -.5 * PI + u * 1.25 + u * t * .9, w = 2.3 * k * sin(PI * min(1, t * .8 + .2)) ** .7; const X = u * 4 * k + cos(a) * s * .8, Y = 13 * k + sin(a) * s * .75; for (let q = -w; q <= w; q += .7) dot(X + q, max(0, Y), E(q < -w * .3 ? 2 : 1, i % 2 ? 'olive' : 'green')); } }
+    } else if (kind === 'moneywort') for (const { x, high, lean, i } of stems(pickN(1, 6, 9), 9, .55)) { // straight stems with small thick leaves in pairs
+      const at = stalk(x, high, lean * .6, E(1, 'olive')); for (let y = 4 + i % 2 * 2, n = i; y < high + 2; y += 5.4 * k, n++) { const t = y / high, v = E(i % 3 ? 2 : 1, t > .84 ? 'mint+' : i % 2 ? 'mint' : 'green'); for (const d of [-1, 1]) blade(at(y), y, d > 0 ? .62 : PI - .62, k * (n % 2 ? 7 : 4.6) * min(1, .55 + (high - y) / 22), 2 * k, d * .1, v, darker(v)); }
+      if (grow === 1 && i === 1) { const y = high + 3, X = at(high); for (const [a, b] of [[0, 2], [2, 0], [-2, 0], [0, -1], [1, 1], [-1, 1], [1, 0], [-1, 0]]) dot(X + a, y + b, E(2, 'white')); dot(X, y, E(1, 'lilac')); }
+    } else if (kind === 'anubias' || kind.startsWith('anu')) {
+      const A = { anubias: null, anupetite: { n: [9, 14], len: 8.5, fat: 3.4, v: ['green', 'leaf+'] }, anugold: { n: [6, 9], len: 14, fat: 5, v: ['yellow', 'mint'], rim: 'gold' }, anucoffee: { n: [6, 9], len: 19, fat: 7.4, v: ['leaf', 'leaf', 'brown'], ribs: true, stem: 'wine' }, anupinto: { n: [5, 8], len: 15, fat: 5.6, v: ['green', 'mint'], white: true }, anubarteri: { n: [6, 9], len: 32, fat: 11, v: ['green', 'leaf'], arrow: true } }[kind];
       const n = pickN(1, 5, 8);
       for (let x = -wide * z * .3; x <= wide * z * .3; x += .6) for (let q = 0; q < 3; q++) dot(x, q + sin(x / 9) * 1.2, E(1, 'bark'));
-      for (let i = 0; i < n; i++) { const u = (i / (n - 1) - .5) * wide * z * .55, high = tall * (.35 + R(i + 50) * .5), d = R(i + 60) < .5 ? -1 : 1, at = stalk(u, high, d * .15, dark); leaf(at(high), high, d > 0 ? .35 : PI - .35, 15 * k * (.5 + grow * .5), 5.4 * k * (.5 + grow * .5), d * .5, E(2, i % 3 ? 'green' : 'leaf+')); }
+      for (let i = 0; i < n; i++) { const u = (i / (n - 1) - .5) * wide * z * .55, high = tall * (.35 + R(i + 50) * .5), d = R(i + 60) < .5 ? -1 : 1, at = stalk(u, high, d * .15, dark); if (A) continue; leaf(at(high), high, d > 0 ? .35 : PI - .35, 15 * k * (.5 + grow * .5), 5.4 * k * (.5 + grow * .5), d * .5, E(2, i % 3 ? 'green' : 'leaf+')); }
+      if (A) { const m = pickN(1, ...A.n), size_ = k * (.5 + grow * .5);
+        for (let i = 0; i < m; i++) { const u = (i / (m - 1) - .5) * wide * z * .6, high = tall * (.3 + .62 * ((i * .618 + R(4)) % 1)), d = i % 2 ? -1 : 1, name = A.v[i % A.v.length], v = E(2, name), rim = E(1, A.rim ?? `${name}-`.replace('+-', '')), at = stalk(u, high, d * .12, E(1, A.stem ?? 'leaf')), X = at(high), len = A.len * size_, fat = A.fat * size_, a0 = d > 0 ? .5 : PI - .5;
+          let px = X, py = high; for (let s = 0; s <= len; s += .45) { const t = s / len, a = a0 - d * .75 * t, ca = cos(a), sa = sin(a), w = fat * (A.arrow ? min(1, .45 + t * 3.2) * (1 - t ** 2.4) ** .85 : sin(PI * min(1, t * .95 + .05) ** .72) ** .75); px += ca * .45; py += sa * .45;
+            for (let q = -w; q <= w; q += .5) { const e = w - abs(q) < .7, vein = abs(q) < .45, rib = A.ribs && (t * 7 + abs(q) / fat * .8) % 1 < .24, c_ = e || vein || rib ? rim : A.white && cloudy(px, py + q, i) > .56 ? E(2, 'white') : q * d > w * .25 ? E(2, `${name}+`.replace('++', '+')) : v; dot(px - sa * q, py + ca * q, c_); } } } }
     } else if (kind === 'sword') {
       const n = 3 + floor(grow * pickN(1, 4, 8));
       for (let i = 0; i < n; i++) { const d = i % 2 ? 1 : -1, out = (n - i) / n, len = tall * (1.02 - out * .18) * (.85 + R(i + 50) * .3); leaf(d * out * 2, 0, PI / 2 - d * out * (.4 + R(i + 60) * .25) + sway(40) * .012, len, (1.8 + grow * 3) * k, d * out * 1.15, E(2, i % 3 ? 'green' : 'mint')); }

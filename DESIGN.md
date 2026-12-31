@@ -71,7 +71,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 6. After a keyboard action, focus stays near the work: on Download when a result is ready, or on the next item after one is removed.
 
 ## Aquarium
-- Freshwater only (owner). 51 kinds in 12 families, from guppies to oscars. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
+- Freshwater only (owner), from guppies to oscars, with shrimp and snails. `fish-facts.js` holds every kind with its facts. Check a fact against a real source before changing it, and name the source in the comment.
 - Files: `tank-rules.js` holds what exists, prices, levels, water, age and saving, and never touches the page. `tank-scene.js` draws and moves one tank. `aquarium.js` is the window. `art-*.js` compute every picture.
 - It is for relaxing: hunger and neglect never kill, and removing or releasing something can be undone.
 - Growing takes game time: animals 3 days, plants 5, moss 10. Age is real time (owner): a neon tetra lives 5 to 8 years. An animal that reaches old age dies quietly and stays in the book under Remembered. Playtest can skip a week or a year.
@@ -139,12 +139,16 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Everything done by dragging also works with keys: a ring in the tank moves with the arrows.
 - One tank pixel is always a whole number of screen pixels. Positions are saved as a share of the width.
 - From 18:00 the lamp of the tank is on until 23:00, or as long as the player likes. Then it is dark or moonlit. Loaches and plecos wake up.
-- Playtest is a separate free shelf with seven finished tanks. Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
+- Playtest is a separate free shelf with nine finished tanks. Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
 - Tanks are saved in this browser only. `read()` in `tank-rules.js` also loads every older format. `tools.boredoms.id/#tank` opens it directly.
 
 - Females of 22 kinds have their own picture (`HER` in `art-fish.js`, `BIG_HER` in `art-fish-big.js`, sources beside them). `sex` 1 is a female. Kinds whose sexes look alike stay the same. The book shows both.
 - Oxygen: beads grow at fixed points on the leaves and let go one by one, and some plants send up a string of tiny bubbles from one tip (`breathe`). It is only a picture; what plants earn is `air` in `tank-rules.js`.
-- Insects (`art-wings.js`, `wings`) visit every 4 to 12 minutes, one at a time: dragonfly, damselfly and butterflies by day, a moth at night. They rest on floating plants or at the edge of the water, 40 seconds to 2 minutes. The first tap tells about them, the second sends them off. The air above the water is 24 dots high, so nothing there may be taller.
+- Insects (`art-wings.js`, `wings`) visit every 4 to 12 minutes, one at a time: dragonfly, damselfly and butterflies by day, a moth at night. They rest on floating plants or at the edge of the water, 40 seconds to 2 minutes. The first tap tells about them, the second sends them off. Their size follows real measures: a dragonfly is 4 cm, a small blue butterfly 2 cm (owner). The air above the water is 32 dots high (`TOP`), so nothing there may be taller.
+- Snails crawl (`slither` in `tank-scene.js`): over the floor, up the glass and under the surface, always with the foot on something. Assassin snails follow other snails and give up; they eat ramshorn eggs but never kill a snail.
+- Gobies sit and hop (`perch`). The black ghost knifefish hides by day and swims forward and backward at night (`ghost`).
+- Nerites, blue neon gobies and the black ghost do not breed, and `WHY_NOT` in `tank-family.js` tells the player why. Killifish eggs take longer than others.
+- Every anubias is a kind of its own, but `plantOf(kind)` makes them all count as `anubias` for eggs, homes and favorites.
 
 ## Accessibility and text
 - Text contrast is at least 4.5:1, so it is readable for more people.

@@ -10,7 +10,7 @@ export const GOALS = {
   care: { name: () => 'Change the water, wipe the glass or trim a plant', need: 1, can: () => true, how: 'All three are under Tools.' },
   fan: { name: g => `Feed your ${R.FISH[g.kind] ? R.FAMILIES[R.FISH[g.kind].family].toLowerCase() : 'fish'} a food they love`, need: 1, can: () => mine().some(i => Object.keys(R.FOODS).some(f => R.loves(i.kind, f))), how: 'Feed shows who loves what.' },
   spot: { name: () => 'See an animal at its favorite plant or decor', need: 1, can: () => mine().some(i => R.favorites(i).length), how: 'Watch the tank for a while. Its card shows what it loves.' },
-  lead: { name: () => 'Lead a fish with your hand', need: 1, can: () => mine().some(i => R.FISH[i.kind].family !== 'shrimp' && R.FISH[i.kind].family !== 'pleco'), how: 'Take the hand under Tools, then hold it on the water.' },
+  lead: { name: () => 'Lead a fish with your hand', need: 1, can: () => mine().some(i => R.FISH[i.kind].family !== 'shrimp' && !['pleco', 'snail'].includes(R.FISH[i.kind].family)), how: 'Take the hand under Tools, then hold it on the water.' },
   pop: { name: () => 'Pop 5 bubbles', need: 5, can: () => mine().length > 0, how: 'Tap the bubbles that rise in the tank.' },
   stone: { name: () => 'Play with the bubble stone', need: 1, can: () => mine().length > 0, how: 'It is under Tools.' },
 };
