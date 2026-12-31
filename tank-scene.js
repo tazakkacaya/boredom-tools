@@ -240,15 +240,18 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   }
   const rafts = () => { for (const i of here()) if (i.nest?.n > .03 && nests(i) && !tank.eggs.some(e => e.dad === i.id)) { const p = nestOf(i); if (p) raft(p, i.nest.n, i.kind, i.id); } };
   const EGG = { cory: 'gold', cichlid: 'peach', gourami: 'cream', goldfish: 'yellow', pleco: 'orange', loach: 'mint' };
+  // One egg, small and round.
+  const pearl = (x, y) => { for (let j = -1; j < 3; j++) for (let k = -1; k < 3; k++) if ((j === -1 || j === 2) + (k === -1 || k === 2) < 2) dot(x + j, y + k, !tank.color ? 2 : j + k > 2 ? c.orange : j + k < 1 ? c.white : c['yellow+']); };
   // Eggs get dark eyes shortly before they hatch, and gently shine until then.
   function eggs(e) {
     const p = nest(e), tint = EGG[FISH[e.kind].family] ?? 'white', late = (Date.now() - e.laid) / (e.until - e.laid) > .6, mark = tank.color ? c.edge : 1, big = FISH[e.kind].room >= 5;
     const dad = p.way === 'foam' && here().find(o => o.id === e.dad), now_ = dad && swim.get(dad.id)?.court?.all; if (p.way === 'foam') raft(p, Math.max(.75, dad?.nest?.n ?? 0), e.kind, dad?.id ?? e.id);
-    const seen = now_?.real ? Math.round(e.n * Math.min(1, now_.placed / 12)) : p.way === 'foam' ? e.n : (Date.now() - e.laid - 7000) / 600; // a father puts them in one by one
+    const mom = p.way === 'loose' && here().find(o => o.id === e.mom), lay = mom && swim.get(mom.id)?.court?.all; const seen = lay?.clutch === e ? lay.placed - 1 : p.way === 'loose' ? e.n : now_?.real ? Math.round(e.n * Math.min(1, now_.placed / 12)) : p.way === 'foam' ? e.n : (Date.now() - e.laid - 7000) / 600; // a father puts them in one by one
     for (let k = 0; k < Math.min(e.n, seen); k++) {
       const a = mix(k * 13 + e.id * 7), b = mix(k * 29 + e.id * 3); let x, y;
-      if (p.way === 'glass') { x = p.x + (k % 4) * 5 + (k >> 2 & 1) * 2; y = p.y + (k >> 2) * 5; } else if (p.way === 'patch') { x = p.x + (k % 4 - 1.5) * 6 + (k >> 2 & 1) * 3 - 1; y = p.y + (k >> 2) * 5 - 8; } else if (p.way === 'foam') { x = p.x + (a - .5) * 22; y = p.y + 1 + b * 4; } else { x = p.x + (a - .5) * 2 * (p.w ?? 16); y = p.y + (b - .5) * 2 * (p.h ?? 5) + (p.w ? 0 : 5); }
+      if (p.way === 'glass') { x = p.x + (k % 4) * 5 + (k >> 2 & 1) * 2; y = p.y + (k >> 2) * 5; } else if (p.way === 'patch') { x = p.x + (k % 4 - 1.5) * 6 + (k >> 2 & 1) * 3 - 1; y = p.y + (k >> 2) * 5 - 8; } else if (p.way === 'foam') { x = p.x + (a - .5) * 22; y = p.y + 1 + b * 4; } else [x, y] = stuck(e, k);
       x = Math.round(x); y = Math.round(y);
+      if (p.way === 'loose' || p.way === 'glass' && !big) { pearl(x, y); if (late) dot(x + 1, y + 1, tank.color ? c.coal : 1); continue; }
       const r = big ? 1 : 0; for (let j = -r - 1; j <= r + 1; j++) for (let q = -r - 1; q <= r + 1; q++) if (Math.abs(j) + Math.abs(q) <= r + 1) dot(x + q, y + j, Math.abs(j) + Math.abs(q) === r + 1 ? tank.color ? c[`${tint === 'white' ? 'shade' : `${tint}-`}`] : 1 : tank.color ? c[tint] : 2);
       dot(x, y, late ? tank.color ? c.coal : 1 : tank.color ? c.white : 2);
     }
@@ -266,8 +269,9 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   const FORM = { live: 'dance', shrimp: 'swarm', lava: 'swarm', mouth: 'passes', scatter: 'chase', under: 'chase', bush: 'chase', glass: 'tee', nest: 'embrace', upright: 'passes', slab: 'passes', cave: 'passes', den: 'door', float: 'wind' };
   let lastCourt = 0;
   function court(her, him, spot) {
+    const clutch = tank.eggs.find(e => e.dad === him.id && e.mom === her.id && Date.now() - e.laid < 6e4); if (clutch && breedsBy(her.kind) !== 'nest') spot = nest(clutch);
     const way = breedsBy(her.kind), f = fishAt(her), m = fishAt(him), own = way === 'nest' && nestOf(him), on = WAY_WORDS(her.kind).on, all = on ? here().filter(o => on.includes(o.kind)) : [], o = spot ? null : all[Math.floor(Math.random() * all.length)], b = o && box(o);
-    const p = own || spot || (b ? { x: b.x + b.w / 2, y: FLOATS.has(o.kind) ? TOP + 8 : o.group === 'plant' ? b.y + b.h * .45 : (ground(b.x + b.w / 2, o) ?? b.y) - 6 } : { x: f.x, y: f.y }), c_ = { form: FORM[way], site: { x: Math.min(W - 70, Math.max(70, p.x)), y: p.y }, t0: t, until: t + (way === 'nest' ? 1500 : 230), side: Math.random() < .5 ? -1 : 1, is: 'lure', at: t, round: 0, mouth: 0, placed: 0, eggs: [], real: tank.eggs.some(e => e.dad === him.id && e.mom === her.id && Date.now() - e.laid < 6e4) };
+    const p = own || spot || (b ? { x: b.x + b.w / 2, y: FLOATS.has(o.kind) ? TOP + 8 : o.group === 'plant' ? b.y + b.h * .45 : (ground(b.x + b.w / 2, o) ?? b.y) - 6 } : { x: f.x, y: f.y }), c_ = { form: FORM[way], site: { x: Math.min(W - 70, Math.max(70, p.x)), y: p.y }, t0: t, until: t + (way === 'nest' ? 1500 : 230), side: Math.random() < .5 ? -1 : 1, is: 'lure', at: t, round: 0, mouth: 0, placed: 0, eggs: [], real: !!clutch, clutch };
     f.court = { ...c_, o: him, her: true, all: c_ }; m.court = { ...c_, o: her, her: false, all: c_ }; for (const q of [f, m]) { q.act = q.kiss = q.deed = null; q.on = null; } lastCourt = t; cue('court', { pair: [her.id, him.id] }, 'heart', 230); hooks.cue?.('court');
   }
   /* ----- clouds that ask for a look ----- */
@@ -307,7 +311,12 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     const ok = here().filter(i => i.group === 'fish' && !fishAt(i).court && ready(i)), kinds = [...new Set(ok.map(i => i.kind))].filter(k => ok.some(i => i.kind === k && i.sex) && ok.some(i => i.kind === k && !i.sex));
     if (!kinds.length) return; const k = kinds[Math.floor(Math.random() * kinds.length)], one = s_ => { const l = ok.filter(i => i.kind === k && !!i.sex === s_); return l[Math.floor(Math.random() * l.length)]; }; court(one(true), one(false));
   }
-  const egg = (x, y) => bits.push({ is: 'egg', x, y, vx: (Math.random() - .5) * .8, foot: foot(x, 4), until: t + 60 });
+  // Only a pair that has really laid shows eggs. Each one leaves her, drifts to its place between the leaves and sticks there; practice shows none (owner: eggs fell and disappeared).
+  const places = new Map(), stuck = (e, k) => { const i = here().find(o => o.id === e.on), at = `${e.id}/${k}/${W}/${i && part(i).toFixed(2)}/${i?.x}/${i?.y}/${i && FLOATS.has(i.kind) ? t : 0}`; if (!places.has(at)) { if (places.size > 400) places.clear(); places.set(at, spot_(e, k)); } return places.get(at); };
+  const spot_ = (e, k) => { const p = nest(e), a = mix(k * 13 + e.id * 7), b = mix(k * 29 + e.id * 3); const x = p.x + (a - .5) * 2 * (p.w ?? 16), y = p.y + (b - .5) * 2 * (p.h ?? 5) + (p.w ? 0 : 5), i = here().find(o => o.id === e.on); if (!i) return [x, y];
+    // the nearest dot of the plant itself, so no egg hangs in the water beside it
+    const o = box(i), s = shapeOf(i); let best = null, d = 1e9; for (let v = 1; v < s.h - 2; v++) for (let u = 1; u < s.w - 1; u++) { const c_ = s.d[v * s.w + u]; if (!c_ || c_ === 3 || !s.d[v * s.w + u + 1]) continue; const q = (o.x + u - x) ** 2 + (o.y + v - y) ** 2; if (q < d) { d = q; best = [o.x + u, o.y + v]; } } return best ?? [x, y]; };
+  const laying = (c_, f) => { const e = c_.all.clutch, s = c_.all; if (e && t !== s.dropped && t % 5 === 0 && s.placed < e.n) { s.dropped = t; const [x, y] = stuck(e, s.placed++); bits.push({ is: 'egg', own: true, still: true, x: f.x - f.dir * 6, y: f.y + 4, to: [x, y], until: t + 9 }); } };
   function courting(i, f, art, toward, low) {
     const c_ = f.court, e = fishAt(c_.o), her = c_.her, { site, side: s_ } = c_, k = t - c_.t0, last = c_.until - t < 75, w = art.w, shiver = () => { f.x += Math.sin(t * 2.1) * 1.2; f.beat += .7; };
     if (c_.form === 'dance') {
@@ -317,19 +326,19 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     } else if (c_.form === 'chase') {
       if (her && !last) { if (k % 24 === 0 || !c_.goal) c_.goal = { x: site.x + (Math.random() - .5) * 240, y: site.y + (Math.random() - .5) * 90 }; f.doing = 'leading a male through the plants'; toward(c_.goal.x, c_.goal.y, 4.4); }
       else if (i.kind === 'harlequin') { f.roll = true; f.doing = 'upside down under a leaf, side by side'; toward(site.x + (her ? -3 : 3), site.y + (her ? 0 : 5), 3.6); f.face = s_; shiver(); }
-      else if (her) { f.doing = 'scattering eggs between the leaves'; toward(site.x, site.y, 3.6); shiver(); if (t % 6 === 0) egg(f.x - f.dir * w * .2, f.y + 4); }
+      else if (her) { f.doing = c_.real ? 'scattering eggs between the leaves' : 'trying out a place for eggs'; toward(site.x, site.y, 3.6); shiver(); laying(c_, f); }
       else if (last) { f.doing = 'quivering beside a female'; toward(site.x + 4, site.y + art.h * .4, 4); f.face = e.dir; shiver(); }
       else { f.doing = FISH[i.kind].family === 'goldfish' ? 'chasing a female and nudging her belly' : 'chasing a female'; toward(e.x - e.dir * w * .5, e.y + art.h * .25, 5); }
     } else if (c_.form === 'tee') { // she drinks at his side, then sticks her eggs on the glass
       if (!her) { f.doing = last ? 'resting after the T position' : 'holding still in the T position'; toward(site.x, low, 1.8); if (Math.abs(site.x - f.x) < 8) { f.face = -s_; if (!last) f.x += Math.sin(t * 2.1) * .5; } }
       else if (!last) { f.doing = 'nudging the side of a male'; toward(e.x + s_ * w * .62, low, 3); f.face = -s_; if (Math.abs(e.x + s_ * w * .62 - f.x) < 8) shiver(); }
-      else { f.doing = 'sticking her eggs on the glass'; toward(site.x + s_ * 80, TOP + (SAND - TOP) * .45, 3.4); if (t % 8 === 0 && k > 180) bits.push({ is: 'egg', x: f.x + f.dir * w * .3, y: f.y, vx: 0, still: true, until: t + 90 }); }
+      else { f.doing = c_.real ? 'sticking her eggs on the glass' : 'trying out a place on the glass'; toward(site.x + s_ * 80, TOP + (SAND - TOP) * .45, 3.4); if (c_.real && t % 8 === 0 && k > 180) bits.push({ is: 'egg', x: f.x + f.dir * w * .3, y: f.y, vx: 0, still: true, until: t + 90 }); }
     } else if (c_.form === 'embrace') under(i, f, e, art, toward, low);
     else if (c_.form === 'passes') {
-      f.doing = k < 90 ? 'cleaning a place for eggs' : her ? 'laying a row of eggs' : 'following her over the eggs'; toward(site.x + Math.cos(k / 17 + (her ? 0 : Math.PI)) * w * .6, site.y - (her ? 0 : art.h * .12), 2.8); if (k < 90) { f.x += Math.sin(t / 1.6) * .9; } else if (k % 34 < 12) shiver();
+      f.doing = k < 90 || !c_.real ? 'cleaning a place for eggs' : her ? 'laying a row of eggs' : 'following her over the eggs'; toward(site.x + Math.cos(k / 17 + (her ? 0 : Math.PI)) * w * .6, site.y - (her ? 0 : art.h * .12), 2.8); if (k < 90) { f.x += Math.sin(t / 1.6) * .9; } else if (k % 34 < 12) shiver();
     } else if (c_.form === 'door') {
       if (her) { f.doing = 'nudging a male to let her in'; toward(e.x + s_ * w * .8 + Math.sin(t / 2.4) * 3, e.y + 2, 1.8); f.face = -s_; } else { f.doing = 'fanning at the door of his cave'; toward(site.x, Math.min(low, site.y + 10), 1.6); f.face = s_; f.beat += .3; }
-    } else { const a_ = k / 7 + (her ? Math.PI : 0); f.doing = 'winding around each other'; toward(site.x + Math.cos(a_) * w * .22, Math.max(TOP + 20, Math.min(low, site.y + 24)) + Math.sin(a_) * 12, 3.6); if (last && her && t % 7 === 0) egg(f.x, f.y); }
+    } else { const a_ = k / 7 + (her ? Math.PI : 0); f.doing = 'winding around each other'; toward(site.x + Math.cos(a_) * w * .22, Math.max(TOP + 20, Math.min(low, site.y + 24)) + Math.sin(a_) * 12, 3.6); if (last && her) laying(c_, f); }
     if (k % 34 === 17 && !her && !(c_.form === 'embrace' && ['catch', 'store', 'off'].includes(c_.all.is))) heart(f);
   }
   // Under the bubble nest: he dances and leads her there, they circle, he wraps around her, the eggs sink, he catches them with his mouth and blows them into the bubbles, again and again. At the end he sends her away
@@ -694,7 +703,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (down) f.x += Math.sin(t / (live ? 3 : 7) + f.k) * (live ? 1.1 : f.food === 'flake' ? .6 : .15);
     }
     flakes = flakes.filter(f => t < f.until);
-    for (const b of bits) { if (b.is === 'heart') b.y -= .8; else if (b.is === 'spark') { b.x += b.vx; b.y += b.vy; b.vx *= .86; b.vy *= .86; } else if (b.is === 'rain') b.y += 9; else if (b.is === 'fall') { b.y += 5; if (b.y > b.foot) b.until = 0; } else if (b.is === 'egg') { if (!b.still && b.y < b.foot) { b.x += b.vx; b.y += b.own ? .55 : .9; } } else if (b.is === 'fly') { if (b.hit) b.y = Math.min(TOP + dip + 1, b.y + 2.4); else { b.x = b.x0 + Math.sin(t / 6) * 7; b.y = TOP - 13 + Math.sin(t / 3.3) * 2; } } else if (b.is === 'jet') { b.x += b.vx; b.y += b.vy; b.vy += .34; } else if (b.is === 'sand') { b.x += b.vx; b.y += b.vy; b.vy += .35; } }
+    for (const b of bits) { if (b.is === 'heart') b.y -= .8; else if (b.is === 'spark') { b.x += b.vx; b.y += b.vy; b.vx *= .86; b.vy *= .86; } else if (b.is === 'rain') b.y += 9; else if (b.is === 'fall') { b.y += 5; if (b.y > b.foot) b.until = 0; } else if (b.to) { const left = Math.max(1, b.until - t); b.x += (b.to[0] - b.x) / left; b.y += (b.to[1] - b.y) / left; } else if (b.is === 'egg') { if (!b.still && b.y < b.foot) { b.x += b.vx; b.y += b.own ? .55 : .9; } } else if (b.is === 'fly') { if (b.hit) b.y = Math.min(TOP + dip + 1, b.y + 2.4); else { b.x = b.x0 + Math.sin(t / 6) * 7; b.y = TOP - 13 + Math.sin(t / 3.3) * 2; } } else if (b.is === 'jet') { b.x += b.vx; b.y += b.vy; b.vy += .34; } else if (b.is === 'sand') { b.x += b.vx; b.y += b.vy; b.vy += .35; } }
     bits = bits.filter(b => t < b.until);
     // Released animals swim off to the side.
     for (const l of leaving) { l.f.dir = 1; l.f.x += 4 + l.f.speed; l.f.y += Math.sin(t / 4) * .8; l.f.beat += 1.6; }
@@ -799,7 +808,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       else if (b.is === 'fall') for (let k = 0; k < 4; k++) dot(x, y + k, color ? c.w4 : mark);
       else if (b.is === 'rain') for (let k = 0; k < 5; k++) dot(x, y + k, color ? c.w4 : mark);
       else if (b.is === 'foam') for (const [j, k] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) dot(x + j, y + k, color ? c.white : mark);
-      else if (b.is === 'egg' && b.own) { for (let j = -1; j < 3; j++) for (let k = -1; k < 3; k++) if ((j === -1 || j === 2) + (k === -1 || k === 2) < 2) dot(x + j, y + k, !color ? clear : j + k > 2 ? c.orange : j + k < 1 ? c.white : c['yellow+']); }
+      else if (b.is === 'egg' && b.own) { pearl(x, y); }
       else if (b.is === 'egg') { for (const [j, k] of [[0, 0], [1, 0], [0, 1], [1, 1]]) dot(x + j, y + k, color ? c['yellow+'] : clear); }
       else for (const k of [0, 1]) dot(x + k, y, color ? c.dune : mark);
     }

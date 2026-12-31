@@ -113,6 +113,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Bettas and gouramis breed in a bubble nest. The male builds it by himself under a floating plant, also without a female (owner), and it takes about 10 hours (`foam` in `tank-family.js`, `i.nest`). A pair needs a nest that is at least half done. Then he dances, they embrace, and he catches the sinking eggs and blows them into the bubbles (`under` in `tank-scene.js`).
 - `GESTURES` in `tank-scene.js` lists what each kind is known for, with its source. A gesture needs a source; bowing in discus is keepers' knowledge only. Keep each one rare enough that a tank stays calm.
 - Eggs know what they lie on by number, so a piece with eggs cannot be put away or moved to another tank.
+- Eggs are only drawn when a pair has really laid (owner). They leave the mother, drift to a leaf and stay there until they hatch or get eaten. Practice courting never shows eggs.
 - Babies have their own drawings in `art-babies.js`, made from what real fry look like, with sources in the file (owner). The look lasts until an animal is half grown (`BABY`).
 - From half grown to grown a fish goes through four young looks (`art-young.js`, owner): short fins that lengthen, a slimmer body, and color that comes in with the fins last. Nothing jumps from fry to finished adult. The fish card, the list and the book show the same look as the tank.
 - Plants are one stored picture that the scene shifts row by row (`swayOf`), so they move in every frame without extra memory.
