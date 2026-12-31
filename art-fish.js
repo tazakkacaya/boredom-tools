@@ -141,12 +141,12 @@ const REACH = {
   fork: p => (.42 + .58 * sin(PI / 2 * min(1, p / .7)) ** 1.6) * (p > .7 ? 1 - ((p - .7) / .3) ** 2 * .5 : 1),
   fan: p => 1 - .32 * p ** 5, moon: p => 1 - .1 * p ** 6, paddle: p => .9 + .1 * p - .4 * p ** 7,
 };
-// state 1: a mother with a round belly.
+// state 1: a mother with a round belly. state 5: fins spread wide.
 function fish(s, L, frame, color, variety, state, y) {
   // A variety may change anything about its form. Its long stretches the fins, and its belly replaces pale.
   if (variety) s = { ...s, ...variety, long: s.long, pale: variety.belly ?? s.pale };
   if (y) L *= longer(y, 1 - s.tail);
-  const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1) * (y?.slim ?? 1), grow = st.fin * (variety?.long ?? 1) * (y?.fins ?? 1), up0 = B.up.tall ? B.up : profile(B.up), flat0 = B.down.tall ? B.down : profile(B.down), tallest = b => b.tall ?? max(...b.map(p => p[1])), down0 = state === 1 ? u => flat0(u) + .125 * Math.exp(-(((u - .43) / .2) ** 2)) : flat0;
+  const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1) * (y?.slim ?? 1), grow = st.fin * (state === 5 ? 1.22 : 1) * (variety?.long ?? 1) * (y?.fins ?? 1), up0 = B.up.tall ? B.up : profile(B.up), flat0 = B.down.tall ? B.down : profile(B.down), tallest = b => b.tall ?? max(...b.map(p => p[1])), down0 = state === 1 ? u => flat0(u) + .125 * Math.exp(-(((u - .43) / .2) ** 2)) : flat0;
   // Deep fish are round already, so Storybook does not blow them up as much.
   const deep = s.body === 'discus' || s.body === 'angel', wide = deep ? (1 + (fat - 1) * .25) * (y?.slim ?? 1) : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
   const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1) * (y?.fins ?? 1), body = L * (1 - s.tail), fan = L * s.fan * ((y ? grow / y.fins : grow) + 1) / 2 * 1.12 * (y ? lerp(y.fins, 1, .25) : 1), reach = f => f ? f[2] * L * grow : 0;
@@ -285,7 +285,7 @@ function shrimp(s, L, frame, color, variety, state) {
 const families = Object.fromEntries(Object.entries(FISH).map(([k, f]) => [k, f.family]));
 export const fishLong = kind => (FORMS[kind] ?? SHRIMP[kind]).long;
 // frame runs from 0 to 7. look is 0 for the usual one, or 1 and up for a variety from the list.
-// state: 1 for a mother that carries her young or eggs, 2 for a kiss, 3 for a baby. age: from 0 for half grown to 1 for grown.
+// state: 1 for a mother that carries her young or eggs, 2 for a kiss, 3 for a baby, 4 and 5 for spread fins. age: from 0 for half grown to 1 for grown.
 export function fishShape(kind, long, frame = 0, color = false, look = 0, state = 0, age = 1) {
   const L = max(12, round(long)), variety = look ? VARIETY[kind]?.[look - 1] : undefined;
   if (state === 3 && !SHRIMP[kind]) return once(`baby/${kind}/${L}/${frame}/${color}/${!!variety?.pale}`, () => babyShape(kind, families[kind], L, frame, color, !!variety?.pale || variety?.eye?.pupil === 'red'));

@@ -4,6 +4,14 @@ import * as R from './tank-rules.js';
 const { DAY, FISH, HOUR, FLOATS, part } = R;
 
 /* ---------- animals ---------- */
+// Males that blow a nest of bubbles, long before there is a female: bettas and most gouramis (animaldiversity.org, Wikipedia on bubble nests).
+export const nests = i => i.group === 'fish' && !i.sex && BREEDS[i.kind] === 'nest' && part(i) === 1;
+// Finds or keeps his place under a floating plant and adds some hours of work. n runs from 0 to 1.
+export function foam(i, hours) {
+  const on = R.here(i.tank).filter(o => FLOATS.has(o.kind)); if (!on.length) { delete i.nest; return null; }
+  if (!on.some(o => o.id === i.nest?.on)) { const busy = o => R.here(i.tank).filter(q => q.nest?.on === o.id).length, o = on.reduce((a, b) => busy(b) + Math.random() * .5 < busy(a) ? b : a); i.nest = { on: o.id, x: .08 + (busy(o) * .37 + Math.random() * .2) % .84, n: 0 }; }
+  i.nest.n = Math.min(1, i.nest.n + hours / 10); return i.nest;
+}
 const FINE = ['moss', 'mosswall', 'cabomba', 'ambulia', 'hornwort', 'grass', 'carpet', 'kelp', 'rotala'], CAVES = ['arch', 'pot', 'coco'], SLABS = ['flat', 'stone', 'boulder', 'pebble'];
 const floats = [...FLOATS];
 // carry: the mother carries her young or eggs. Otherwise the eggs lie on something in on, or on the glass.
@@ -39,7 +47,7 @@ export function needs(kind, at, now = Date.now()) {
   const way = WAYS[BREEDS[kind]], all = inTank(at, kind).filter(grown), him = all.some(i => !i.sex), her = all.some(i => i.sex);
   return [
     [him && !her ? 'A grown female' : her && !him ? 'A grown male' : 'A grown male and female', him && her], ['Both happy', all.length > 1 && all.every(R.happy)], ['Clear water', R.mood(at) === 0],
-    [way.need, way.on ? spots(at, way.on).length > 0 : now - R.tank.water[at].changed < DAY], ['Room for a baby', room(kind, at)],
+    [way.need, way.on ? spots(at, way.on).length > 0 : now - R.tank.water[at].changed < DAY], ...way === WAYS.nest ? [['A bubble nest, which he builds himself', all.some(i => nests(i) && i.nest?.n >= .5)]] : [], ['Room for a baby', room(kind, at)],
   ];
 }
 // One line about where an animal stands: carrying, guarding, resting, ready or not yet.
@@ -60,12 +68,12 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 // A baby looks like one of its parents, and one in twelve is a surprise.
 const child = (mom, dad) => Math.random() < 1 / 12 ? R.looksOf(mom.kind) ? 1 + Math.floor(Math.random() * R.looksOf(mom.kind)) : 0 : (Math.random() < .5 ? mom : dad)?.special ?? 0;
 export function start(kind, at, now, force = false) {
-  const way = WAYS[BREEDS[kind]], free = i => grown(i) && !i.carry && (force || !(i.rest > now)) && !eggsOf(i), all = inTank(at, kind).filter(free), her = pick(all.filter(i => i.sex)), him = pick(all.filter(i => !i.sex));
+  const way = WAYS[BREEDS[kind]], free = i => grown(i) && !i.carry && (force || !(i.rest > now)) && !eggsOf(i), all = inTank(at, kind).filter(free), her = pick(all.filter(i => i.sex)), him = pick(all.filter(i => !i.sex && i.nest?.n >= .5)) ?? pick(all.filter(i => !i.sex));
   if (!her || !him) return null;
   him.rest = her.rest = 0;
   if (way.carry) { her.carry = { until: now + CARRY * (.85 + Math.random() * .3), look: child(her, him) }; return { is: 'carry', kind, at }; }
-  const on = way.on ? pick(spots(at, way.on)) : null; if (way.on && !on) return null;
-  R.tank.eggs.push({ id: 1 + Math.max(0, ...R.tank.eggs.map(e => e.id)), tank: at, kind, look: child(her, him), n: 12, laid: now, until: now + EGGS * (.7 + Math.random() * .6), on: on?.id ?? 0, x: .12 + Math.random() * .76, mom: her.id, dad: him.id });
+  const his = way === WAYS.nest ? foam(him, 7) : null, on = his ? R.here(at).find(o => o.id === his.on) : way.on ? pick(spots(at, way.on)) : null; if (way.on && !on) return null;
+  R.tank.eggs.push({ id: 1 + Math.max(0, ...R.tank.eggs.map(e => e.id)), tank: at, kind, look: child(her, him), n: 12, laid: now, until: now + EGGS * (.7 + Math.random() * .6), on: on?.id ?? 0, x: his?.x ?? .12 + Math.random() * .76, mom: her.id, dad: him.id });
   return { is: 'laid', kind, at };
 }
 function born(kind, at, most, look, where, when) {
@@ -79,12 +87,13 @@ function breed(from, to) {
   const t = R.tank, out = [], step = 3 * HOUR;
   for (let now = from; now < to; now += step) {
     const end = Math.min(to, now + step), h = (end - now) / HOUR;
+    for (const i of t.items) if (i.group === 'fish' && !i.sex && BREEDS[i.kind] === 'nest' && grown(i)) foam(i, h);
     for (const i of t.items.filter(i => i.carry && i.carry.until <= end && room(i.kind, i.tank))) { const n = born(i.kind, i.tank, 1 + Math.floor(Math.random() * 4), i.carry.look, { fish: i.id }, i.carry.until); i.rest = i.carry.until + REST; delete i.carry; out.push({ is: 'born', kind: i.kind, at: i.tank, n }); }
     for (const e of [...t.eggs]) {
       const eaters = R.here(e.tank).filter(i => i.group === 'fish' && EATERS.has(FISH[i.kind].family) && FISH[i.kind].room > .9 && !guards(e).includes(i)).length, risk = Math.min(.4, eaters * .02) * (guards(e).length ? .1 : 1) * (hidden(e) ? .35 : 1) * h / 3;
       for (let k = e.n; k > 0; k--) if (Math.random() < risk) e.n--;
       const done = e.until <= end && room(e.kind, e.tank); if (e.n > 0 && !done) continue;
-      t.eggs.splice(t.eggs.indexOf(e), 1); for (const i of t.items) if (i.id === e.mom || i.id === e.dad) i.rest = end + REST;
+      t.eggs.splice(t.eggs.indexOf(e), 1); for (const i of t.items) if (i.id === e.mom || i.id === e.dad) { i.rest = end + REST; if (i.nest) i.nest.n = .25; }
       const n = e.n > 0 ? born(e.kind, e.tank, Math.ceil(e.n / 3), e.look, { egg: { ...e } }, e.until) : 0; out.push({ is: n ? 'born' : 'eaten', kind: e.kind, at: e.tank, n });
     }
     for (let at = 0; at < R.TANKS.length; at++) if (t.breeding[at]) for (const kind of new Set(R.here(at).filter(i => BREEDS[i.kind] && i.group === 'fish').map(i => i.kind))) {
