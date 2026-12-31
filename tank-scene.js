@@ -1,5 +1,5 @@
 // The living picture: draws one tank and moves everything in it. It reads the tank from tank-rules.js and never changes what is owned.
-import { COLOR, cool, crisp, mix, PASTELS, relief, tone } from './art-core.js';
+import { base, COLOR, N, cool, crisp, mix, PASTELS, relief, tone } from './art-core.js';
 import { BABY } from './art-babies.js';
 import { ageOf } from './art-young.js';
 import { fishLong, fishShape } from './art-fish.js';
@@ -81,6 +81,10 @@ const GESTURES = {
   clown: ['glassdance', 'quarrel', 'sulk'], yoyo: ['glassdance', 'quarrel'], goldfish: ['beg', 'trail'], fantail: ['beg', 'trail'], oranda: ['beg', 'trail'], bristle: ['cavefan', 'sweep'], l46: ['cavefan', 'sweep'], pleco: ['sweep'],
 };
 
+// Neon and cardinal tetras: the stripe is made of tiny mirrors that answer to light. It is blue-green by day and deep violet at night, when the red fades too (Lythgoe and Shand 1982, pmc.ncbi.nlm.nih.gov/articles/PMC1251376; link.springer.com/chapter/10.1007/978-94-009-7296-4_10).
+// Under the lamp it shines the most (owner). A few others only get a glint that runs over their blue parts.
+const NEON = new Set(['neon', 'cardinal']), GLINT = new Set(['emperor', 'ram', 'dwarfg', 'zebra', 'endler', 'guppy']), BLUES = new Set([COLOR.blue, COLOR.aqua]), REDS = new Set([COLOR.red, COLOR.rose, COLOR.pink]);
+const mixed = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 export function makeScene(view, hooks) {
   const g = view.getContext('2d');
   let W = 470, H = 256, SAND = 212, sheet = new Uint8Array(W * H), veil = new Uint8Array(W * H), img = null, screen = null, waters = new Map();
@@ -445,6 +449,21 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (is === 'sulk') return one({ until: t + 200 });
     return is === 'beg' ? one({ goal: W * (.3 + Math.random() * .4), until: t + 170 }) : false;
   }
+  // Where and how each kind sleeps, with open eyes. Zebrafish float, level or with the head slightly up (Wikipedia, Sleep in fish); goldfish hover upright near the bottom (petmd.com); neons drift among plants, some nose down (fishtankworld.com; keepers on fishlore.com);
+  // bettas rest on a broad leaf; most others sleep where they normally swim. Loaches, plecos and shrimp are awake at night.
+  function bed(i, f, art, s, way, mates, top, bottom, side) {
+    const n = Math.max(0, mates.concat(i).sort((a_, b) => a_.id - b.id).indexOf(i)), k = mix(Math.abs(i.id) * 23), fits = x => Math.min(W - side - 4, Math.max(side + 4, x)), plants = here().filter(o => o.group === 'plant' && !FLOATS.has(o.kind)), roof = here().filter(o => FLOATS.has(o.kind)), pick = l => l[Math.floor(mix(i.kind.length * 31 + i.kind.charCodeAt(0) * 7 + tank.at) * l.length)];
+    const dir = mix(i.kind.length * 5 + i.kind.charCodeAt(1)) > .5 ? 1 : -1, home = (x, y, ang, doing, d = dir) => ({ x: fits(x), y: Math.min(bottom, Math.max(top + 4, y)), floor: y >= bottom, ang, doing, dir: d });
+    if (way === 'school') { const bush = pick(plants), x = bush ? bush.x * W : W / 2, row = n % 3, danio = s.family === 'danio', y = top + (bottom - top) * (s.zone === 'top' ? .3 : .66); return home(x + (Math.floor(n / 3) - mates.length / 6) * art.w * 1.12 + row * art.w * .4 + k * 8, y + (row - 1) * art.h * 1.35 + k * 8, danio ? -.14 : NEON.has(i.kind) ? .34 : .16, danio ? 'asleep, floating with its head a little up' : 'asleep, drifting with its nose down'); }
+    if (way === 'low') return home(W * (.2 + mix(i.kind.charCodeAt(0) * 3 + tank.at) * .6) + (n - mates.length / 2) * art.w * .72, bottom, 0, mates.length ? 'asleep in a pile with its friends' : 'asleep on the sand', n % 3 ? dir : -dir);
+    if (i.kind === 'betta') { const leaf = plants.filter(o => ['anubias', 'sword', 'jungle', 'tiger', 'crypt'].includes(o.kind)), o = leaf[n]; if (o) { const x = o.x * W + (k - .5) * box(o).w * .3; return { ...home(x, 0, .1, `asleep on a leaf of the ${lower(spec(o).name)}`, k > .5 ? 1 : -1), y: (ground(x, o) ?? bottom) - art.h * .3, floor: false, leaf: true }; } if (roof.length && n < leaf.length + roof.length) { const q = roof[n - leaf.length]; return home(q.x * W, top + 8, -.1, `asleep under the ${lower(spec(q).name)}`, k > .5 ? 1 : -1); } }
+    if (s.family === 'gourami' && roof.length) { const o = roof[n % roof.length]; return home(o.x * W + (k - .5) * 60, top + 16 + k * 16, -.08, `asleep under the ${lower(spec(o).name)}`, k > .5 ? 1 : -1); }
+    if (s.family === 'goldfish') return home(W * (.2 + .6 * k), bottom - 14 - k * 16, .12, 'asleep, hovering near the bottom', k > .5 ? 1 : -1);
+    if (way === 'play') return home(W * (.12 + .76 * k), top + (bottom - top) * (.12 + mix(Math.abs(i.id) * 41) * .4), .08, 'asleep among the plants', k > .5 ? 1 : -1);
+    if (art.h > art.w * .75) return home(W * (.2 + .6 * mix(i.kind.charCodeAt(0) * 9 + tank.at)) + (n - mates.length / 2) * art.w * 1.15, top + (bottom - top) * .55, .1, 'asleep, hanging still in the water');
+    const cave = here().find(o => ['arch', 'pot', 'coco', 'log', 'hollow'].includes(o.kind)); if (cave && ['krib', 'convict', 'yellowlab'].includes(i.kind)) return home(cave.x * W + (n - mates.length / 2) * art.w * 1.05, bottom, .05, `asleep by the ${lower(spec(cave).name)}`);
+    return home(W * (.15 + .7 * k), bottom, .05, 'asleep on the bottom', k > .5 ? 1 : -1);
+  }
   function act_(i, f, art, toward, top, bottom, side, k) {
     const d = f.deed, { is, o, mid, s: s_ } = d, thing = o && o.group !== 'fish', e = o && !thing ? fishAt(o) : null, who = o ? thing ? `the ${lower(spec(o).name)}` : a(o) : '', left = d.until - t, w = art.w, shake = v => { f.x += Math.sin(t * 2.1) * v; f.beat += .6; }, reach = e ? (w + shapeOf(o).w) * .5 : 0;
     if (mid && e.deed?.o !== i) { f.deed = null; return; } // the other one was called away
@@ -543,6 +562,10 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (f.deed && (t >= f.deed.until || food || called || f.flee > 0 || f.court || f.deed.o && !here().includes(f.deed.o))) f.deed = null;
       if (f.act && (t > f.act.until || food || called || f.flee > 0 || !here().includes(f.act.with))) f.act = null;
       f.behind = false; f.lie = f.roll = false;
+      // Bedtime: when it gets dark everyone turns in at its own moment. When the light comes on they wake up one after another.
+      const sleeper = way !== 'cling' && s.family !== 'loach' && !dance && !state.air;
+      if (rest && sleeper) { f.wake = null; f.drowsy ??= t < 5 ? 0 : t + 20 + Math.random() * 260; if (t >= f.drowsy && !f.home) { f.home = bed(i, f, art, s, way, mates, top, bottom, side); f.act = f.deed = f.build = f.kiss = f.sneak = null; if (t < 5) { f.x = f.home.x; f.y = f.home.y; f.dir = f.home.dir; f.lean = f.home.ang; } } }
+      else if (f.home) { f.wake ??= t + Math.random() * 70; if (t >= f.wake || !sleeper) f.home = f.drowsy = f.wake = null; } else f.drowsy = null;
       if (!f.gulp) f.up_ = null;
       if (f.gulp) {
         const u = f.up_ ??= { dir: f.x + f.dir * (art.w + 50) > W || f.x + f.dir * (art.w + 50) < 0 ? -f.dir : f.dir, n: 0, t0: t }; u.x ??= f.x + u.dir * (art.w * .5 + 24); f.doing = i.kind === 'betta' ? 'gulping air at the surface after showing off' : 'dashing up for air';
@@ -564,6 +587,9 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       } else if (called && way !== 'low' && mood !== 'lazy' && (mood === 'shy' || tame)) {
         if (mood === 'shy' && !tame) { f.doing = 'startled by your tap'; tx = Math.sign(f.x - lure.x || 1) * 3; ty = (f.y - lure.y) * .02; }
         else { f.doing = 'coming to see who tapped'; toward(lure.x + (mix(Math.abs(i.id) * 5) - .5) * 50, lure.y + (mix(Math.abs(i.id) * 9) - .5) * 30, 2.4); }
+      } else if (f.home) {
+        const h = f.home, floor_ = way === 'low' || h.floor, d = toward(h.x + (floor_ ? 0 : Math.sin(t / 47 + i.id) * 2.5), floor_ ? bottom : h.leaf ? h.y : Math.min(bottom, h.y + Math.sin(t / 31 + i.id * 2) * 1.6), 1.2);
+        if (h.leaf && d < 60) f.touch = true; if (d > 16) f.doing = 'looking for a place to sleep'; else { f.doing = h.doing; f.face = h.dir; f.nose = h.ang; f.gait = .05; if (h.leaf) f.touch = true; if (Math.random() < .00025) { h.dir = -h.dir; if (way !== 'low') h.x = Math.min(W - side, Math.max(side, h.x + (Math.random() - .5) * 40)); } } // now and then one turns over
       } else if (dance && (s.family === 'cory' || mood === 'playful')) { f.doing = 'dancing in the fresh water'; const k = t / 4 + i.id; toward(f.x + Math.cos(k) * 40, Math.min(bottom, f.y + Math.sin(k * 1.3) * 30), 3.2); }
       else if (state.air && (mood === 'playful' || s.family === 'danio' || mood === 'bold') && Math.abs(state.air.x - f.x) < 320) { f.doing = 'playing in the bubbles'; const k = t / 7 + i.id * 2; toward(state.air.x + Math.sin(k) * 40, TOP + (SAND - TOP) * (.5 + Math.cos(k * .7) * .35), 2.8); }
       else if (i.kind === 'betta' && !rest && !baby(i) && !i.guest && !(f.flee > 0) && (f.flare || (f.flare = threat(i, f, rivals, mood, side)))) {
@@ -702,8 +728,10 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
           toward(f.gx, f.gy, go * 1.15); f.doing = rest ? 'resting for the night' : f.plan;
         }
       }
+      const ax_ = tx, ay_ = ty;
       // Everyone keeps a little room, so different kinds do not swim as one knot.
       if (!food && !dance && !watched.has(i.id) && way !== 'cling') for (const o of all) if (o !== i && f.kiss?.o !== o && f.court?.o !== o && f.deed?.o !== o && (way !== 'school' || o.kind !== i.kind) && wayOf(o) !== 'walk') { const e = fishAt(o), dx = f.x - e.x, dy = f.y - e.y; if (Math.abs(dx) > 220 || Math.abs(dy) > 200) continue; const b = shapeOf(o), big = Math.min(s.room, FISH[o.kind].room) >= 8, nx = dx / ((art.w + b.w) * .45), ny = dy / ((art.h + b.h) * (big ? .4 : .5)), d = Math.hypot(nx, ny) || 1; if (d < 1) { const k = (1 - d) * (f.act ? big ? 1 : .5 : big ? 2.4 : 1.3); tx += (nx || .1) / d * k; if (way !== 'low') ty += (ny || .1) / d * k; } }
+      if (f.home && !food) { const h = f.home; if (way !== 'low' && i.kind !== 'betta') { h.x = Math.min(W - side, Math.max(side, h.x + (tx - ax_) * .5)); if (way === 'school' || way === 'play') h.y = Math.min(bottom, Math.max(top + 2, h.y + (ty - ay_) * .35)); } tx = ax_; ty = ay_; } // two that lie in each other's way move their beds, not each other
       f.vx += (tx - f.vx) * .16; f.vy += (ty - f.vy) * .14;
       f.x += f.vx; f.y += f.vy;
       if (flow && !food && way !== 'low' && way !== 'cling') f.x -= .35; // the current pushes back a little
@@ -737,6 +765,26 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   }
 
   /* ----- drawing ----- */
+  // Dots that shine get their color at the very end, after light and shade. halo: a soft light around them.
+  let gleams = [], halo = new Map();
+  function shine(i, f, s, x0, y0, flip) {
+    const strong = NEON.has(i.kind), light = lightNow(), asleep = light === 'night' || light === 'moon', want = asleep ? 0 : light === 'day' ? .72 : 1;
+    f.sheen = f.sheen === undefined || still ? want : f.sheen + (want - f.sheen) * (1 - .98 ** Math.max(0, t - (f.seen ?? t))); f.seen = t; const L = f.sheen, x1 = Math.round(x0), y1 = Math.round(y0), at = ((t * .022 + mix(Math.abs(i.id) * 3) * 3) % 3) - .4, spread = strong ? L > .5 ? (L - .5) * .75 : 0 : 0;
+    for (let j = 0; j < s.h; j++) for (let q = 0; q < s.w; q++) {
+      const v = s.d[j * s.w + q]; if (v < 8) continue; const b = base(v - 7), blue = BLUES.has(b), red = strong && REDS.has(b); if (!blue && !red) continue;
+      const x = x1 + (flip ? s.w - 1 - q : q), y = y1 + j; if (x < 0 || x >= W || y < 0 || y >= H) continue; const k = y * W + x, u = q / s.w, spark = Math.max(0, 1 - Math.abs(u - at) / .1) * Math.min(1, L * 1.2);
+      if (!strong) { if (spark > .05) gleams.push([k, v, [214, 250, 255], spark * .6]); continue; }
+      if (red) { if (b === COLOR.pink && L > .4) continue; gleams.push(L > .4 ? [k, v, [255, 74, 96], (L - .4) * .95] : [k, v, [128, 112, 156], (.4 - L) * 1.7]); continue; }
+      const turn = .5 + .5 * Math.sin(u * 5 + f.x * .03 + (f.lean || f.tilt || 0) * 5 + f.beat * .12), bright = mixed([54, 138, 255], [30, 232, 224], turn), dark = [98, 78, 196]; // it turns from blue to green with the angle
+      let to = mixed(dark, bright, Math.min(1, L / .7)); if (Math.floor((v - 8) / N) === 2 && L > .3) to = mixed(to, [226, 255, 252], .3); to = mixed(to, [240, 255, 255], spark * .85); gleams.push([k, v, to, .55 + .4 * L]);
+      if (spread > 0) for (let e = 1; e < 6; e++) for (const g_ of [k - e * W, k + e * W, k - e, k + e]) { const a_ = spread * (1 - e / 6); if (g_ >= W * TOP && g_ < W * H && a_ > (halo.get(g_) ?? 0)) halo.set(g_, a_); }
+    }
+  }
+  const glow = out => {
+    const put_ = (k, to, a_) => { const n = out[k], r = n & 255, g_ = n >> 8 & 255, b = n >> 16 & 255; out[k] = (255 << 24 | Math.round(b + (to[2] - b) * a_) << 16 | Math.round(g_ + (to[1] - g_) * a_) << 8 | Math.round(r + (to[0] - r) * a_)) >>> 0; };
+    const lit = new Set(gleams.map(q => q[0])); for (const [k, a_] of halo) if (!lit.has(k)) put_(k, [96, 226, 255], a_);
+    for (const [k, v, to, a_] of gleams) if (sheet[k] === v && veil[k] & 64) put_(k, to, Math.min(1, a_)); // not where something stands in front
+  };
   const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) { sheet[y * W + x] = v; veil[y * W + x] = 64; } };
   // The part of a picture that is really drawn: left, top, right, bottom.
   const tight = s => s.tight ??= s.d.reduce((a, v, k) => v ? [Math.min(a[0], k % s.w), Math.min(a[1], k / s.w | 0), Math.max(a[2], k % s.w), Math.max(a[3], k / s.w | 0)] : a, [s.w, s.h, 0, 0]);
@@ -775,6 +823,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     return all[wall] = { w, h, d, f: null };
   }
   function paint() {
+    gleams = []; halo = new Map();
     const light = lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
     const look = tank.looks[tank.at], tea = look.theme === 'black', line = color ? c.white : night ? 2 : 1, back = color ? tea ? c.t2 : night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
     const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool[0]); veil.set(pool[1]);
@@ -810,6 +859,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       }
       const flip = !f.up && side < 0; if (color) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
       stamp(s, f.x - s.w / 2, y, { flip, night, roof: Math.max(0, TOP + Math.round(dip) - 2) });
+      if (color && (NEON.has(i.kind) || GLINT.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
     };
     const things = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y), moving = still ? here().filter(i => i.group === 'fish') : swimmers();
     if (color) { // shadows first, so everything else lies on top of them
@@ -868,7 +918,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (Math.random() < .5) bubbles.push({ x, y, r: 2 + Math.floor(Math.random() * 3) });
     return all ? gone / all : 1;
   }
-  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { const v = veil[k]; out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
+  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { const v = veil[k]; out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } glow(out); } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.
   let subject = null, lens = [0, 1], full = null; const cam = { z: 1, x: 0, y: 0 };
