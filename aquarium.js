@@ -235,7 +235,7 @@ export function setupAquarium() {
     const at = isOpen ? T().sizes[T().at] : 0, S = SIZES[at], dots = devicePixelRatio || 1;
     win.dataset.size = at;
     if (filming) { // the cinema fills the screen, and the water grows with it as far as a tank may
-      const vw = innerWidth, vh = innerHeight, whole = Math.floor(Math.min(vw * dots / S.w, vh * dots / S.h)), scale = whole ? whole / dots : Math.min(vw / S.w, vh / S.h);
+      const vw = innerWidth, vh = innerHeight, scale = Math.max(1, Math.floor(Math.min(vw * dots / S.w, vh * dots / S.h))) / dots; // on a small phone only the view of the whole tank is scaled down
       scene.resize(Math.max(at ? S.w : 200, Math.min(Math.round(S.w * 2.4), Math.ceil(vw / scale))), Math.max(S.h, Math.min(Math.round(S.h * 1.6), Math.ceil(vh / scale))), { w: Math.ceil(vw / scale), h: Math.ceil(vh / scale) });
       view.style.width = `${Math.ceil(vw / scale) * scale}px`; view.style.height = `${Math.ceil(vh / scale) * scale}px`; return scene.draw();
     }

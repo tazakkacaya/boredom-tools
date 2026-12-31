@@ -602,3 +602,4 @@ h2, h3, legend, .branch, .drop strong { font-size:1.1rem }
 .aqua-film.dark > div:not(:focus-within) { opacity:0; pointer-events:none }
 .aqua-film [hidden], .aqua-film[hidden] { display:none }
 @media (prefers-reduced-motion:reduce) { .aqua-film p, .aqua-film > div { transition:none } }
+@media (max-width:24rem) { .aqua-film > div { left:.6rem; right:.6rem; top:calc(.6rem + env(safe-area-inset-top)); justify-content:flex-end } .aqua-film .flat { padding:0 .5rem; gap:.2rem } }

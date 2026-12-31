@@ -1370,7 +1370,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     all.push([{ what: 'wide', rank: 1, ids: [], key: 'wide' }, !solo.length || reel.close > 4 ? 1e6 : reel.close > 1 ? 4 : 0]); if (!reel.steady && solo.length) all.push([{ what: 'glide', rank: 1, ids: [], key: 'glide' }, reel.close > 0 ? 3 * old(since('glide')) : 0]);
     let n = Math.random() * all.reduce((q, o) => q + o[1], 0); const q = (all.find(o => (n -= o[1]) <= 0) ?? all.at(-1))[0];
     reel.seen.set(q.key, t).set(q.what, t); reel.close = q.what === 'wide' ? 0 : reel.close + 1; const long = { wide: 85, glide: 170, one: 150, school: 160, sleep: 95, wall: 110 }[q.what] ?? 210;
-    Object.assign(q, { from: t, until: t + long + Math.random() * 40, z: 1, way: Math.random() < .5 ? 1 : -1 });
+    Object.assign(q, { from: t, until: t + long + Math.random() * 40, z: Math.min(1, out.w / W, out.h / H), way: Math.random() < .5 ? 1 : -1 });
     const least = Math.max(2, Math.ceil(out.w / W), Math.ceil(out.h / H)); if (q.what === 'glide') { q.z = least; q.x = q.way > 0 ? W * .27 : W * .73; q.y = H * (.45 + Math.random() * .25); }
     else if (q.ids.length) { const { w, h } = aimAt(q); q.z = Math.max(least, Math.min(least + 2, Math.round(Math.min(out.w * .4 / w, out.h * .5 / h)))); }
     reel.shot = q; const p = aimAt(q); cam.z = q.z; cam.cx = p.x; cam.cy = p.y; frame_();
