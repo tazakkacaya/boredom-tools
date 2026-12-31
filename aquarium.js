@@ -200,14 +200,45 @@ export function setupAquarium() {
   function loop(now) {
     ticking = 0;
     if (!isOpen || paused || page) return;
-    if (now - drawnAt > 80) { drawnAt = now; scene.step(); scene.draw(); pip(); if (++beat % 5 === 0) watch(); if (st.pick && !near.hidden) beside(); if (beat % 40 === 0 && (open === 'tools' && toolTab === 'care' || open === 'goals') && !tray.contains(document.activeElement)) render(); }
+    if (now - drawnAt > 80) { drawnAt = now; scene.step(); scene.draw(); pip(); if (++beat % 5 === 0) { watch(); if (filming) credits(); } if (st.pick && !near.hidden) beside(); if (beat % 40 === 0 && (open === 'tools' && toolTab === 'care' || open === 'goals') && !tray.contains(document.activeElement)) render(); }
     ticking = requestAnimationFrame(loop);
   }
+  /* ----- the cinema ----- */
+  // Nothing but the tank, with a camera that finds its own scenes (owner). The buttons show while the pointer moves or a key is used.
+  const hall = $('#aqua-film'), cast = $('#aqua-cast'); let filming = false, wasPaused = false, shown = null, rested = 0, lock = null, asked = false;
+  const lights = () => { hall.classList.remove('dark'); clearTimeout(rested); rested = setTimeout(() => hall.classList.add('dark'), 3000); };
+  function cinema(on) {
+    if (on === filming) return; if (on) { newsPanel(false); if (page) go(null); putAway(false); st.pick = null; open = before = null; tip.hidden = true; render(); wasPaused = paused; paused = false; }
+    filming = on; shown = null; cast.hidden = true; win.classList.toggle('film', on); hall.hidden = !on; scene.film(on, calm.matches); if (!on) paused = wasPaused;
+    if (on) { hall.focus({ preventScroll: true }); lights(); if (win.requestFullscreen) { asked = true; win.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}).finally(() => { asked = false; if (!filming && document.fullscreenElement === win) document.exitFullscreen(); }); } navigator.wakeLock?.request('screen').then(l => { if (filming) lock = l; else l.release(); }, () => {}); }
+    else { clearTimeout(rested); lock?.release().catch(() => {}); lock = null; if (document.fullscreenElement === win) document.exitFullscreen().catch(() => {}); main.querySelector('[data-open=tools]').focus({ preventScroll: true }); }
+    fit(); render(); run();
+  }
+  document.addEventListener('fullscreenchange', () => { if (filming && !asked && document.fullscreenElement !== win) cinema(false); });
+  // Who is on, and what it does. It stays for a few seconds and comes back with the buttons.
+  function credits() {
+    const q = scene.shot, who = q ? q.ids.map(id => here().find(i => i.id === id)).filter(Boolean) : [];
+    if (!who.length) { cast.hidden = true; if (q) shown = q; return; }
+    if (q !== shown) { shown = q; const names = [...new Set(who.map(i => i.called || named(i)))]; cast.firstElementChild.textContent = listed(names); }
+    const what = upper(scene.fishAt(who[0]).doing || 'swimming'); if (cast.lastElementChild.textContent !== what) cast.lastElementChild.textContent = what; cast.hidden = false;
+  }
+  hall.onclick = e => { lights(); if (!e.target.closest('button')) scene.next(); };
+  for (const type of ['pointermove', 'focusin']) hall.addEventListener(type, lights, { passive: true });
+  hall.onkeydown = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape') return; const k = e.key.toLowerCase(), press = e.target.closest('button') && (k === ' ' || k === 'enter'); if (press) return;
+    const act = { ' ': () => scene.next(), arrowright: () => scene.next(), n: () => scene.next(), v: () => cinema(false), l: () => light(!R.lampOn()), m: () => mute.onclick() }[k]; if (!act) return; e.preventDefault(); if (!e.repeat) act();
+  };
+  $('#aqua-next').onclick = () => scene.next(); $('#aqua-leave').onclick = () => cinema(false);
   // Every tank pixel covers a whole number of screen pixels, so the picture stays sharp.
   // The tank gets as wide as the window allows. A large one on a small screen keeps its size and scrolls sideways.
   function fit() {
     const at = isOpen ? T().sizes[T().at] : 0, S = SIZES[at], dots = devicePixelRatio || 1;
     win.dataset.size = at;
+    if (filming) { // the cinema fills the screen, and the water grows with it as far as a tank may
+      const vw = innerWidth, vh = innerHeight, whole = Math.floor(Math.min(vw * dots / S.w, vh * dots / S.h)), scale = whole ? whole / dots : Math.min(vw / S.w, vh / S.h);
+      scene.resize(Math.max(at ? S.w : 200, Math.min(Math.round(S.w * 2.4), Math.ceil(vw / scale))), Math.max(S.h, Math.min(Math.round(S.h * 1.6), Math.ceil(vh / scale))), { w: Math.ceil(vw / scale), h: Math.ceil(vh / scale) });
+      view.style.width = `${Math.ceil(vw / scale) * scale}px`; view.style.height = `${Math.ceil(vh / scale) * scale}px`; return scene.draw();
+    }
     const room = frame.clientWidth - 3; // its padding, which leaves space for the border
     if (room <= 0) return;
     const least = Math.ceil(dots * .66), most = Math.max(least, Math.floor((innerHeight - 238) * dots / S.h)), scale = Math.min(most, Math.max(least, Math.floor(room * dots / S.w))) / dots;
@@ -353,6 +384,7 @@ export function setupAquarium() {
       tile(hold_('hand', 'Hold it on the water and move slowly. Fish come and follow. Arrow keys work too.'), 'hand', 'Calling hand', 'Fish follow it', true, holds('hand')),
       tile(() => freshen(), 'care', 'Change water', soon > 0 && !TEST ? `Again in ${wait(soon)}` : `${state_('Water', R.WATER, q.w)}`, soon <= 0 || TEST),
       tile(() => { scene.air(scene.W * (.2 + Math.random() * .6)); run(); reached('stone'); tell('Bubbles are rising from the floor. Playful fish swim through them.'); }, 'bubble', 'Bubble stone', 'For playing'),
+      tile(() => cinema(true), 'film', 'Cinema', 'The camera follows them'),
       tile(() => photo(), 'photo', 'Take a photo', 'Saves a picture'),
       up ? tile(() => enlarge(), 'grow', unlocked(up) ? `Grow to ${up.litres} litres` : `${size().litres} litre tank`, unlocked(up) ? `${R.used()} of ${size().litres} L used${TEST ? '' : `, ${up.price.toLocaleString('en')}`}` : `Bigger at level ${up.level}`, unlocked(up) && (TEST || T().bubbles >= up.price)) : tile(() => tell(`This is the largest tank. ${R.used()} of ${size().litres} litres are used.`), 'grow', '450 litre tank', `${R.used()} L used`),
     ], 'tools')];
@@ -683,7 +715,7 @@ export function setupAquarium() {
   $('#aqua-go').onclick = e => answer(false, e);
 
   /* ----- more ----- */
-  const KEYS = [['F', 'Feed'], ['T', 'Tools'], ['S', 'Shop'], ['B', 'Backpack'], ['K', 'Book'], ['A', 'All tanks'], ['1-9', 'Pick a tile on the page'], ['[ ]', 'Turn the page'], ['N', 'Next animal'], ['Z', 'Zoom on or off'], ['C', 'Care for all'], ['L', 'Lamp'], ['M', 'Sound on or off'], ['E', 'More'], ['P', 'Pause the picture'], ['R', 'Next shape'], ['+ -', 'Larger or smaller'], ['Del', 'Piece into the backpack'], ['Esc', 'Put away or close'], ['?', 'This list']];
+  const KEYS = [['F', 'Feed'], ['T', 'Tools'], ['S', 'Shop'], ['B', 'Backpack'], ['K', 'Book'], ['A', 'All tanks'], ['1-9', 'Pick a tile on the page'], ['[ ]', 'Turn the page'], ['N', 'Next animal'], ['Z', 'Zoom on or off'], ['V', 'Cinema, and Space for the next scene'], ['C', 'Care for all'], ['L', 'Lamp'], ['M', 'Sound on or off'], ['E', 'More'], ['P', 'Pause the picture'], ['R', 'Next shape'], ['+ -', 'Larger or smaller'], ['Del', 'Piece into the backpack'], ['Esc', 'Put away or close'], ['?', 'This list']];
   const light = on => { R.switchLamp(on); R.save(); row(); run(); };
   lamp.onclick = () => { light(!R.lampOn()); if (open === 'more') render(); };
   const mute = $('#aqua-sound'), sounds = () => { const s = T().sound, on = s.on && s.music + s.fx > 0; label(mute, on ? 'Switch the sound off (M)' : 'Switch the sound on (M)'); mute.setAttribute('aria-pressed', on); mute.querySelector('use').setAttribute('href', on ? '#a-loud' : '#a-mute'); };
@@ -877,6 +909,7 @@ export function setupAquarium() {
   const OPENS = { f: 'feed', t: 'tools', s: 'shop', b: 'bag', k: 'book', a: 'shelf', e: 'more' };
   const next_ = () => { const all = here().filter(i => i.group === 'fish'), at = all.findIndex(i => i.id === st.pick), i = all[(at + 1) % all.length]; if (i) choose(i, true); };
   const ACTS = {
+    v: () => cinema(true),
     l: () => lamp.click(), m: () => mute.click(), c: () => { if (page) go(null); careAll(); }, n: next_, z: () => { T().zoom = !T().zoom; R.save(); render(); run(); tell(T().zoom ? 'Zoom is on. Pick an animal to move in on it.' : 'Zoom is off.'); }, p: () => { paused = !paused; render(); run(); tell(paused ? 'The picture is paused. Everything still grows.' : 'The picture moves again.'); },
     r: () => reshape(), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1), '[': () => flip(-1), ']': () => flip(1), PageUp: () => flip(-1), PageDown: () => flip(1), '?': () => { if (page) go(null); putAway(false); st.pick = null; open = open === 'more' ? null : 'more'; render(); },
     Delete: () => { const i = chosen(); if (i && i.group !== 'fish') stash(i, { detail: 0 }); }, Backspace: () => ACTS.Delete(),
@@ -884,7 +917,8 @@ export function setupAquarium() {
   document.addEventListener('keydown', e => {
     if (!isOpen || win.hidden || !T().keys || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(':popover-open')) return;
     const on = document.activeElement; if (on && on !== document.body && !win.contains(on) || on?.matches('input:not([type=checkbox]), textarea, select, [contenteditable]')) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, tiles = /^[1-9]$/.test(k) && [...(page ? leaf : inner).querySelectorAll('.paged > button, .tiles > button, .strip.all > button, .board > button')][k - 1];
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (filming) return;
+    const tiles = /^[1-9]$/.test(k) && [...(page ? leaf : inner).querySelectorAll('.paged > button, .tiles > button, .strip.all > button, .board > button')][k - 1];
     if (tiles) tiles.click(); else if (OPENS[k]) { if (e.repeat) return; main.querySelector(`[data-open=${OPENS[k]}]`).click(); } else if (ACTS[k]) { if (e.repeat && !['+', '=', '-', '[', ']', 'n'].includes(k)) return; ACTS[k](); } else return;
     e.preventDefault();
   });
@@ -928,9 +962,9 @@ export function setupAquarium() {
   return {
     open() { if (isOpen) return; isOpen = true; arrive(); noise.live(true); fit(); render(); run(); babies(T().at); }, get noise() { return noise.state; },
     // Escape closes the smallest open thing first. False means nothing was open.
-    back() { if (!panel.hidden) { newsPanel(false); bell.focus({ preventScroll: true }); } else if (page) $('#aqua-back').click(); else if (tool || item) putAway(); else if (open) shut(); else if (st.pick) { drop(); view.focus({ preventScroll: true }); } else return false; return true; },
+    back() { if (filming) cinema(false); else if (!panel.hidden) { newsPanel(false); bell.focus({ preventScroll: true }); } else if (page) $('#aqua-back').click(); else if (tool || item) putAway(); else if (open) shut(); else if (st.pick) { drop(); view.focus({ preventScroll: true }); } else return false; return true; },
     // canvas: where the small box shows the tank. null: back to the window.
     shrink(canvas) { newsPanel(false); if (page) go(null); putAway(false); st.pick = null; open = before = null; render(); box_ = canvas; if (canvas) { scene.draw(true); pip(); } run(); }, fit,
-    close() { if (!isOpen) return; newsPanel(false); box_ = null; if (page) go(null); putAway(false); isOpen = false; noise.live(false); line.length = 0; tip.hidden = true; R.advance(false); R.save(); },
+    close() { if (!isOpen) return; cinema(false); newsPanel(false); box_ = null; if (page) go(null); putAway(false); isOpen = false; noise.live(false); line.length = 0; tip.hidden = true; R.advance(false); R.save(); },
   };
 }
