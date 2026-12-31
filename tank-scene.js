@@ -478,8 +478,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       const reach = flakes.length && !f.nip ? flakes.filter(x => Math.hypot(x.x - f.x, x.y - f.y) < 260 && (way === 'low' || way === 'walk' || way === 'cling' ? x.y > foot(x.x, 0) - 60 || loves(i.kind, x.food) : !FOODS[x.food].heavy || loves(i.kind, x.food))) : [];
       const food = reach.length ? reach.reduce((p, q) => Math.hypot(p.x - f.x, p.y - f.y) < Math.hypot(q.x - f.x, q.y - f.y) ? p : q) : null, eating = food && `eating ${FOODS[food.food].name.toLowerCase()}`;
       const mates = kin[i.kind].filter(o => o !== i), lead = kin[i.kind][0];
-      let tx = 0, ty = 0; const x0 = f.x, y0 = f.y; // the speed it wants right now, and where it was
-      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 330))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
+      let tx = 0, ty = 0; const x0 = f.x, y0 = f.y, b0 = f.beat; // the speed it wants right now, and where it was
+      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; f.gait = 0; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 330))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
       const toward = (x, y, v) => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1; tx = dx / d * Math.min(v, d * .2); ty = dy / d * Math.min(v, d * .2); return d; };
       if (way === 'walk') {
         if (f.court) { // males swim through the whole tank, looking for a female that is ready
@@ -604,11 +604,15 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         // A school: stay together, match the others, keep a little space, and close up when a large fish passes.
         const scare = s.room <= 3 && near(f, hunters, 120), tight = (i.kind === 'rummy' ? .8 : s.room > 6 ? 1.3 : 1) * (scare ? .6 : 1), high = s.zone === 'top';
         const l = fishAt(lead);
-        if (f === l && mates.length > 1 && !rest && !f.act) { if (!(f.dart?.until > t) && Math.random() < .0028) f.dart = { until: t + 30, x: Math.random() < .5 ? -1 : 1, y: (Math.random() - .5) * 1.4 }; else if (!(f.hover > t) && Math.random() < .0016) f.hover = t + 90 + Math.random() * 80; }
-        if (l.dart?.until > t && !scare) { // a flash: they burst apart for a moment, then shoot off together
-          const q = l.dart.until - t, ox = f.x - l.x, oy = f.y - l.y, d = Math.hypot(ox, oy) || 1;
-          if (q > 23) { tx = ox / d * 4.4 + l.dart.x; ty = oy / d * 3.4; } else { tx = l.dart.x * 6.6 * (q / 23 + .35) - ox * .02; ty = l.dart.y * 3 - oy * .03; }
-          f.vx += (tx - f.vx) * .35; f.vy += (ty - f.vy) * .35; f.beat += .5; f.doing = 'darting off together';
+        if (f === l && mates.length > 1 && !rest && !f.act) { if (!(f.dart?.until > t) && Math.random() < .0028) { const ahead = f.dir > 0 ? W - f.x : f.x, on = ahead < W * .32 || ahead < W * .6 && Math.random() < .3 ? -f.dir : f.dir, deep = (f.y - top) / Math.max(1, bottom - top); f.dart = { from: t, until: t + 50, x: on, y: (Math.random() - deep) * .5 }; } else if (!(f.hover > t) && Math.random() < .0016) f.hover = t + 90 + Math.random() * 80; }
+        // Each fish starts a moment after the ones next to it, with its own speed and angle, so the dart runs through the school as a wave (Rahman et al. 2020, doi.org/10.1088/1748-3190/aba2f6).
+        const d_ = !scare && l.dart?.until > t ? l.dart : null; if (d_ && f.dash?.of !== d_) f.dash = { of: d_, at: d_.from + Math.min(9, Math.hypot(f.x - l.x, f.y - l.y) / 13) + (f === l ? 0 : Math.random() * 2), v: .84 + Math.random() * .32, y: d_.y + (Math.random() - .5) * .3, again: 17 + Math.floor(Math.random() * 6) };
+        if (d_ && t >= f.dash.at) { // it bends and turns, a few hard tail beats, a glide, a second smaller kick, and a glide back into the school
+          const { at, v, y, again } = f.dash, k = t - at, ahead = Math.max(0, (d_.x > 0 ? W - side - f.x : f.x - side) - 10), kick = k < 2 ? 0 : k < 9 ? 8.6 : k >= again && k < again + 5 ? 5.6 : 0, power = Math.min(kick * v * Math.min(1.1, .72 + art.w / 160), ahead * .12);
+          f.doing = 'darting off together'; f.gait = kick || k < 2 ? 2 : .55; if (k < 2) { if (f.dir !== d_.x) { f.dir = d_.x; f.spun = t; } if (f.vx * d_.x < 0) f.vx *= .3; }
+          if (kick) { f.show = 6; f.vx += (d_.x * power - f.vx) * .42; f.vy += (y * power - f.vy) * .34; } else { f.vx *= .93; f.vy *= .88; if (Math.abs(f.vx) > ahead * .12) f.vx = Math.sign(f.vx) * ahead * .12; }
+          tx = f.vx + (kick ? 0 : (l.x - f.x) * .004); ty = f.vy + (kick ? 0 : (l.y - f.y) * .008);
+          for (const o of mates) { const e = fishAt(o), dx = f.x - e.x, dy = f.y - e.y, d = Math.hypot(dx, dy) || 1, wide_ = art.w * .7 + 4; if (d < wide_) ty += dy / d * (1 - d / wide_) * 2; }
         } else if (l.hover > t && !scare) { tx = Math.sin(t / 15 + i.id) * .35 + (l.x - f.x) * .004; ty = Math.cos(t / 18 + i.id * 2) * .25 + (l.y - f.y) * .004; for (const o of mates) { const e = fishAt(o), dx = f.x - e.x, dy = f.y - e.y, d = Math.hypot(dx, dy) || 1, wide_ = art.w * .95 + 5; if (d < wide_) { tx += dx / d * (1 - d / wide_) * 1.3; ty += dy / d * (1 - d / wide_) * .9; } } f.face = l.dir; f.doing = 'hovering together'; if (i.kind === 'scissor') { f.doing = 'hovering, its tail snipping like scissors'; if (t % 14 < 6) f.beat += 1.2; } }
         else if (f === l) {
           if (f.wait-- < 0 || Math.abs(f.gx - f.x) < 12) { f.gx = side + Math.random() * (W - side * 2); f.gy = top + (rest ? .6 : .08) * (bottom - top) + Math.random() * (bottom - top) * (rest ? .35 : high ? .4 : .75); f.wait = 80 + Math.random() * 160; }
@@ -621,6 +625,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
           const v = Math.hypot(tx, ty), cap = go * 1.9; if (v > cap) { tx *= cap / v; ty *= cap / v; }
           f.doing = l.act ? `following its school ${past(l.act.with)} the ${lower(spec(l.act.with).name)}` : `schooling with ${n} ${n === 1 ? 'other' : 'others'}`;
         }
+        // Between darts they also swim in short bursts and glides, each in its own rhythm (McKee et al. 2020, pmc.ncbi.nlm.nih.gov/articles/PMC7661294; Li et al. 2021, PMC7809443).
+        if (!(d_ && t >= f.dash.at) && !(l.hover > t && !scare)) { if (!(f.kick?.until > t)) f.kick = { on: !f.kick?.on, until: t + (f.kick?.on ? 4 + Math.random() * 6 : 5 + Math.random() * 5) }; const g = f.kick.on ? 1.28 : .74; tx *= g; ty *= g; f.gait = f.kick.on ? Math.min(2, .9 + Math.hypot(f.vx, f.vy) * .4) : .5; }
         if (scare) { const e = fishAt(scare); tx += Math.sign(f.x - e.x) * .9; ty += Math.sign(f.y - e.y) * .5; f.doing = `keeping away from ${a(scare)}`; }
         else if (rest) f.doing = 'resting for the night';
       } else if (way === 'low') {
@@ -674,7 +680,10 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (f.up) { f.x = f.up < 0 ? art.h * .5 - 1 : W - art.h * .5 + 1; f.y = Math.max(TOP + dip + art.w / 2 + 2, f.y); f.vx = 0; } else if (f.x < side) { f.x = side; f.vx = Math.abs(f.vx); } else if (f.x > W - side) { f.x = W - side; f.vx = -Math.abs(f.vx); }
       f.y = Math.max(top, Math.min(Math.max(top, bottom), f.y));
       f.x = x0 + Math.max(-12, Math.min(12, f.x - x0)); f.y = y0 + Math.max(-5, Math.min(5, f.y - y0)); // nothing ever jumps
-      f.beat += (way === 'cling' ? .08 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45;
+      f.beat += f.gait ? f.gait * (aged ? .8 : 1) : (way === 'cling' ? .08 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45;
+      f.beat = Math.min(f.beat, b0 + 2); // there are 8 pictures in one tail beat: with more than 2 per step the tail seems to stand still or jump
+      // The nose points where it swims, instead of sliding up and down with a level body.
+      f.tilt = (f.tilt ?? 0) + ((way === 'school' || way === 'play' ? Math.max(-.42, Math.min(.42, (f.y - y0) / (Math.abs(f.x - x0) + 1.4))) : 0) - (f.tilt ?? 0)) * .3;
       if (bubbles.length < 7 && Math.random() < .003) bubbles.push({ x: f.x + f.dir * art.w / 2, y: f.y, r: 2 + Math.floor(Math.random() * 4) });
     }
     for (const b of bubbles) { b.y -= b.stone ? 3 : 1.2; b.x += Math.sin((t + b.r * 9) / 6) * .7 - flow * 1.6; }
@@ -708,6 +717,14 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // Lying on its side it looks flat. Upside down is for eggs under a leaf.
   const flat_ = new WeakMap(), over_ = new WeakMap(), remade = (map, s, h, row) => { if (map.has(s)) return map.get(s); const d = new Uint8Array(s.w * h), f = s.f && new Int8Array(s.w * h); for (let y = 0; y < h; y++) { const q = row(y) * s.w; d.set(s.d.subarray(q, q + s.w), y * s.w); if (f) f.set(s.f.subarray(q, q + s.w), y * s.w); } const out = { w: s.w, h, d, f }; map.set(s, out); return out; };
   const lying = s => { const h = Math.max(4, Math.round(s.h * .62)); return remade(flat_, s, h, y => Math.min(s.h - 1, Math.floor((y + .5) / h * s.h))); }, upside = s => remade(over_, s, s.h, y => s.h - 1 - y);
+  // Nose up or down: every column moves a little, in steps, and the picture is kept.
+  const pitched_ = new WeakMap();
+  function pitched(s, slope) {
+    const k = Math.round(slope / .07); if (!k) return s; if (!pitched_.has(s)) pitched_.set(s, {}); const all = pitched_.get(s); if (all[k]) return all[k];
+    const pad = Math.ceil(Math.abs(k) * .07 * s.w / 2), h = s.h + pad * 2, d = new Uint8Array(s.w * h), f = s.f && new Int8Array(s.w * h);
+    for (let x = 0; x < s.w; x++) { const move = pad + Math.round((x - s.w / 2) * k * .07); for (let y = 0; y < s.h; y++) if (s.d[y * s.w + x] && y + move >= 0 && y + move < h) { d[(y + move) * s.w + x] = s.d[y * s.w + x]; if (f) f[(y + move) * s.w + x] = s.f[y * s.w + x]; } }
+    return all[k] = { w: s.w, h, d, f };
+  }
   // Head up with the belly on the side glass. wall: -1 left, 1 right.
   function climbing(s, wall) {
     if (!stood.has(s)) stood.set(s, {}); const all = stood.get(s); if (all[wall]) return all[wall];
@@ -743,7 +760,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) dot(x, y, (y + t) % 6 < 3 ? mark : clear);
     };
   const show = (i, f = fishAt(i)) => {
-      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.up) s = climbing(s, f.up); else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); s = turning(s, Math.abs(side)); } const y = f.y - s.h / 2 + (f.lie ? (tall - s.h) / 2 : 0);
+      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.up) s = climbing(s, f.up); else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); else if (f.tilt && !still) s = pitched(s, f.tilt); s = turning(s, Math.abs(side)); } const y = f.y - s.h / 2 + (f.lie ? (tall - s.h) / 2 : 0);
       if (!still && i.id === state.pick) { // a small arrow marks the selected animal
         const ax = Math.round(f.x), ay = Math.round(Math.max(8, y - 7 + Math.sin(t / 3) * 1.5));
         for (let k = 0; k < 7; k++) for (let e = -6 + k; e <= 6 - k; e++) dot(ax + e, ay - 7 + k, k === 0 || Math.abs(e) >= 5 - k ? clear : mark);

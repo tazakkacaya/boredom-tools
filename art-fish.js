@@ -207,7 +207,7 @@ function fish(s, L, frame, color, variety, state, y) {
     const [u, len, name] = s.feelers, x = at(u - k * .03), y = mid(u) + down(u) * .85, l = len * L * (1 - k * .15), sway = sin(phase + k * 1.4) * L * .03;
     path(g, curve([[x, y], [x - l * .22 - sway * .4, y + l * .4], [x - l * .62 - sway, y + l * .72 + k * 2], [x - l - sway, y + l * .8 + k * 3 + sway]], 6), tint(E(5, name)) | FREE);
   }
-  swimSide(g, at(.62), L * .9, phase, glides ? .12 : s.web === 'fan' ? .3 : .38);
+  swimSide(g, at(.62), L * .9, phase, glides ? .12 : state === 6 ? .6 : s.web === 'fan' ? .3 : .38); // state 6: hard tail beats in a dart
   const was = g.d.slice();
   // Side fin: a small leaf that flaps.
   if (L > 24) {
