@@ -247,7 +247,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   /* ----- clouds that ask for a look ----- */
   // A little cloud over what is happening. It pops up with a ! and then shows what it is about: a heart, an egg, a baby fish. A visitor and new eggs keep theirs until they are looked at.
   const cues = new Map(); let lastAct = -999;
-  function cue(key, who, sign, long, more = {}) { if (still) return; cues.set(key, { who, sign, from: t, until: t + long, box: null, ...more }); const p = seat(cues.get(key)); if (p) burst(p.x, p.y + 6); }
+  function cue(key, who, sign, long, more = {}) { if (still) return; cues.set(key, { who, sign, from: t, until: t + long, box: null, ...more }); const p = seat(cues.get(key)); if (p && sign !== 'angry') burst(p.x, p.y + 6); }
   function burst(x, y, n = 9) { for (let k = 0; k < n; k++) { const a_ = k / n * Math.PI * 2; bits.push({ is: 'spark', x: x + Math.cos(a_) * 8, y: y + Math.sin(a_) * 6, vx: Math.cos(a_) * 2.2, vy: Math.sin(a_) * 1.7, k, until: t + 10 + k % 4 * 2 }); } }
   // The point a cloud floats over, or nothing when its subject is gone.
   function seat({ who }) {
@@ -263,7 +263,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     for (const e of tank.eggs) if (e.tank === tank.at && !e.seen && Date.now() - e.laid > 7000) { const key = `egg${e.id}`, q = cues.get(key); if (!q) { cue(key, { egg: e.id }, 'egg', 1e9); hooks.cue?.('eggs'); } else if (t - q.from > 500) { e.seen = true; cues.delete(key); } }
   }
   // Signs on the clouds, drawn as rows of columns.
-  const SIGN = { '!': ['.##.', '.##.', '.##.', '.##.', '.##.', '....', '.##.', '.##.'], heart: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], egg: ['...#...', '..###..', '.#####.', '.#####.', '#######', '#######', '.#####.', '..###..'], baby: ['.....##...', '#..######.', '##########', '###.######', '#..######.', '.....##...'] };
+  const SIGN = { angry: ['##.....##', '.##...##.', '..##.##..', '.##...##.', '.##...##.', '.........', '..#####..', '.#.....#.'], '!': ['.##.', '.##.', '.##.', '.##.', '.##.', '....', '.##.', '.##.'], heart: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], egg: ['...#...', '..###..', '.#####.', '.#####.', '#######', '#######', '.#####.', '..###..'], baby: ['.....##...', '#..######.', '##########', '###.######', '#..######.', '.....##...'] };
   const PUFFS = [[-9, 1, 6], [-3, -4, 7], [5, -3, 7], [10, 2, 5], [0, 3, 7]];
   function clouds() {
     const night_ = lightNow() === 'night', color = tank.color, rim = color ? c.edge : 1, fill = color ? c.white : 2, l = cam.z > 1 ? cam.x + 18 : lens[0] * W + 18, r_ = cam.z > 1 ? cam.x + W / cam.z - 18 : lens[1] * W - 18, taken = [];
@@ -272,7 +272,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       let tries = 0, x = Math.round(Math.max(l, Math.min(r_, s.x))), y = Math.round(Math.max((cam.z > 1 ? cam.y : 0) + 17 * z, s.y - 21 * z - 3 + hop)); while (taken.some(p => Math.hypot(p.x - x, p.y - y) < 18 * (p.z + z)) && ++tries < 30) x += x > W / 2 ? -9 : 9; taken.push({ x, y, z }); q.box = { x: x - 17 * z, y: y - 12 * z, w: 34 * z, h: 24 * z };
       const R_ = Math.ceil(17 * z); for (let j = -Math.ceil(12 * z); j <= Math.ceil(11 * z); j++) for (let k = -R_; k <= R_; k++) { const d = Math.min(...PUFFS.map(([a_, b_, r]) => Math.hypot(k - a_ * z, j - b_ * z) - r * z)); if (d <= 1.3) dot(x + k, y + j, d > -.2 ? rim : fill); }
       const side = Math.sign(s.x - x); for (const [a_, b_, r] of [[side * 5, 13, 2.4], [side * 8, 18, 1.4]]) for (let j = -3; j <= 3; j++) for (let k = -3; k <= 3; k++) { const d = Math.hypot(j, k); if (d <= r + 1) dot(Math.round(x + a_ * z + k), Math.round(y + b_ * z + j), d > r - .2 ? rim : fill); }
-      const sign = SIGN[!state.calm && age < 22 ? '!' : q.sign], ink_ = color ? c[sign === SIGN['!'] || q.sign === 'heart' ? 'red' : q.sign === 'egg' ? 'orange' : 'teal'] ?? c.rose : 1, u = sign === SIGN['!'] ? Math.round(1.6 * z) : (q.sign === 'egg' ? 1.2 : 1.45) * z;
+      const sign = SIGN[!state.calm && age < 22 && q.sign !== 'angry' ? '!' : q.sign], ink_ = color ? c[sign === SIGN['!'] || q.sign === 'heart' || q.sign === 'angry' ? 'red' : q.sign === 'egg' ? 'orange' : 'teal'] ?? c.rose : 1, u = sign === SIGN['!'] ? Math.round(1.6 * z) : q.sign === 'angry' ? (state.calm || age % 12 < 7 ? 1.35 : 1.1) * z : (q.sign === 'egg' ? 1.2 : 1.45) * z;
       const w = sign[0].length, h = sign.length; for (let j = 0; j < Math.round(h * u); j++) for (let k = 0; k < Math.round(w * u); k++) if (sign[Math.floor(j / u)]?.[Math.floor(k / u)] === '#') dot(Math.round(x - w * u / 2 + k), Math.round(y - 1 - h * u / 2 + j), ink_);
     }
   }
@@ -318,31 +318,40 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // Each family moves in its own way, animals notice each other, and a favorite plant or piece brings out something special. Nothing ever gets hurt.
   // How bettas threaten. First they face the other one with spread fins and open gill covers, later they turn their side to it and beat their tail, which costs less strength
   // (Forsatkar et al. 2017, doi.org/10.1007/s10164-016-0489-1; Ramos and Goncalves 2019, doi.org/10.1186/s12983-019-0333-x). They also do it at a mirror and at guppies with long tails.
-  // Nobody gets hurt here: the weaker one backs off, then the winner goes up for air. Each time they meet they care a little less.
+  // Two males also circle and charge (owner: they fight often). Nobody gets hurt here: the weaker one backs off, the winner chases it a little and goes up for air. Each time they meet they care a little less.
   const BOLD = { bold: 1.5, playful: 1.1, curious: 1, calm: .8, lazy: .6, shy: .5 };
   function threat(i, f, rivals, mood, side) {
     if (t < (f.calm ?? 0) || f.court) return null;
-    const keen = (BOLD[mood] ?? 1) * (i.sex ? .4 : 1), o = near(f, rivals.filter(r => r !== i && !baby(r) && !fishAt(r).court), 130);
+    const keen = (BOLD[mood] ?? 1) * (i.sex ? .4 : 1), male = !i.sex && near(f, rivals.filter(r => r !== i && r.kind === 'betta' && !r.sex && !baby(r) && !fishAt(r).court && !(fishAt(r).flee > 0)), 230);
+    if (male) return Math.random() < .1 * keen / (1 + Math.min(4, f.met?.[male.id] ?? 0) * .2) ? { o: male, male: true } : null;
+    const o = near(f, rivals.filter(r => r !== i && !baby(r) && !fishAt(r).court), 130);
     if (o && Math.random() < .03 * keen / (1 + (f.met?.[o.id] ?? 0) * .35)) return { o };
     const wall = f.x < side + W * .16 ? -1 : f.x > W - side - W * .16 ? 1 : 0;
     return wall && Math.random() < .004 * keen ? { wall } : null;
   }
   function display(i, f, art, toward, mood) {
     const d = f.flare, k = t - d.from, e = d.o ? fishAt(d.o) : { x: d.wall < 0 ? -10 : W + 10, y: f.y }, who = d.o ? a(d.o) : 'its own reflection', s_ = d.s ??= Math.sign(f.x - e.x) || 1, rival = d.o?.kind === 'betta';
+    if (d.hunt) { f.show = k % 14 < 9 ? 5 : 4; f.doing = `chasing ${who} away`; f.beat += .5; toward(e.x, e.y, 3.1); if (t > d.hunt || !(e.flee > 0)) { f.flare = null; f.gulp = 1; } return; }
     if (k < d.gills) { // face to face
       f.show = k > 5 ? 4 : 5; f.doing = d.o ? `flaring its gills at ${who}` : 'flaring at its own reflection'; f.face = -s_; f.beat += .12;
       if (d.wall) toward(d.wall < 0 ? 0 : W, f.y, 2.2);
       if (d.o) toward(e.x + s_ * (art.w * .5 + shapeOf(d.o).w * .5 + 6), e.y, 2.2);
       if (d.o && !rival && k > 16) { e.flee = 16; e.from = f.x; e.why = 'getting away from an angry betta'; }
-      if (rival && !e.flare && !e.court && !(e.flee > 0) && !watching(d.o) && !lure) e.flare = { o: i, from: t + 6, gills: d.gills, long: d.long };
+      if (rival && !e.flare && !e.court && !(e.flee > 0) && !watching(d.o) && !lure) e.flare = { o: i, from: t + 6, gills: d.gills, long: d.long, male: d.male };
     } else if (k < d.long) { // side on
       f.show = 5; f.doing = d.o ? `showing its side and beating its tail at ${who}` : 'showing off its fins to its reflection'; f.beat += .9; const turn = Math.floor((k - d.gills) / 26) % 2 ? 1 : -1; f.face = s_ * turn;
       if (d.o) toward(e.x + s_ * (art.w * .5 + shapeOf(d.o).w * .42), e.y + Math.sin(k / 7) * 10 + 6, 1.8);
+    } else if (d.male && e.flare?.o === i && k < d.long + 52) { // a scrap: they circle and dart at each other
+      const x = (f.x + e.x) / 2, y = (f.y + e.y) / 2, a_ = Math.atan2(f.y - y, f.x - x) + .55, r = art.w * (k % 17 < 6 ? .34 : .62);
+      f.show = k % 17 < 6 ? 4 : 5; f.doing = `fighting with ${who}`; f.face = Math.sign(e.x - f.x) || 1; f.beat += .8; toward(x + Math.cos(a_) * r, y + Math.sin(a_) * r * .55, 4.4);
+      if (k % 17 === 5) for (let q = 0; q < 3; q++) bubbles.push({ x: x + Math.random() * 14 - 7, y: y + Math.random() * 10 - 5, r: 1 + q % 2 });
     } else {
       const mine = part(i) * (BOLD[mood] ?? 1) * (i.sex ? .8 : 1) + mix(i.id * 7) * .2, theirs = rival && part(d.o) * (BOLD[TRAITS[d.o.trait ?? 5][0]] ?? 1) * (d.o.sex ? .8 : 1) + mix(d.o.id * 7) * .2;
       if (d.o) { f.met ??= {}; f.met[d.o.id] = (f.met[d.o.id] ?? 0) + 1; }
-      f.flare = null; f.calm = t + 800 + Math.random() * 1200;
-      if (rival && theirs > mine) { f.flee = 34; f.from = e.x; f.why = `backing down from ${who}`; } else f.gulp = 1;
+      f.flare = null; f.calm = t + (d.male ? 320 + Math.random() * 460 : 800 + Math.random() * 1200);
+      if (rival && theirs > mine) { f.flee = d.male ? 62 : 34; f.from = e.x; f.why = `backing down from ${who}`; }
+      else if (d.male) f.flare = { ...d, hunt: t + 46 };
+      else f.gulp = 1;
     }
   }
   const watching = i => tank.eggs.some(e => e.tank === tank.at && guards(e).some(q => q.id === i.id));
@@ -369,7 +378,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       const food = reach.length ? reach.reduce((p, q) => Math.hypot(p.x - f.x, p.y - f.y) < Math.hypot(q.x - f.x, q.y - f.y) ? p : q) : null, eating = food && `eating ${FOODS[food.food].name.toLowerCase()}`;
       const mates = kin[i.kind].filter(o => o !== i), lead = kin[i.kind][0];
       let tx = 0, ty = 0; const x0 = f.x, y0 = f.y; // the speed it wants right now, and where it was
-      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 240))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
+      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 330))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
       const toward = (x, y, v) => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1; tx = dx / d * Math.min(v, d * .2); ty = dy / d * Math.min(v, d * .2); return d; };
       if (way === 'walk') {
         if (f.court) { // males swim through the whole tank, looking for a female that is ready
@@ -425,7 +434,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       } else if (dance && (s.family === 'cory' || mood === 'playful')) { f.doing = 'dancing in the fresh water'; const k = t / 4 + i.id; toward(f.x + Math.cos(k) * 40, Math.min(bottom, f.y + Math.sin(k * 1.3) * 30), 3.2); }
       else if (state.air && (mood === 'playful' || s.family === 'danio' || mood === 'bold') && Math.abs(state.air.x - f.x) < 320) { f.doing = 'playing in the bubbles'; const k = t / 7 + i.id * 2; toward(state.air.x + Math.sin(k) * 40, TOP + (SAND - TOP) * (.5 + Math.cos(k * .7) * .35), 2.8); }
       else if (i.kind === 'betta' && !rest && !baby(i) && !i.guest && !(f.flee > 0) && (f.flare || (f.flare = threat(i, f, rivals, mood, side)))) {
-        if (!f.flare.from) { const keen = BOLD[mood] ?? 1; Object.assign(f.flare, { from: t, gills: Math.round(46 + 26 * keen), long: Math.round(92 + 62 * keen) }); if (f.flare.o?.kind === 'betta' && t - lastAct > 300) { lastAct = t; cue('flare', { pair: [i.id, f.flare.o.id] }, '!', 70); } }
+        if (!f.flare.from) { const keen = BOLD[mood] ?? 1; Object.assign(f.flare, { from: t, gills: Math.round(46 + 26 * keen), long: Math.round(92 + 62 * keen) }); const o = f.flare.o; if (!cues.has(`flare${o?.id}`) && [...cues.values()].filter(q => q.sign === 'angry').length < 2) cue(`flare${i.id}`, { pair: o?.kind === 'betta' ? [i.id, o.id] : [i.id] }, 'angry', f.flare.long + (f.flare.male ? 50 : 0)); }
         display(i, f, art, toward, mood);
       } else if (f.flee > 0) { f.flee--; f.doing = f.why ?? 'getting out of the way'; if (!f.flee) f.why = null; tx = Math.sign(f.x - f.from || 1) * 2.6; ty = (Math.random() - .5) * 1.2; }
       else if (nips(i) && !rest && (f.nip || Math.random() < .0012 && near(f, longFins, 220))) {
