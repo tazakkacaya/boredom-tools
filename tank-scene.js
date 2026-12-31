@@ -1,6 +1,7 @@
 // The living picture: draws one tank and moves everything in it. It reads the tank from tank-rules.js and never changes what is owned.
 import { COLOR, cool, crisp, mix, PASTELS, relief, tone } from './art-core.js';
 import { BABY } from './art-babies.js';
+import { ageOf } from './art-young.js';
 import { fishLong, fishShape } from './art-fish.js';
 import { backdropShape, plantShape, rockShape } from './art-plants.js';
 import { guards, ready, WAY_WORDS, wayOf as breedsBy } from './tank-family.js';
@@ -187,7 +188,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // The visitor swims along with the others but is not part of the saved tank yet.
   const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, tank: tank.at, group: 'fish', kind: v.kind, special: v.special, trait: 2, trust: 0, grown: 48, born: Date.now() - 1e10, guest: true }; };
   const swimmers = () => { const v = guest(), all = here().filter(i => i.group === 'fish'); return v ? [...all, v] : all; };
-  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show ?? 0)
+  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show ?? 0, ageOf(part(i), BABY))
     : i.group === 'plant' ? plantShape(i.kind, { shape: i.shape, size: i.size, grow: part(i), room: Math.round(foot(i.x * W, i.y)) - TOP - 1, color: tank.color }) : rockShape(i.kind, { shape: i.shape, size: i.size, moss: part(i), color: tank.color });
   const fishAt = i => {
     const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0), way = wayOf(i);

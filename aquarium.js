@@ -1,6 +1,7 @@
 // The aquarium window: buttons, tray, pages and touch. The rules are in tank-rules.js and the living picture in tank-scene.js.
 import { PASTELS, tone } from './art-core.js';
 import { BABY } from './art-babies.js';
+import { ageOf } from './art-young.js';
 import { fishLong, fishShape } from './art-fish.js';
 import { plantShape, rockShape } from './art-plants.js';
 import { trophyShape } from './art-trophies.js';
@@ -45,7 +46,9 @@ function picture(shape, { unknown = false, w = 96, h = 72 } = {}) {
   return el;
 }
 // Large fish shrink a little so they fit.
-const portrait = (kind, look = 0, wide = 92, high = 70, state = 0) => { const draw = L => fishShape(kind, L, 0, R.tank.color, look, state), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
+const portrait = (kind, look = 0, wide = 92, high = 70, state = 0, age = 1) => { const draw = L => fishShape(kind, L, 0, R.tank.color, look, state, age), long = fishLong(kind), s = draw(long), k = Math.min(1, wide / s.w, high / s.h); return k === 1 ? s : draw(long * k * .97); };
+// A fish as it looks today: a baby, a young one with short fins, or grown.
+const today = (i, wide, high, state = 0) => part(i) < BABY ? young(i.kind, i.special) : portrait(i.kind, i.special, wide, high, state, ageOf(part(i), BABY));
 const young = (kind, look = 0) => fishShape(kind, fishLong(kind) * .5, 0, R.tank.color, look, 3);
 const drawn = (group, kind, o) => (group === 'plant' ? plantShape : rockShape)(kind, { ...o, color: R.tank.color });
 // The largest size that fits the space, so its pixels stay whole.
@@ -324,7 +327,7 @@ export function setupAquarium() {
       const sort = button(() => { order = (order + 1) % SORTS.length; render(); top.querySelector('.sort').focus({ preventScroll: true }); }, 'flat sort', `Sorted by ${SORTS[order]}`), feel = i => R.happy(i) ? 'Happy' : FISH[i.kind].group === 1 ? 'Wants to be alone' : `Wants ${FISH[i.kind].group - R.company(i)} more`;
       if (order) { // one tile for every animal
         const fish = all.sort((a, b) => order === 1 ? a.born - b.born : order === 2 ? R.happy(a) - R.happy(b) || a.trust - b.trust : rank(b) - rank(a));
-        const [some_, turn_] = pages('mine', fish, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(i => { const b = button(() => choose(i, true), '', picture(portrait(i.kind, i.special)), make('span', `${i.called || named(i)} ${i.sex ? '♀' : '♂'}`), small(order === 1 ? `${years(i)} old` : order === 2 ? feel(i) : i.carry ? 'Expecting' : F.eggsOf(i) ? 'Has eggs' : F.ready(i) ? 'Ready to breed' : F.wayOf(i.kind) ? i.rest > Date.now() ? 'Resting' : 'Not ready yet' : 'Does not breed')); b.dataset.kind = i.kind; return b; }), colsTray())];
+        const [some_, turn_] = pages('mine', fish, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(i => { const b = button(() => choose(i, true), '', picture(today(i)), make('span', `${i.called || named(i)} ${i.sex ? '♀' : '♂'}`), small(order === 1 ? `${years(i)} old` : order === 2 ? feel(i) : i.carry ? 'Expecting' : F.eggsOf(i) ? 'Has eggs' : F.ready(i) ? 'Ready to breed' : F.wayOf(i.kind) ? i.rest > Date.now() ? 'Resting' : 'Not ready yet' : 'Does not breed')); b.dataset.kind = i.kind; return b; }), colsTray())];
       }
       const kinds = [...new Set(all.map(i => i.kind))], some = kinds.map(k => all.filter(i => i.kind === k));
       const [some_, turn_] = pages('mine', some, perTray(), render); return [[head, sort, ...turn_], paged(some_.map(same => {
@@ -601,7 +604,7 @@ export function setupAquarium() {
       name.value = i.called ?? ''; name.placeholder = 'Give it a name'; name.maxLength = 16; name.setAttribute('aria-label', 'Its name'); name.onchange = () => { i.called = name.value.trim(); if (!i.called) delete i.called; R.save(); }; name.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') name.blur(); };
       const doing = make('p'); doing.id = 'aqua-doing';
       text.append(doing, make('p', `${needs(i)}.`), make('p', `${R.age(i) * 365 < 1 ? 'New today' : `${years(i)} old`}, ${grown ? R.old(i) ? 'an old fish' : 'grown' : `${Math.floor(part(i) * 100)}% grown`}. Makes about ${plural(Math.round(R.makes(i) * 24), 'bubble')} a day.`, 'soft'), make('p', fav.length ? `Loves the ${listed([...new Set(fav.map(o => plain(spec(o).name)))])} here.` : `Would love ${listed(s.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name)))}.`, 'soft'));
-      one.append(picture(part(i) < BABY ? young(i.kind, i.special) : portrait(i.kind, i.special, 120, 90, i.carry ? 1 : 0), { w: 120, h: 92 }), text, family(i));
+      one.append(picture(today(i, 120, 90, i.carry ? 1 : 0), { w: 120, h: 92 }), text, family(i));
       acts.append(tool_('next', 'Next animal', () => { const looks = new Set(), stops = here().filter(o => o.group === 'fish' && !looks.has(named(o)) && looks.add(named(o))); choose(stops[(stops.findIndex(o => named(o) === named(i)) + 1) % stops.length], true); tray.querySelector('.acts').children[0].focus({ preventScroll: true }); }, 'Next'), tool_('book', 'Facts', () => read(i.kind), 'Facts')); const zoom = tool_('grow', T().zoom ? 'Show the whole tank' : 'Move in on it', () => { T().zoom = !T().zoom; R.save(); const at = [...acts.children].indexOf(zoom); render(); tray.querySelector('.acts').children[at]?.focus({ preventScroll: true }); run(); }, 'Zoom'); zoom.setAttribute('aria-pressed', T().zoom); acts.append(zoom);
       if (TEST) acts.append(tool_('mood', `Personality: ${TRAITS[i.trait][0]}. Try the next one`, change(o => { o.trait = (o.trait + 1) % TRAITS.length; scene.fishAt(o).gx = 0; }), 'Mood'));
       if (R.opened() > 1) acts.append(tool_('move', 'Move to another tank', () => { moving = i; go('shelf'); }, 'Move'));
@@ -782,7 +785,7 @@ export function setupAquarium() {
   function kindPage() {
     const f = FISH[kind], known = T().book[kind] ?? 0, box = make('div', '', 'kind'), looks = make('div', '', 'fish-looks'), list = make('dl'), add = (term, text) => { const d = make('div'); d.append(make('dt', term), make('dd', text)); list.append(d); };
     for (let n = 0; n <= R.looksOf(kind); n++) { const has = known & 2 ** n, fig = make('figure'); fig.append(picture(portrait(kind, n, 140, 104), { unknown: !has, w: 144, h: 108 }), make('figcaption', has ? n ? R.nameOf(kind, n) : f.name : 'Not found yet')); looks.append(fig); }
-    if (known) { const fig = make('figure'); fig.append(picture(young(kind), { w: 144, h: 108 }), make('figcaption', 'As a baby')); looks.append(fig); }
+    if (known) { const fig = make('figure'); fig.append(picture(young(kind), { w: 144, h: 108 }), make('figcaption', 'As a baby')); looks.append(fig); if (FISH[kind].family !== 'shrimp') { const mid = make('figure'); mid.append(picture(portrait(kind, 0, 140, 104, 0, .25), { w: 144, h: 108 }), make('figcaption', 'Growing up')); looks.append(mid); } }
     if (known) {
       const fav = Object.entries(FOODS).filter(([k]) => R.loves(kind, k)).map(([, v], k) => k ? v.name.toLowerCase() : v.name);
       add('Species', f.species); add('Comes from', f.from); add('Size', f.size); add('Lives', `${f.life[0]} to ${f.life[1]} years, in real time here too`); add('Personality', f.nature); add('With others', f.others); add('Favorite things', upper(listed(f.loves.map(n => plain((R.PLANTS[n] ?? R.DECOR[n]).name))))); if (fav.length) add('Favorite food', listed(fav)); add('Good to know', f.fact); add('Family', F.wayOf(kind) ? `${{ pregnant: 'The mother gives birth to live young.', 'carrying eggs': 'The mother carries the eggs under her tail.', 'keeping eggs in her mouth': 'The mother keeps the eggs in her mouth until they can swim.' }[F.WAY_WORDS(kind).carry] ?? { dad: 'The father guards the eggs.', both: 'Both parents guard the eggs.' }[F.WAY_WORDS(kind).guard] ?? 'The eggs are left alone, so others may eat them.'} Needs: ${plain(F.WAY_WORDS(kind).need)}.${T().kin[kind] ? ' You have bred it.' : ''}` : F.WHY_NOT[kind]);

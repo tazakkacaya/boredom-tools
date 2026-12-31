@@ -111,6 +111,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - `tank-family.js` holds breeding and baby plants. A pair starts by itself when its checklist is met (owner). Live young and carried eggs take 3 days, laid eggs 1 to 2, then the parents rest a week. Other fish may eat eggs, never babies. Breeding waits when a tank is full, and each tank can switch it off.
 - Eggs know what they lie on by number, so a piece with eggs cannot be put away or moved to another tank.
 - Babies have their own drawings in `art-babies.js`, made from what real fry look like, with sources in the file (owner). The look lasts until an animal is half grown (`BABY`).
+- From half grown to grown a fish goes through four young looks (`art-young.js`, owner): short fins that lengthen, a slimmer body, and color that comes in with the fins last. Nothing jumps from fry to finished adult. The fish card, the list and the book show the same look as the tank.
 - Plants are one stored picture that the scene shifts row by row (`swayOf`), so they move in every frame without extra memory.
 - Kissing gouramis lock lips face to face and push. It is a contest, so never show hearts for it.
 - Fish swing their tail sideways, seen as shorter and longer (`swimSide`), and never up and down (owner).

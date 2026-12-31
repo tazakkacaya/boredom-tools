@@ -1,6 +1,7 @@
 // The larger fish: goldfish, loaches, plecos and cichlids. art-fish.js lists them with the others.
 // They have their own drawing engine, because their fins are too different: every fin is a sheet of rays from a root line to an edge line.
-import { base, plainOver, recolor, swimSide, tube, E, FREE, N, PI, abs, ceil, clamp, cos, crisp, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
+import { COLOR, base, plainOver, recolor, swimSide, tube, E, FREE, N, PI, abs, ceil, clamp, cos, crisp, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
+import { longer } from './art-young.js';
 
 const ink = name => E(1, name), pale = name => E(2, name);
 // Soft random blotches from 0 to 1, one lump per unit.
@@ -29,7 +30,11 @@ const outline = pts => {
 // side: the flapping fin { u, v, len, wide, turn }. mark(p): body color, where p.v is -1 at the back and 1 at the belly. paint(p): fin color, p.q is 0 at the root and 1 at the edge.
 // state 1: a mouthful of eggs under the chin. state 4: a betta that spreads its fins and gill covers. state 5: fins spread, gill covers closed.
 const spread = f => ({ ...f, edge: f.edge.map(([u, h]) => [f.a > .8 ? u + .09 : u, h * (f.a > .8 ? 1.05 : 1.2)]) });
-function draw(s, L, frame, color, state) {
+// Young: a black fish is still grey, every fin is shorter, the body slimmer, the eye bigger, and the hood of an oranda is only starting.
+const younger = (s, y) => { const f = y.fins, slim = o => o.map(([u, h]) => [u, h * y.slim]), soot = s.beard && y.age < .5 ? f => f && (p => { const c = f(p); return base(hue(c)) === COLOR.coal ? recolor(c, COLOR.slate) : c; }) : f => f, short = q => ({ ...q, edge: q.edge.map(([u, h]) => [u < q.b ? q.b + (u - q.b) * f : u, h * f]) });
+  return { ...s, mark: soot(s.mark), paint: soot(s.paint), up: slim(s.up), down: slim(s.down), tail: s.tail.map(([x, h]) => [x * f, h * lerp(f, 1, .15)]), far: s.far?.map(([x, h]) => [x * f, h * lerp(f, 1, .15)]), top: s.top?.map(short), back: s.back?.map(short), low: s.low?.map(short), eye: { ...s.eye, r: s.eye.r * y.eye }, cap: s.cap && y.age ? s.cap.map(([u, h, r, n]) => [u, h * lerp(.82, 1, y.age), r * lerp(.45, 1, y.age), n]) : undefined }; };
+function draw(s, L, frame, color, state, y) {
+  if (y) { L *= longer(y, s.body); s = younger(s, y); }
   if (state > 3) s = { ...s, flow: s.flow * .5, tail: s.tail.map(([x, h]) => [x * .97, h * 1.17]), top: s.top.map(spread), low: s.low.map(spread) };
   const body = L * s.body, up0 = outline(s.up), flat0 = outline(s.down), down0 = state === 1 ? u => flat0(u) + .05 * Math.exp(-(((u - .86) / .07) ** 2)) : flat0, up = u => up0(u) * L, down = u => down0(u) * L, phase = frame * PI / 4;
   const swing = s.bend ?? .05, waves = s.speed ?? 3, stiff = s.stiff ?? 1.8, reach = x => { const k = max(0, (body - x) / L); return L * swing * (s.eel ? (.35 + .65 * k) * .35 : k ** stiff * .16); }, bend = x => sin(phase + max(0, (body - x) / L) * waves) * reach(x);
@@ -284,7 +289,7 @@ const streaks = (p, n, wide) => abs(p.i * n % 1 - .5) < wide * (1.15 - p.q); // 
 
 const FISH = { betta, goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
 export const BIG_BODIES = {};
-export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state) => draw(variety ? { ...s, ...variety } : s, L, frame, color, state) }]));
+export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state, y) => draw(variety ? { ...s, ...variety } : s, L, frame, color, state, y) }]));
 // Real varieties. Each one replaces some parts of the usual form.
 export const BIG_VARIETY = {
   betta: [
