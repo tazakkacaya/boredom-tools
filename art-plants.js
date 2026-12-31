@@ -1,5 +1,5 @@
 // Plants, wood and stones for the aquarium.
-import { COLOR, E, FREE, PI, abs, atan2, both, ceil, clamp, cos, curve, darker, each, finish, floor, grid, hypot, lerp, line, max, min, mix, once, profile, put, round, sin, tone } from './art-core.js';
+import { COLOR, crisp, E, FREE, PI, abs, atan2, both, ceil, clamp, cos, curve, darker, each, finish, floor, grid, hypot, lerp, line, max, min, mix, once, profile, put, round, sin, tone } from './art-core.js';
 
 /* ---------- plants ---------- */
 // Every plant and piece of decor comes in SHAPES arrangements and in the sizes of SCALES.
@@ -334,7 +334,7 @@ export function rockShape(kind, { shape = 0, size = 2, moss = 0, color = false }
 /* ---------- the far background ---------- */
 // Soft shapes behind everything else: high at the sides, open in the middle, and almost the color of the water.
 export const BACKDROPS = { none: 'Open water', haze: 'Distant plants', cliff: 'Stone wall', roots: 'Root forest', bamboo: 'Bamboo grove', valley: 'Mountain valley', film: 'Dark film' };
-const RAMP = { plants: ['haze', 'mist', 'dusk'], valley: ['w5', 'mist', 'w5-'], cliff: ['w5', 'w5-', 'w5-'], film: ['w5', 'w5-', 'w5-'] };
+const RAMP = { plants: ['haze', 'mist', 'dusk'], valley: ['w5', 'mist', 'w5-'], cliff: ['w4w5', 'w5', 'w5-'], film: ['w4w5', 'w5', 'w5-'] };
 // The result covers w x h pixels. 0 leaves the water visible; the other values match finish().
 export function backdropShape(kind, w, h, color = false) {
   w = max(1, round(w)); h = max(1, round(h));
@@ -390,8 +390,8 @@ export function backdropShape(kind, w, h, color = false) {
         }
       }
     }
-    const ramp = (RAMP[kind] ?? RAMP.plants).map(n => 7 + COLOR[n]);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = f[y * w + x]; if (v <= 0) continue; if (!color) d[y * w + x] = tone(x, y, min(.3, v * .33)) === 1 ? 1 : 0; else { const s = min(2.99, v * 3), i = floor(s), up = tone(x, y, s - i) === 1; d[y * w + x] = up ? ramp[i] : i ? ramp[i - 1] : 0; } }
+    const keys = RAMP[kind] ?? RAMP.plants, ramp = keys.flatMap((n, i) => i < 2 && COLOR[n + keys[i + 1]] ? [7 + COLOR[n], 7 + COLOR[n + keys[i + 1]]] : [7 + COLOR[n]]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = f[y * w + x]; if (v <= 0) continue; if (!color) d[y * w + x] = tone(x, y, min(.3, v * .33)) === 1 ? 1 : 0; else { const s = min(ramp.length - .01, v * ramp.length), i = floor(s), up = tone(x, y, crisp(s - i)) === 1; d[y * w + x] = up ? ramp[i] : i ? ramp[i - 1] : 0; } }
     return { w, h, d };
   });
 }

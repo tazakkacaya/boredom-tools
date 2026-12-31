@@ -9,11 +9,18 @@ export const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => max(a, mi
 /* ---------- colors ---------- */
 // Pictures hold two versions at once: ink or paper for black and white, and a pastel for color.
 // A cell is the black and white value (1 ink, 2 paper, 5 a thin ink line) plus eight times the color number. FREE cells get no outline.
-const BASE = { edge: '#7a708f', coal: '#5d5872', white: '#fffdf8', cream: '#fbeecb', silver: '#dfe6ee', pink: '#f9c3d0', rose: '#f08fa6', red: '#ec7f86', peach: '#fbbd98', orange: '#f7a072', yellow: '#fbe08f', mint: '#bfe8c8', green: '#8fcfa5', leaf: '#6fb58c', aqua: '#a5e0e2', blue: '#8fb9f0', deep: '#7593dc', lilac: '#d3c2f2', violet: '#ab97e0', tan: '#e6cba6', brown: '#c09d7d', bark: '#94755f', grey: '#b9bccb', stone: '#d3d4e0', shade: '#a6a7bd', slate: '#8c93ab', sand: '#f8e8cc', dune: '#ecd3ae', w1: '#e6f6f9', w2: '#d5eff4', w3: '#c3e6ef', w4: '#b0dbea', w5: '#9dcfe4', haze: '#a9d6d2', mist: '#8fc4c4', dusk: '#78aeb6', gold: '#f0b950', olive: '#a9b07a', plum: '#8a5f86', wine: '#c25b74', t1: '#f1dcb0', t2: '#e5c691', t3: '#d5ab74', t4: '#c0905c', t5: '#a87749' };
+const BASE = { edge: '#7a708f', coal: '#5d5872', white: '#fffdf8', cream: '#fbeecb', silver: '#dfe6ee', pink: '#f9c3d0', rose: '#f08fa6', red: '#ec7f86', peach: '#fbbd98', orange: '#f7a072', yellow: '#fbe08f', mint: '#bfe8c8', green: '#8fcfa5', leaf: '#6fb58c', aqua: '#a5e0e2', blue: '#8fb9f0', deep: '#7593dc', lilac: '#d3c2f2', violet: '#ab97e0', tan: '#e6cba6', brown: '#c09d7d', bark: '#94755f', grey: '#b9bccb', stone: '#d3d4e0', shade: '#a6a7bd', slate: '#8c93ab', sand: '#f8e8cc', dune: '#ecd3ae', w1: '#e8f8fa', w2: '#d0eef3', w3: '#b5e0ea', w4: '#97cfdf', w5: '#79bbd0', haze: '#a6d6d6', mist: '#83bfc6', dusk: '#62a3b1', gold: '#f0b950', olive: '#a9b07a', plum: '#8a5f86', wine: '#c25b74', t1: '#f1dcb0', t2: '#e5c691', t3: '#d5ab74', t4: '#c0905c', t5: '#a87749',
+  // Halfway steps for water and backdrops, so that one color runs into the next without a rough pattern of dots.
+  w1w2: '#dcf3f7', w2w3: '#c3e7ef', w3w4: '#a6d8e5', w4w5: '#88c5d8', t1t2: '#ebd1a1', t2t3: '#ddb983', t3t4: '#cb9e68', t4t5: '#b48453', hazemist: '#95cbce', mistdusk: '#73b1bc' };
 export const names = Object.keys(BASE), N = names.length, FREE = 4096;
 const toward = (hex, to, k) => `#${[1, 3, 5].map((i, n) => round(lerp(parseInt(hex.slice(i, i + 2), 16), to[n], k)).toString(16).padStart(2, '0')).join('')}`;
-// Every color comes with a darker and a lighter step, for shading and soft outlines.
-export const PASTELS = { ...BASE, ...Object.fromEntries(names.map(n => [`${n}-`, toward(BASE[n], [78, 66, 118], .3)])), ...Object.fromEntries(names.map(n => [`${n}+`, toward(BASE[n], [255, 255, 250], .5)])) };
+// Shade is cool: it loses red first and blue last, as under water. k: how deep, from 0 to 1. keep: how much of its own color stays strong.
+export const cool = ([r, g, b], k, keep = 1) => { const v = [r * (1 - k), g * (1 - k * .88), b * (1 - k * .6)], m = v[0] * .3 + v[1] * .59 + v[2] * .11; return v.map(q => clamp(m + (q - m) * keep, 0, 255)); };
+const hex6 = v => `#${v.map(q => round(q).toString(16).padStart(2, '0')).join('')}`, parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+// Outlines are a deep version of the color they surround: crimson on red, burnt orange on orange, dark teal on green, blue gray on silver.
+const rimOf = hex => { const v = parts(hex), m = max(...v), n = min(...v), pale = (m - n) / m < .2; return hex6(pale ? cool(v, .47, 1.15) : cool(v.map(q => q * .72), .16, 1.35)); };
+// Every color comes with a darker and a lighter step for shading, and a deep one for outlines (_).
+export const PASTELS = { ...BASE, ...Object.fromEntries(names.map(n => [`${n}-`, hex6(cool(parts(BASE[n]), .3, 1.15))])), ...Object.fromEntries(names.map(n => [`${n}+`, toward(BASE[n], [255, 249, 226], .5)])), ...Object.fromEntries(names.map(n => [`${n}_`, rimOf(BASE[n])])) };
 export const COLOR = Object.fromEntries(Object.keys(PASTELS).map((name, i) => [name, i + 1]));
 export const E = (v, color) => v | COLOR[color] << 3;
 export const hue = cell => (cell & 4095) >> 3, base = i => (i - 1) % N + 1;
@@ -21,6 +28,9 @@ export const recolor = (cell, i) => cell & 7 | cell & FREE | i << 3;
 export const darker = cell => recolor(cell, hue(cell) > 2 * N ? base(hue(cell)) : base(hue(cell)) + N), lighter = cell => recolor(cell, hue(cell) > N && hue(cell) <= 2 * N ? base(hue(cell)) : base(hue(cell)) + 2 * N);
 // Dotted from color a to color b, with its own black and white value.
 export const both = (x, y, dark, a, b, mixed = dark) => E(tone(x, y, dark), tone(x, y, mixed) === 1 ? b : a);
+
+// Dots only where two steps meet. The rest of each step stays plain, which keeps large areas calm.
+export const crisp = f => clamp((f - .24) / .52, 0, 1);
 
 export const grid = (w, h) => ({ w: max(1, round(w)), h: max(1, round(h)), d: new Uint16Array(max(1, round(w)) * max(1, round(h))) });
 export const put = (g, x, y, v) => { x = round(x); y = round(y); if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.d[y * g.w + x] = v; };
@@ -39,15 +49,23 @@ export const path = (g, pts, v) => { for (let i = 1; i < pts.length; i++) line(g
 // Reads a height from [position, height] pairs with soft steps between them.
 export const profile = pts => u => { if (u <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) { const t = (u - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]); return i === pts.length - 1 ? pts[i][1] + (pts[i - 1][1] - pts[i][1]) * (1 - t * t) ** .5 : lerp(pts[i - 1][1], pts[i][1], t * t * (3 - 2 * t)); } return 0; };
 
+const PLAIN = new Set([COLOR.coal, COLOR.edge, COLOR.white]);
 // Picks one version and adds an outline in a darker step of the color beside it. The result holds 0 empty, 1 ink, 2 paper, 3 halo, or 8 and up for colors.
 // The halo is a paper ring that keeps black and white shapes readable on dotted water.
 export function finish(g, color, solid = true) {
   const w = g.w + 4, h = g.h + 4, d = new Uint8Array(w * h), at = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h ? g.d[y * g.w + x] : 0;
   const ringed = v => color ? v && !(v & FREE) && (solid ? (v & 7) !== 5 : (v & 7) === 2) : (v & 7) === 2;
+  // One row of light along upper edges and one of shade along the underside, where a shape is thick enough to have both. Eyes and markings keep their color.
+  const lit = (v, x, y) => {
+    if (v & FREE || (v & 7) === 5 || PLAIN.has(base(hue(v)))) return v; const up = at(x, y - 1), low = at(x, y + 1);
+    if (!up && low && at(x, y + 2) && at(x, y + 3) && hue(v) <= N) return lighter(v);
+    return !low && up && at(x, y - 2) && at(x, y - 3) && at(x, y - 5) && hue(v) <= N ? darker(v) : v;
+  };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const a = x - 2, b = y - 2, v = at(a, b);
-    if (v) d[y * w + x] = color ? 7 + (hue(v) || COLOR.coal) : (v & 7) === 5 ? 1 : v & 7;
-    else { const n = [at(a, b + 1), at(a, b - 1), at(a - 1, b), at(a + 1, b)].find(ringed); if (n) d[y * w + x] = color ? 7 + hue(darker(n)) : 1; }
+    if (v) d[y * w + x] = color ? 7 + (hue(lit(v, a, b)) || COLOR.coal) : (v & 7) === 5 ? 1 : v & 7;
+    // Light comes from above, so the outline on top is lighter than the one at the sides and below.
+    else { const n = [at(a, b + 1), at(a, b - 1), at(a - 1, b), at(a + 1, b)].find(ringed); if (n) d[y * w + x] = color ? 7 + base(hue(n)) + (n === at(a, b + 1) ? 1 : 3) * N : 1; }
   }
   if (!color) {
     const was = d.slice(), o = (x, y) => x >= 0 && y >= 0 && x < w && y < h && was[y * w + x];
