@@ -142,7 +142,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Playtest is a separate free shelf with seven finished tanks. Private previews always open in it; `?playtest` does the same on the live site, and `?normal` turns it off on a preview.
 - Tanks are saved in this browser only. `read()` in `tank-rules.js` also loads every older format. `tools.boredoms.id/#tank` opens it directly.
 
-- Females of 21 kinds have their own picture (`HER` in `art-fish.js`, `BIG_HER` in `art-fish-big.js`, sources beside them). `sex` 1 is a female. Kinds whose sexes look alike stay the same. The book shows both.
+- Females of 22 kinds have their own picture (`HER` in `art-fish.js`, `BIG_HER` in `art-fish-big.js`, sources beside them). `sex` 1 is a female. Kinds whose sexes look alike stay the same. The book shows both.
 - Oxygen: beads grow at fixed points on the leaves and let go one by one, and some plants send up a string of tiny bubbles from one tip (`breathe`). It is only a picture; what plants earn is `air` in `tank-rules.js`.
 - Insects (`art-wings.js`, `wings`) visit every 4 to 12 minutes, one at a time: dragonfly, damselfly and butterflies by day, a moth at night. They rest on floating plants or at the edge of the water, 40 seconds to 2 minutes. The first tap tells about them, the second sends them off. The air above the water is 24 dots high, so nothing there may be taller.
 
