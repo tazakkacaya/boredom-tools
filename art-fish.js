@@ -342,8 +342,8 @@ function shrimp(s, L, frame, color, variety, state) {
 // Cherry and Amano shrimp have a shell you can look through (owner), unlike the solid colors of a crystal shrimp. Photographs: commons.wikimedia.org, categories Caridina multidentata and Neocaridina davidi.
 // How solid each color of the picture is, from 0 to 1: the pale parts of the shell let the most through, marks and outlines less, eyes and eggs nothing.
 const SEEN = {
-  cherry: { rest: .5, red: .72, coal: 1, gold: .95, 'yellow+': .7 },
-  amano: { rest: .46, silver: .44, white: .56, tan: .62, bark: .85, stone: .7, grey: .7, coal: 1, gold: .95, 'yellow+': .95 },
+  cherry: { rest: .6, red: .82, coal: 1, gold: 1, 'yellow+': .8 },
+  amano: { rest: .61, silver: .59, white: .71, tan: .77, bark: 1, stone: .85, grey: .85, coal: 1, gold: 1, 'yellow+': 1 },
 };
 const glass = Object.fromEntries(Object.entries(SEEN).map(([kind, how]) => { const all = new Float32Array(256).fill(1); for (const [name, i] of Object.entries(COLOR)) { const plain = name.replace(/[-+_]$/, ''), k = how[name] ?? how[plain] ?? how.rest; all[i + 7] = k === 1 ? 1 : min(1, k + ({ '-': .1, '+': .04, _: .24 }[name.slice(plain.length)] ?? 0)); } return [kind, all]; }));
 export const glassOf = kind => glass[kind] ?? null;
