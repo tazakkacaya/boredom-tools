@@ -1196,6 +1196,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       stamp(s, f.x - s.w / 2, y, { flip, night, mask, roof: f.leap || f.dry ? 0 : Math.max(0, TOP + Math.round(dip) - 2) });
       if (color && !mask && (NEON.has(i.kind) || GLINT.has(i.kind)) && !(i.sex && DULL.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
     };
+    // Food that is grazed on, such as cucumber, lies in front of plants and decor so it stays in sight, but behind the animals that eat it (owner). Small bits float in front.
+    const meal = big => { for (const f of flakes) if (!!FOODS[f.food].bites === big) crumb(f, t, (x, y, name) => dot(Math.round(f.x) + x, Math.round(f.y) + y, color ? c[name] : name === 'white' || name === 'cream' || name === 'mint+' ? clear : mark)); };
     const things = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y), moving = still ? here().filter(i => i.group === 'fish') : swimmers();
     if (color) { // shadows first, so everything else lies on top of them
       for (const i of things) { const b = box(i), [l, , w] = tight(shapeOf(i)), rx = (w - l) / 2 + 3, x = b.x + (l + w) / 2; if (FLOATS.has(i.kind)) shadow(x, foot(x, 7), rx, 6, .4); else { shadow(x + rx * .16, b.y + b.h - 3, rx * 1.14, Math.max(3, Math.min(10, rx * .2)), 1, 1); shadow(x + rx * .05, b.y + b.h - 3, rx * .96, Math.max(2, Math.min(5, rx * .1)), 1.4, 1); touch(shapeOf(i), b.x, b.y); } }
@@ -1205,13 +1207,15 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     moving.filter(i => fishAt(i).behind && !lodged(i)).forEach(i => show(i));
     const mine = tank.eggs.filter(e => e.tank === tank.at), front = e => { const o = things.find(i => i.id === e.on); return o && o.y >= 6; };
     things.filter(i => i.y < 6).forEach(set_); rafts(); specks(); mine.filter(e => !front(e)).forEach(eggs);
-    moving.filter(i => !fishAt(i).on && !fishAt(i).behind && !lodged(i)).forEach(i => show(i));
+    const slabs = still ? [] : flakes.filter(f => FOODS[f.food].bites), eats = i => slabs.length && slabs.some(o => { const f = fishAt(i), s = shapeOf(i); return Math.abs(o.x - f.x) < s.w / 2 + 20 && Math.abs(o.y - f.y) < s.h / 2 + 10; });
+    const free = moving.filter(i => !fishAt(i).on && !fishAt(i).behind && !lodged(i)), eaters = free.filter(i => !fishAt(i).flat && eats(i)); free.filter(i => !eaters.includes(i)).forEach(i => show(i));
     things.filter(i => i.y >= 6).forEach(set_); mine.filter(front).forEach(eggs);
+    if (!still) meal(true); eaters.forEach(i => show(i));
     moving.filter(i => fishAt(i).on && !lodged(i)).forEach(i => show(i));
     if (still) return light;
     for (const l of leaving) show(l.i, l.f);
     if (state.ghost) stamp(state.ghost.shape, state.ghost.x, state.ghost.y, { night, thin: true });
-    for (const f of flakes) crumb(f, t, (x, y, name) => dot(Math.round(f.x) + x, Math.round(f.y) + y, color ? c[name] : name === 'white' || name === 'cream' || name === 'mint+' ? clear : mark));
+    meal(false);
     sign = 8; for (const b of bubbles) {
       const x = Math.round(b.x), y = Math.round(b.y), r = b.r;
       for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) { const d = Math.hypot(j, k); if (d > r + .2) continue; if (color) { if (d > r - .8) dot(x + k, y + j, c.white); } else dot(x + k, y + j, d > r - .8 ? mark : clear); }
@@ -1277,15 +1281,15 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     }
     if (glooms.size > 8) glooms.clear(); glooms.set(key, map); return map;
   }
-  // What clings to the back wall is as far away as the plants on the backdrop, so it loses its detail like they do (owner): its pattern melts into a few flat tones, its edge is soft, and the water in front of it takes part of its color.
+  // What clings to the back wall is as far away as the plants on the backdrop, so it is a little softer than the rest (owner): half its own dots, half their blur, and the water in front of it takes a bit of its color.
   // 128 without 64 marks such a dot, and behind holds what was there before. Whatever is drawn over it later clears the mark.
   const behind = new Map();
   function hazy(out, p) {
-    if (!behind.size) return; const far_ = k => (veil[k] & 192) === 128, done = []; const wide = behind.size > 4500 ? 2 : 1; // small ones lose less, or nobody could tell them apart
+    if (!behind.size) return; const far_ = k => (veil[k] & 192) === 128, done = []; const wide = 1; // only a touch of blur: the pattern must stay readable (owner)
     for (const [k, was] of behind) {
       if (!far_(k)) continue; let r_ = 0, g_ = 0, b = 0, n = 0, all = 0; for (let y = -wide; y <= wide; y++) for (let x = -wide; x <= wide; x++) { const q = k + y * W + x; if (q < 0 || q >= out.length) continue; all++; if (!far_(q)) continue; const v = out[q]; r_ += v & 255; g_ += v >> 8 & 255; b += v >> 16 & 255; n++; }
-      const old = was >> 8, water_ = p[((old & 32 ? 8 : old & 7) + (old & 8 ? 18 : 9)) * 256 + (was & 255)], part_ = n / all, mist = .3 + (1 - part_) * .55, to = [water_ & 255, water_ >> 8 & 255, water_ >> 16 & 255];
-      done.push(k, ...[r_, g_, b].map((v, i) => { const q = v / n; return Math.round((q + (to[i] - q) * mist) / 9) * 9; }));
+      const old = was >> 8, water_ = p[((old & 32 ? 8 : old & 7) + (old & 8 ? 18 : 9)) * 256 + (was & 255)], part_ = n / all, mist = .2 + (1 - part_) * .3, own = out[k], to = [water_ & 255, water_ >> 8 & 255, water_ >> 16 & 255];
+      done.push(k, ...[r_, g_, b].map((v, i) => { const q = v / n * .45 + (own >> i * 8 & 255) * .55; return Math.round(q + (to[i] - q) * mist); }));
     }
     for (let i = 0; i < done.length; i += 4) out[done[i]] = (255 << 24 | Math.min(255, done[i + 3]) << 16 | Math.min(255, done[i + 2]) << 8 | Math.min(255, done[i + 1])) >>> 0;
   }
