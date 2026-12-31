@@ -1195,7 +1195,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     gleams = []; halo = new Map(); behind.clear(); through.clear();
     const light = lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
     const look = tank.looks[tank.at], tea = look.theme === 'black', line = color ? c.white : night ? 2 : 1, back = color ? tea ? c.t2 : night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
-    const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool[0]); veil.set(pool[1]);
+    const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool[0]); veil.set(pool[1]); bare = pool;
     const surface = TOP + Math.round(dip);
     if (dip > 0) for (let y = TOP; y < surface; y++) sheet.copyWithin(y * W, W * 2, W * 3);
     if (q.w >= 50) { const thick = Math.min(.42, (q.w - 40) / 140); for (let y = surface; y < SAND; y++) for (let x = 0; x < W; x++) if (tone(x + 1, y + 2, thick) === 1) sheet[y * W + x] = color ? c['olive+'] : ink; }
@@ -1350,10 +1350,11 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     const q = cam.z; cam.x = Math.max(-l / q, Math.min(W - r_ / q, cam.cx - (l + r_) / 2 / q)); cam.y = Math.max(0, Math.min(H - H / q, cam.cy - H / 2 / q)); if (q === 1) cam.x = cam.y = 0;
   }
   /* ----- the cinema ----- */
-  // A director picks what to show (owner): the whole tank, one animal, a school, a slow glide past the plants, or something that is going on. Rare things, such as courting or a display, cut in.
-  // Scenes change through a short dark moment, because one picture sliding into another at this pixel size only flickers. steady: the camera stands still during a scene, for people who asked for less motion.
-  // out: the size of the picture. A close scene fills the screen in any shape, only the whole tank gets dark bars.
-  let reel = null, out = { w: W, h: H }; const BAR = 0xff1c1814, DARK = [.4, .75, 1, 1, .7, .35];
+  // A director picks what to show (owner): one animal, a school, a slow glide past the plants, or something that is going on. Rare things, such as courting or a display, cut in.
+  // steady: the camera stands still during a scene, for people who asked for less motion.
+  // One zoom for the whole film, so the pixels never change size, and no view of the whole tank with bars around it (owner). The camera is on a tripod: it stands still and only turns when its subject is about to swim off.
+  // out: the size of the picture. It fills the screen in any shape.
+  let reel = null, out = { w: W, h: H }; const BAR = 0xff1c1814;
   function going() {
     const all = [], put_ = (what, rank, i, o) => all.push({ what, rank, ids: o && o.group === 'fish' && here().includes(o) ? [i.id, o.id] : [i.id], key: `${what}/${i.kind}` });
     for (const i of swimmers()) {
@@ -1364,20 +1365,23 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     }
     return all;
   }
+  const keep_ = () => { reel.old = screen.slice(); reel.mix = 7; };
   function cutTo() {
+    if (reel.shot) keep_(); reel.skip = false;
     const old = ago => Math.min(1, ago / 1400), since = key => t - (reel.seen.get(key) ?? -9999), all = going().map(q => [q, q.rank ** 1.6 * old(since(q.key)) ** 2 * old(since(q.what) * 2) / (q.rank < 3 ? 3 : 1)]), solo = swimmers().filter(i => !fishAt(i).cave?.at && !baby(i)), i = solo[Math.floor(Math.random() * solo.length)], pack = solo.filter(o => wayOf(o) === 'school' && solo.filter(q => q.kind === o.kind).length > 3), one = pack[Math.floor(Math.random() * pack.length)];
     if (i) all.push([{ what: 'one', rank: 1, ids: [i.id], key: `one/${i.kind}` }, 5 * old(since(`one/${i.kind}`)) + .5]); if (one) all.push([{ what: 'school', rank: 1, ids: [one.id], key: `school/${one.kind}` }, 6 * old(since(`school/${one.kind}`)) + .3]);
-    all.push([{ what: 'wide', rank: 1, ids: [], key: 'wide' }, !solo.length || reel.close > 4 ? 1e6 : reel.close > 1 ? 4 : 0]); if (!reel.steady && solo.length) all.push([{ what: 'glide', rank: 1, ids: [], key: 'glide' }, reel.close > 0 ? 3 * old(since('glide')) : 0]);
+    all.push([{ what: 'glide', rank: 1, ids: [], key: 'glide' }, !solo.length || reel.close > 4 ? 1e6 : reel.close > 1 ? 8 : 0]);
+    // Every kind gets its turn: the many corys of a tank count as one, and a family that was just on waits.
+    const kin_ = q => q.ids.length ? FISH[here().find(i => i.id === q.ids[0])?.kind]?.family ?? '' : '', many = {}; for (const [q] of all) many[q.key] = (many[q.key] ?? 0) + 1; for (const o of all) { o[1] /= many[o[0].key]; if (o[0].ids.length) o[1] *= .05 + old(since(`kin/${kin_(o[0])}`)) ** 2; }
     let n = Math.random() * all.reduce((q, o) => q + o[1], 0); const q = (all.find(o => (n -= o[1]) <= 0) ?? all.at(-1))[0];
-    reel.seen.set(q.key, t).set(q.what, t); reel.close = q.what === 'wide' ? 0 : reel.close + 1; const long = { wide: 85, glide: 170, one: 150, school: 160, sleep: 95, wall: 110 }[q.what] ?? 210;
-    Object.assign(q, { from: t, until: t + long + Math.random() * 40, z: Math.min(1, out.w / W, out.h / H), way: Math.random() < .5 ? 1 : -1 });
-    const least = Math.max(2, Math.ceil(out.w / W), Math.ceil(out.h / H)); if (q.what === 'glide') { q.z = least; q.x = q.way > 0 ? W * .27 : W * .73; q.y = H * (.45 + Math.random() * .25); }
-    else if (q.ids.length) { const { w, h } = aimAt(q); q.z = Math.max(least, Math.min(least + 2, Math.round(Math.min(out.w * .4 / w, out.h * .5 / h)))); }
+    reel.seen.set(q.key, t).set(q.what, t).set(`kin/${kin_(q)}`, t); reel.close = q.what === 'glide' ? 0 : reel.close + 1; const long = { glide: reel.shot ? 420 : 200, one: 340, school: 380, sleep: 260, wall: 280 }[q.what] ?? 340;
+    Object.assign(q, { from: t, until: t + long + Math.random() * 90, z: Math.max(2, Math.ceil(out.w / W), Math.ceil(out.h / H), Math.round(out.w / 480)), vx: 0, vy: 0, way: Math.random() < .5 ? 1 : -1 });
+    if (q.what === 'glide') { const w = out.w / q.z / 2, far = Math.min(W / 2 - w, 170); q.x = W / 2 - q.way * far + (Math.random() - .5) * 2 * Math.max(0, W / 2 - w - far); q.y = H * (.5 + Math.random() * .25); q.pace = reel.steady ? 0 : far * 2 / (q.until - t); }
     reel.shot = q; const p = aimAt(q); cam.z = q.z; cam.cx = p.x; cam.cy = p.y; frame_();
   }
   // Where the camera looks: at the middle of its subjects, with some room in front of the one that swims.
   function aimAt(q) {
-    if (q.what === 'wide') return { x: W / 2, y: H / 2, w: W, h: H }; if (q.what === 'glide') return { x: q.x + q.way * (t - q.from) * Math.min(1, W / 900) * .9, y: q.y, w: W / 2, h: H / 2 };
+    if (q.what === 'glide') return { x: q.x + q.way * (t - q.from) * q.pace, y: q.y, w: W / 2, h: H / 2 };
     const all = q.ids.map(id => here().find(i => i.id === id)).filter(Boolean); if (!all.length) return null; const i = all[0], f = fishAt(i), s = shapeOf(i);
     const pals = q.what === 'school' ? here().filter(o => o.kind === i.kind && o.group === 'fish' && Math.hypot(fishAt(o).x - f.x, fishAt(o).y - f.y) < 150) : all.filter(o => Math.abs(fishAt(o).x - f.x) < out.w / q.z * .75 + s.w * .3), xs = pals.map(o => fishAt(o).x), ys = pals.map(o => fishAt(o).y), mean = l => l.reduce((a_, b) => a_ + b, 0) / l.length;
     return { x: mean(xs) + (pals.length > 1 ? 0 : f.dir * Math.min(out.w / Math.max(2, q.z) * .1, s.w * .5)), y: mean(ys), w: Math.max(...xs) - Math.min(...xs) + s.w, h: Math.max(...ys) - Math.min(...ys) + s.h };
@@ -1386,33 +1390,46 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   function shoot() {
     if (reel.t === t) return; reel.t = t; const q = reel.shot;
     if (!q) return cutTo();
-    if (reel.cut) { if (++reel.cut === 4) return cutTo(); if (reel.cut > DARK.length) reel.cut = 0; }
+    if (reel.mix) reel.mix--;
     const p = aimAt(q), lone = p && q.ids.length ? { x: p.x - cam.cx, y: p.y - cam.cy } : null, lost = !p || reel.steady && lone && (Math.abs(lone.x) > out.w / q.z * .42 || Math.abs(lone.y) > out.h / q.z * .45);
-    if (!reel.cut) {
-      if (q.rank > 1 && t % 5 === 0 && !going().some(o => o.what === q.what && o.ids[0] === q.ids[0])) q.until = Math.min(q.until, Math.max(q.from + 50, t + 25)); // it is over: a last look, and on
-      const rare = t % 5 === 0 && q.rank < 5 && t - q.from > 50 && going().some(o => o.rank >= 5 && t - (reel.seen.get(o.key) ?? -9999) > 600);
-      if (lost || t > q.until || rare) reel.cut = 1;
+    if (lost && p && t - q.from < 300) { keep_(); cam.cx = p.x; cam.cy = p.y; } // a new view of the same animal
+    else {
+      if (q.rank > 1 && t % 5 === 0 && !going().some(o => o.what === q.what && o.ids[0] === q.ids[0])) q.until = Math.min(q.until, Math.max(q.from + 300, t + 90)); // it is over: a last look, and on
+      const rare = t % 5 === 0 && q.rank < 5 && t - q.from > 300 && going().some(o => o.rank >= 5 && t - (reel.seen.get(o.key) ?? -9999) > 600);
+      if (lost || t > q.until || rare || reel.skip) return cutTo();
     }
-    if (p && !reel.steady) { const k = q.what === 'glide' ? 1 : .09; cam.cx += (p.x - cam.cx) * k; cam.cy += (p.y - cam.cy) * k; } frame_();
+    if (p && q.what === 'glide') { cam.cx = p.x; cam.cy = p.y; } else if (p && !reel.steady) {
+      const past = (d, room) => Math.sign(d) * Math.max(0, Math.abs(d) - room), limit = v => Math.max(-7, Math.min(7, v)); q.vx += (limit(past(p.x - cam.cx, out.w / q.z * .15) * .09) - q.vx) * .2; q.vy += (limit(past(p.y - cam.cy, out.h / q.z * .13) * .09) - q.vy) * .2; cam.cx += q.vx; cam.cy += q.vy;
+      const w = out.w / q.z / 2, h = out.h / q.z / 2; if (W > w * 2) cam.cx = Math.max(w, Math.min(W - w, cam.cx)); if (H > h * 2) cam.cy = Math.max(h, Math.min(H - h, cam.cy)); // no waiting at the glass before it turns back
+    } frame_();
   }
-  // The dark moment. In black and white it is made of dots, like every other shade.
-  function dim_() {
-    const v = reel?.cut ? DARK[reel.cut - 1] : 0; if (!v) return; const n = screen.length, k_ = Math.round((1 - v) * 256);
-    if (tank.color) for (let k = 0; k < n; k++) { const q = screen[k]; screen[k] = (255 << 24 | (q >> 16 & 255) * k_ >> 8 << 16 | (q >> 8 & 255) * k_ >> 8 << 8 | (q & 255) * k_ >> 8) >>> 0; }
-    else { const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; for (let k = 0; k < n; k++) if ((B[(Math.floor(k / out.w) & 3) * 4 + (k % out.w & 3)] + .5) / 16 < v) screen[k] = 0xff2a2f2f; }
+  // One scene melts into the next in half a second. In black and white it dissolves in dots, like every other shade.
+  function melt() {
+    if (!reel?.mix || reel.old?.length !== screen.length) return; const n = screen.length, was = reel.old, v = reel.mix / 7, a_ = Math.round(v * 256), b = 256 - a_;
+    if (tank.color) for (let k = 0; k < n; k++) { const p = was[k], q = screen[k]; screen[k] = (255 << 24 | (((p & 0xff00ff) * a_ + (q & 0xff00ff) * b) >>> 8 & 0xff00ff) | (((p >>> 8 & 255) * a_ + (q >>> 8 & 255) * b) & 0xff00)) >>> 0; }
+    else { const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; for (let k = 0; k < n; k++) if ((B[(Math.floor(k / out.w) & 3) * 4 + (k % out.w & 3)] + .5) / 16 < v) screen[k] = was[k]; }
+  }
+  // A close-up lens: behind the animal on show, the far water and its painted plants go soft (from the owner's reference film, where the background is a blur). Only dots that nothing has been drawn over are softened, and only with each other, so no fish or plant gets a halo.
+  let bare = null, soft_ = null;
+  function lensBlur() {
+    const x0 = Math.max(0, Math.floor(cam.x) - 6), x1 = Math.min(W, Math.ceil(cam.x + out.w / cam.z) + 6), y0 = Math.max(TOP + 3, Math.floor(cam.y) - 6), y1 = Math.min(H, Math.ceil(cam.y + out.h / cam.z) + 6), w = x1 - x0, h = y1 - y0, n = w * h, R_ = 4; if (h < 1) return; const rim = land().rim;
+    if (soft_?.n !== n) soft_ = { n, on: new Uint8Array(n), a: Array.from({ length: 4 }, () => new Float32Array(n)) }; const { on, a: A_ } = soft_;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y + y0) * W + x + x0; on[y * w + x] = y + y0 < rim[x + x0] - 1 && sheet[k] === bare[0][k] && veil[k] === bare[1][k] ? 1 : 0; }
+    for (let y = 0; y < h; y++) { let r = 0, g_ = 0, b = 0, m = 0; const add = (x, s_) => { if (x < 0 || x >= w || !on[y * w + x]) return; const v = full[(y + y0) * W + x + x0]; r += s_ * (v & 255); g_ += s_ * (v >> 8 & 255); b += s_ * (v >> 16 & 255); m += s_; }; for (let x = 0; x < R_; x++) add(x, 1); for (let x = 0; x < w; x++) { add(x + R_, 1); add(x - R_ - 1, -1); const k = y * w + x; A_[0][k] = r; A_[1][k] = g_; A_[2][k] = b; A_[3][k] = m; } }
+    for (let x = 0; x < w; x++) { let r = 0, g_ = 0, b = 0, m = 0; const add = (y, s_) => { if (y < 0 || y >= h) return; const k = y * w + x; r += s_ * A_[0][k]; g_ += s_ * A_[1][k]; b += s_ * A_[2][k]; m += s_ * A_[3][k]; }; for (let y = 0; y < R_; y++) add(y, 1); for (let y = 0; y < h; y++) { add(y + R_, 1); add(y - R_ - 1, -1); if (on[y * w + x] && m > 0) full[(y + y0) * W + x + x0] = (255 << 24 | b / m << 16 | g_ / m << 8 | r / m) >>> 0; } }
   }
   function draw(jump = false) {
     if (!img) return;
     film_(jump);
     if (reel) {
-      if (full?.length !== W * H) full = new Uint32Array(W * H); develop(paint(), full); const z = cam.z, cols = new Int32Array(out.w); for (let x = 0; x < out.w; x++) { const u = Math.floor(cam.x + x / z); cols[x] = u < 0 || u >= W ? -1 : u; }
+      if (full?.length !== W * H) full = new Uint32Array(W * H); develop(paint(), full); if (tank.color && reel.shot?.ids.length) lensBlur(); const z = cam.z, cols = new Int32Array(out.w); for (let x = 0; x < out.w; x++) { const u = Math.floor(cam.x + x / z); cols[x] = u < 0 || u >= W ? -1 : u; }
       for (let y = 0, last = -2; y < out.h; y++) { const v = Math.floor(cam.y + y / z), to = y * out.w; if (v < 0 || v >= H) screen.fill(BAR, to, to + out.w); else if (v === last) screen.copyWithin(to, to - out.w, to); else { const row = v * W; for (let x = 0; x < out.w; x++) screen[to + x] = cols[x] < 0 ? BAR : full[row + cols[x]]; } last = v; }
     } else if (cam.z > 1) {
       if (full?.length !== W * H) full = new Uint32Array(W * H); develop(paint(), full);
       const cols = new Int32Array(W); for (let x = 0; x < W; x++) cols[x] = Math.max(0, Math.min(W - 1, Math.floor(cam.x + x / cam.z)));
       for (let y = 0; y < H; y++) { const row = Math.max(0, Math.min(H - 1, Math.floor(cam.y + y / cam.z))) * W, to = y * W; for (let x = 0; x < W; x++) screen[to + x] = full[row + cols[x]]; }
     } else develop(paint(), screen);
-    dim_();
+    melt();
     g.putImageData(img, 0, 0);
   }
 
@@ -1436,7 +1453,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   return {
     state, step, draw, look(id) { subject = id; },
     // The cinema. film: starts or stops it. next: on to another scene. shot: what is on now.
-    film(on, steady = false) { reel = on ? { seen: new Map(), shot: null, close: 99, cut: 0, steady } : null; subject = null; Object.assign(cam, { z: 1, x: 0, y: 0, cx: undefined, cy: undefined }); }, next() { if (reel && !reel.cut) reel.cut = 1; }, get shot() { return reel?.cut > 0 && reel.cut < 4 ? null : reel?.shot; },
+    film(on, steady = false) { reel = on ? { seen: new Map(), shot: null, close: 99, mix: 0, steady } : null; subject = null; Object.assign(cam, { z: 1, x: 0, y: 0, cx: undefined, cy: undefined }); }, next() { if (reel) reel.skip = true; }, get shot() { return reel?.shot; },
     lens(a_, b) { lens = [a_, b]; }, get near() { return cam.z > 1; }, toWorld: (x, y) => cam.z === 1 ? { x, y } : { x: cam.x + x / cam.z, y: cam.y + y / cam.z },
     court(kind) { const all = here().filter(i => i.group === 'fish' && stock(i.kind) === stock(kind)), e = tank.eggs.filter(o => o.tank === tank.at && stock(o.kind) === stock(kind)).at(-1), her = e ? all.find(i => i.id === e.mom) : all.find(i => i.carry), him = e ? all.find(i => i.id === e.dad) : all.find(i => !i.sex && part(i) === 1); if (her && him) court(her, him, e && nest(e)); },
     cue, clouds: cues, // key: 'guest', 'court', 'act', 'born…' or 'egg…'

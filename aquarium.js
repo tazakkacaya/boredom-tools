@@ -205,7 +205,7 @@ export function setupAquarium() {
   }
   /* ----- the cinema ----- */
   // Nothing but the tank, with a camera that finds its own scenes (owner). The buttons show while the pointer moves or a key is used.
-  const hall = $('#aqua-film'), cast = $('#aqua-cast'); let filming = false, wasPaused = false, shown = null, rested = 0, lock = null, asked = false;
+  const hall = $('#aqua-film'), cast = $('#aqua-cast'); let filming = false, wasPaused = false, shown = null, rested = 0, lock = null, asked = false, castAt = 0;
   const lights = () => { hall.classList.remove('dark'); clearTimeout(rested); rested = setTimeout(() => hall.classList.add('dark'), 3000); };
   function cinema(on) {
     if (on === filming) return; if (on) { newsPanel(false); if (page) go(null); putAway(false); st.pick = null; open = before = null; tip.hidden = true; render(); wasPaused = paused; paused = false; }
@@ -219,7 +219,7 @@ export function setupAquarium() {
   function credits() {
     const q = scene.shot, who = q ? q.ids.map(id => here().find(i => i.id === id)).filter(Boolean) : [];
     if (!who.length) { cast.hidden = true; if (q) shown = q; return; }
-    if (q !== shown) { shown = q; const names = [...new Set(who.map(i => i.called || named(i)))]; cast.firstElementChild.textContent = listed(names); }
+    cast.classList.toggle('old', q === shown && Date.now() - castAt > 8000); if (q !== shown) { shown = q; castAt = Date.now(); const names = [...new Set(who.map(i => i.called || (part(i) < BABY ? `Baby ${plain(named(i))}` : named(i))))]; cast.firstElementChild.textContent = listed(names); }
     const what = upper(scene.fishAt(who[0]).doing || 'swimming'); if (cast.lastElementChild.textContent !== what) cast.lastElementChild.textContent = what; cast.hidden = false;
   }
   hall.onclick = e => { lights(); if (!e.target.closest('button')) scene.next(); };
@@ -235,7 +235,7 @@ export function setupAquarium() {
     const at = isOpen ? T().sizes[T().at] : 0, S = SIZES[at], dots = devicePixelRatio || 1;
     win.dataset.size = at;
     if (filming) { // the cinema fills the screen, and the water grows with it as far as a tank may
-      const vw = innerWidth, vh = innerHeight, scale = Math.max(1, Math.floor(Math.min(vw * dots / S.w, vh * dots / S.h))) / dots; // on a small phone only the view of the whole tank is scaled down
+      const vw = innerWidth, vh = innerHeight, scale = Math.max(1, Math.floor(Math.min(vw * dots / S.w, vh * dots / S.h))) / dots;
       scene.resize(Math.max(at ? S.w : 200, Math.min(Math.round(S.w * 2.4), Math.ceil(vw / scale))), Math.max(S.h, Math.min(Math.round(S.h * 1.6), Math.ceil(vh / scale))), { w: Math.ceil(vw / scale), h: Math.ceil(vh / scale) });
       view.style.width = `${Math.ceil(vw / scale) * scale}px`; view.style.height = `${Math.ceil(vh / scale) * scale}px`; return scene.draw();
     }
