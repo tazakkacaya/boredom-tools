@@ -150,6 +150,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Blackwater colors everything under water (owner): `TANNIN` works like a filter over water, ground, plants, decor and fish. Fish keep a little more of their own color. Clouds, hearts and marks are signs and stay as they are (`sign`).
 - Caves (owner): `f.cave` and `lodge` in `tank-scene.js`. Fish slip in through the door, disappear behind the wall, look out, sleep or hide there, and swim through hollow wood and under arches, schools one after another. `door` finds the opening in the picture, `hidden` decides which dots of a fish are seen.
 - Cherry and Amano shrimp have see-through shells (owner), with their varieties: what lies behind them shows through (`glassOf` in `art-fish.js`, `through` in `tank-scene.js`). The Amano is clearest, with rows of brown dots. Crystal, blue dream and cardinal shrimp stay solid. Cards show them a little firmer so they can be read on paper.
+- Small shrimp have a head that narrows into a sharp beak over the eyes, with the feelers coming from below it (owner).
 - The bamboo and vampire shrimp have their own drawing (`fanShrimp`), after photographs named in the code.
 - Snails crawl (`slither` in `tank-scene.js`): over the floor, up the glass and under the surface, always with the foot on something. Assassin snails follow other snails and give up; they eat ramshorn eggs but never kill a snail.
 - Gobies sit and hop (`perch`). The black ghost knifefish hides by day and swims forward and backward at night (`ghost`).

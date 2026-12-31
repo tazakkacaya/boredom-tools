@@ -312,11 +312,11 @@ function shrimp(s, L, frame, color, variety, state) {
   if (variety) s = { ...s, ...variety, long: s.long };
   const phase = frame * PI / 4, skin = variety?.skin ?? s.skin, swap = variety?.swap;
   const g = grid(L * 1.62 + 5 + ceil(L * .08), L * .86 + 2), oy = L * .1, tint = cell => { const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return variety?.pale && (cell & 7) === 1 ? cell + 1 : cell; };
-  const spine = curve([[.08, .46], [.2, .4], [.36, .355], [.54, .345], [.72, .365], [.9, .39]].map(([x, y]) => [x * L + 1 + ceil(L * .08), y * L + oy]), 10), thick = t => (s.fat ?? 1) * L * (t < .5 ? .048 + t * .118 : t < .78 ? .107 : .107 * (1 - ((t - .78) / .22) ** 2) ** .5 + .012);
+  const spine = curve([[.08, .46], [.2, .4], [.36, .355], [.54, .345], [.72, .365], [.9, .39]].map(([x, y]) => [x * L + 1 + ceil(L * .08), y * L + oy]), 10), thick = t => (s.fat ?? 1) * L * (t < .5 ? .048 + t * .118 : t < .78 ? .107 : .107 - .078 * ((t - .78) / .22) ** 1.15); // the head narrows toward the beak
   const limb = tint(E(5, s.legs === 'white' ? 'edge' : s.legs)) | FREE, leg = color ? darker(limb) : limb, at = t => spine[round(t * (spine.length - 1))];
   // Feelers first, then legs, so the shell covers where they start.
   const head = at(1), long = L * .66;
-  for (const [k, rise] of [[1, .5], [.8, .8]]) path(g, curve([[head[0] - 1, head[1] - 1], [head[0] + long * .4 * k, head[1] - long * rise * .55 + sin(phase) * .6], [head[0] + long * k, head[1] - long * rise * .35 + sin(phase + 1) * 1.4]], 6), limb);
+  for (const [k, rise] of [[1, .12], [.86, .62]]) path(g, curve([[head[0], head[1] + L * .035], [head[0] + L * .26, head[1] + L * (.045 - .03 * rise)], [head[0] + long * .68 * k, head[1] - long * rise * .3 + sin(phase) * .6], [head[0] + long * k, head[1] - long * (rise * .42 - .06) + sin(phase + 1) * 1.4]], 6), limb);
   const legs = L < 30 ? 3 : 5, floor_ = L * .66 + oy;
   for (let i = 0; i < legs; i++) { const [x, y] = at(.58 + i * .32 / (legs - 1)), step = sin(phase + i * 1.6) * L * .035; path(g, [[x, y + L * .05], [x + L * .05 + step, y + L * .2], [x + L * .02 + step, floor_ - max(0, cos(phase + i * 1.6)) * L * .03]], leg); }
   for (let i = 0; i < 4; i++) { const [x, y] = at(.2 + i * .1), step = sin(phase * 2 + i) * L * .02; line(g, x, y + L * .04, x - L * .03 + step, y + L * .15, leg); }
@@ -332,8 +332,11 @@ function shrimp(s, L, frame, color, variety, state) {
   });
   // A mother carries her eggs under her tail and fans them.
   if (state) for (let k = 0; k < 11; k++) { const [x, y] = at(.2 + (k % 6) * .062), py = y + thick(.3) + 1 + (k > 5 ? 2 : 0) + sin(phase * 2 + k) * .5, tone_ = s.legs === 'white' ? 'tan' : 'gold'; put(g, x, py, E(2, k % 3 ? tone_ : 'yellow+')); put(g, x + 1, py, E(2, tone_)); if (L > 26) put(g, x, py + 1, E(1, `${tone_}-`)); }
-  line(g, head[0] - 2, head[1] - thick(.9) * .7, head[0] + L * .08, head[1] - thick(.9) - L * .02, tint(E(1, 'edge')));
-  const [ax, ay] = at(.89), hx = floor(ax) + .5, ey = floor(ay - thick(.89) * .3) + .5;
+  // The beak: a sharp point that runs on from the back, over the eyes and past them (owner; Wikipedia, Rostrum, and the photographs of Caridina multidentata). Under it a short pair of mouth parts.
+  const rx = at(.86)[0], ry = at(.86)[1] - thick(.86) * .82, tip = head[0] + L * (L < 25 ? .13 : .21), ty = head[1] - L * .06, shell = tint(skin(.95, -.5, 1, 1)), sharp = recolor(shell, base(hue(shell)) + 3 * N) | FREE;
+  for (let x = rx; x <= tip; x += .5) { const q = (x - rx) / (tip - rx), y = lerp(ry, ty, q), thin = L * .055 * (1 - q); if (thin > 1) for (let k = 0; k <= thin; k += .5) put(g, x, y + k, shell); else put(g, x, y, sharp); }
+  if (L > 25) for (const k of [0, 1]) { const mx = head[0] - L * .03 - k * L * .045; path(g, [[mx, head[1] + thick(1) * .7], [mx + L * .055, head[1] + L * .075], [mx + L * .035, head[1] + L * .115 + sin(phase * 2 + k) * .5]], leg); }
+  const [ax, ay] = at(.91), hx = floor(ax) + .5, ey = floor(ay) + .5;
   for (const a of [-.5, .5]) for (const b of [-.5, .5]) put(g, hx + a, ey + b, a > 0 && b < 0 ? E(2, 'white') : E(1, 'coal'));
   if (L > 55) for (const [a, b] of [[-1.5, -.5], [-1.5, .5], [-.5, -1.5], [.5, -1.5], [-.5, 1.5], [.5, 1.5], [1.5, .5], [1.5, -.5]]) put(g, hx + a, ey + b, E(1, 'coal'));
   return finish(g, color);
@@ -342,7 +345,7 @@ function shrimp(s, L, frame, color, variety, state) {
 // Cherry and Amano shrimp have a shell you can look through (owner), unlike the solid colors of a crystal shrimp. Photographs: commons.wikimedia.org, categories Caridina multidentata and Neocaridina davidi.
 // How solid each color of the picture is, from 0 to 1: the pale parts of the shell let the most through, marks and outlines less, eyes and eggs nothing.
 const SEEN = {
-  cherry: { rest: .6, red: .82, coal: 1, gold: 1, 'yellow+': .8 },
+  cherry: { rest: .55, red: .77, coal: 1, gold: .95, 'yellow+': .75 },
   amano: { rest: .61, silver: .59, white: .71, tan: .77, bark: 1, stone: .85, grey: .85, coal: 1, gold: 1, 'yellow+': 1 },
 };
 const glass = Object.fromEntries(Object.entries(SEEN).map(([kind, how]) => { const all = new Float32Array(256).fill(1); for (const [name, i] of Object.entries(COLOR)) { const plain = name.replace(/[-+_]$/, ''), k = how[name] ?? how[plain] ?? how.rest; all[i + 7] = k === 1 ? 1 : min(1, k + ({ '-': .1, '+': .04, _: .24 }[name.slice(plain.length)] ?? 0)); } return [kind, all]; }));
