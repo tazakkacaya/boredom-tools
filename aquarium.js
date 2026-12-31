@@ -905,7 +905,7 @@ export function setupAquarium() {
     const { away, earned, gift, happened, gone: dead } = R.advance(true);
     gain('visit'); R.save(); looked.clear();
     if (dead.length) return farewell(dead);
-    if (isNew && TEST) tell('Playtest: seven tanks to look at, and everything is free. Press Tanks to see them all.');
+    if (isNew && TEST) tell('Playtest: nine tanks to look at, and everything is free. Press Tanks to see them all.');
     else if (isNew) tell('Welcome to your tank. Fish make bubbles, and bubbles buy more. Press Feed, take the flakes and tap the water.');
     else {
       const news = [], v = R.visitor(), w = R.mood();
