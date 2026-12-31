@@ -35,12 +35,17 @@ export const dayColors = PALETTES.day;
 // The sheet holds the color of a dot and the veil its step, so shadows can fall on anything.
 const DARK = [0, .15, .29, .42, 0, .075, .22, .355], ORDER = [0, 5, 1, 6, 2, 7, 3], RANK = [0, 2, 4, 6, 0, 1, 3, 5];
 const deeper = (n, by) => ORDER[Math.min(6, RANK[n & 7] + by)];
+// Everything behind the fish is a little darker than its own color, so fish stand out: first the water and the ground, then plants and decor. By night a little less, or dark fish get lost.
+// Blue and green get deeper instead of gray, warm colors just get darker.
+const QUIET = [.13, .1];
+const quiet = (v, n) => { const k = Math.max(0, Math.min(1, (v[2] - v[0] + 10) / 40)); return [1.5 * k + .8 * (1 - k), .65 * k + .85 * (1 - k), .35 * k + .85 * (1 - k)].map((q, i) => v[i] * (1 - n * q)); };
 const unpack = n => [n & 255, n >> 8 & 255, n >> 16 & 255], shaded = new Map();
 function shades(light, tea) {
   const key = `${light}/${tea}`; if (shaded.has(key)) return shaded.get(key);
   // Row 8 is the warm step, for places that face the light.
-  const p = PALETTES[light], out = new Uint32Array(9 * 256), sun = light === 'night' ? [150, 158, 214] : light === 'moon' ? [170, 190, 240] : [255, 247, 218], far = unpack(p[c[tea ? 't2' : 'w3']]);
+  const p = PALETTES[light], out = new Uint32Array(27 * 256), sun = light === 'night' ? [150, 158, 214] : light === 'moon' ? [170, 190, 240] : [255, 247, 218], far = unpack(p[c[tea ? 't2' : 'w3']]);
   for (let k = 0; k < p.length; k++) { const v = unpack(p[k]); DARK.forEach((n, q) => { out[q * 256 + k] = pack(tea ? blend(v, [54, 30, 22], n) : blend(cool(v, n * .8, 1.05), [44, 68, 116], n * .55)); }); out[4 * 256 + k] = pack(blend(v, far, .2)); out[8 * 256 + k] = pack(blend(v, sun, .19)); }
+  QUIET.forEach((n, r) => { if (light === 'night' || light === 'moon') n *= .6; for (let k = 0; k < 9 * 256; k++) { const v = unpack(out[k]); out[(r + 1) * 9 * 256 + k] = pack(quiet(v, n)); } });
   shaded.set(key, out); return out;
 }
 const lower = name => /^(German|Sulawesi|Sterbai|Julii|Amano|Amazon|Endler|Malaysian|Seiryu|Java|Dalmatian|Monte|African|Siamese)/.test(name) ? name : name[0].toLowerCase() + name.slice(1);
@@ -76,12 +81,12 @@ export function makeScene(view, hooks) {
   const foot = (x, d) => { const l = land(), k = Math.min(W - 1, Math.max(0, Math.round(x))); return SAND + d * 3 - l.rise[k] * (1 - Math.max(0, d / 13) ** 1.4) - l.step[k] * Math.min(1, Math.max(0, 6 - d)); };
   const deepAt = (x, y) => { let d = 1; while (d < 13 && foot(x, d + .25) <= y) d += .25; return d; };
   // form: round the picture with shade at its lower right. far: let it fade into the water.
-  // Every picture also marks its dots as a thing (8), so that what stands in front can throw a shadow on it.
+  // Every picture also marks its dots as a thing (8), so that what stands in front can throw a shadow on it. 64 marks fish and everything that moves with them: those keep their full color.
   function cast(s, x, y, dx, dy, { flip = false, sway = null } = {}) {
     x = Math.round(x) + dx; y = Math.round(y) + dy;
     for (let j = 0; j < s.h; j++) { const push = sway ? Math.round(sway(j)) : 0; for (let i = 0; i < s.w; i++) {
       const v = s.d[j * s.w + i]; if (!v || v === 3) continue; const at = flip ? s.w - 1 - i : i, col = x + push + at, row = y + j; if (col < 0 || col >= W || row < 0 || row >= H) continue;
-      const k = row * W + col, n = veil[k]; if (n & 8) veil[k] = 16 | ((n & 7) === 4 ? 1 : deeper(n, 2));
+      const k = row * W + col, n = veil[k]; if (n & 8) veil[k] = n & 64 | 16 | ((n & 7) === 4 ? 1 : deeper(n, 2));
     } }
   }
   // Things are darker at the lower right, away from the light, and where they stand in the ground.
@@ -101,7 +106,7 @@ export function makeScene(view, hooks) {
         const col = x + push + (flip ? s.w - 1 - i : i);
         if (!v || col < 0 || col >= W || thin && (col + row) % 2) continue;
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
-        sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * s.w + i] ? turn[j * s.w + i] > 0 ? 40 : 8 | ORDER[-turn[j * s.w + i]] : 8;
+        sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * s.w + i] ? turn[j * s.w + i] > 0 ? 104 : 72 | ORDER[-turn[j * s.w + i]] : 72;
       }
     }
   }
@@ -526,7 +531,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   }
 
   /* ----- drawing ----- */
-  const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) { sheet[y * W + x] = v; veil[y * W + x] = 0; } };
+  const dot = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) { sheet[y * W + x] = v; veil[y * W + x] = 64; } };
   // The part of a picture that is really drawn: left, top, right, bottom.
   const tight = s => s.tight ??= s.d.reduce((a, v, k) => v ? [Math.min(a[0], k % s.w), Math.min(a[1], k / s.w | 0), Math.max(a[2], k % s.w), Math.max(a[3], k / s.w | 0)] : a, [s.w, s.h, 0, 0]);
   const HEART = [[1, 2, 4, 5], [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [2, 3, 4], [3]];
@@ -631,7 +636,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (Math.random() < .5) bubbles.push({ x, y, r: 2 + Math.floor(Math.random() * 3) });
     return all ? gone / all : 1;
   }
-  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) out[k] = p[(veil[k] & 32 ? 8 : veil[k] & 7) << 8 | sheet[k]]; } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
+  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { const v = veil[k]; out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 || k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.
   let subject = null, lens = [0, 1], full = null; const cam = { z: 1, x: 0, y: 0 };

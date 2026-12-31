@@ -94,6 +94,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Shade is cool, never muddy: `cool()` takes away red first and blue last. Six steps (`DARK`, order 0 5 1 6 2 7 3) let shadows build up in small steps.
 - Dots only where two steps meet (`crisp()`), so the water behind the fish stays calm. Water and backdrops have halfway colors (`w1w2`) for the same reason.
 - Things stand in the ground: a wide soft shadow, a tight darker one at the foot, and a thin line that follows the real foot of the picture (`touch()`).
+- Fish keep their full color; water, ground, plants and decor are a little darker (`QUIET` in `tank-scene.js`), so fish never blend in. Blues get deeper, not gray.
 - `relief()` decides where a picture is light or shaded, by comparing how much there is on both sides of a dot. Plants, wood and rocks are lit from the upper left, fish from straight above because they turn around.
 - Black and white is untouched by all of this.
 - From the shop, animals arrive a third grown and plants 70% (`BOUGHT`, owner). Babies, cuttings and side plants still start small.
