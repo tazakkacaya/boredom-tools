@@ -187,7 +187,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // The visitor swims along with the others but is not part of the saved tank yet.
   const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, tank: tank.at, group: 'fish', kind: v.kind, special: v.special, trait: 2, trust: 0, grown: 48, born: Date.now() - 1e10, guest: true }; };
   const swimmers = () => { const v = guest(), all = here().filter(i => i.group === 'fish'); return v ? [...all, v] : all; };
-  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : 0)
+  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show ?? 0)
     : i.group === 'plant' ? plantShape(i.kind, { shape: i.shape, size: i.size, grow: part(i), room: Math.round(foot(i.x * W, i.y)) - TOP - 1, color: tank.color }) : rockShape(i.kind, { shape: i.shape, size: i.size, moss: part(i), color: tank.color });
   const fishAt = i => {
     const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0), way = wayOf(i);
@@ -315,6 +315,36 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
 
   /* ----- one step of life ----- */
   // Each family moves in its own way, animals notice each other, and a favorite plant or piece brings out something special. Nothing ever gets hurt.
+  // How bettas threaten. First they face the other one with spread fins and open gill covers, later they turn their side to it and beat their tail, which costs less strength
+  // (Forsatkar et al. 2017, doi.org/10.1007/s10164-016-0489-1; Ramos and Goncalves 2019, doi.org/10.1186/s12983-019-0333-x). They also do it at a mirror and at guppies with long tails.
+  // Nobody gets hurt here: the weaker one backs off, then the winner goes up for air. Each time they meet they care a little less.
+  const BOLD = { bold: 1.5, playful: 1.1, curious: 1, calm: .8, lazy: .6, shy: .5 };
+  function threat(i, f, rivals, mood, side) {
+    if (t < (f.calm ?? 0) || f.court) return null;
+    const keen = (BOLD[mood] ?? 1) * (i.sex ? .4 : 1), o = near(f, rivals.filter(r => r !== i && !baby(r) && !fishAt(r).court), 130);
+    if (o && Math.random() < .03 * keen / (1 + (f.met?.[o.id] ?? 0) * .35)) return { o };
+    const wall = f.x < side + W * .16 ? -1 : f.x > W - side - W * .16 ? 1 : 0;
+    return wall && Math.random() < .004 * keen ? { wall } : null;
+  }
+  function display(i, f, art, toward, mood) {
+    const d = f.flare, k = t - d.from, e = d.o ? fishAt(d.o) : { x: d.wall < 0 ? -10 : W + 10, y: f.y }, who = d.o ? a(d.o) : 'its own reflection', s_ = d.s ??= Math.sign(f.x - e.x) || 1, rival = d.o?.kind === 'betta';
+    if (k < d.gills) { // face to face
+      f.show = k > 5 ? 4 : 5; f.doing = d.o ? `flaring its gills at ${who}` : 'flaring at its own reflection'; f.face = -s_; f.beat += .12;
+      if (d.wall) toward(d.wall < 0 ? 0 : W, f.y, 2.2);
+      if (d.o) toward(e.x + s_ * (art.w * .5 + shapeOf(d.o).w * .5 + 6), e.y, 2.2);
+      if (d.o && !rival && k > 16) { e.flee = 16; e.from = f.x; e.why = 'getting away from an angry betta'; }
+      if (rival && !e.flare && !e.court && !(e.flee > 0) && !watching(d.o) && !lure) e.flare = { o: i, from: t + 6, gills: d.gills, long: d.long };
+    } else if (k < d.long) { // side on
+      f.show = 5; f.doing = d.o ? `showing its side and beating its tail at ${who}` : 'showing off its fins to its reflection'; f.beat += .9; const turn = Math.floor((k - d.gills) / 26) % 2 ? 1 : -1; f.face = s_ * turn;
+      if (d.o) toward(e.x + s_ * (art.w * .5 + shapeOf(d.o).w * .42), e.y + Math.sin(k / 7) * 10 + 6, 1.8);
+    } else {
+      const mine = part(i) * (BOLD[mood] ?? 1) * (i.sex ? .8 : 1) + mix(i.id * 7) * .2, theirs = rival && part(d.o) * (BOLD[TRAITS[d.o.trait ?? 5][0]] ?? 1) * (d.o.sex ? .8 : 1) + mix(d.o.id * 7) * .2;
+      if (d.o) { f.met ??= {}; f.met[d.o.id] = (f.met[d.o.id] ?? 0) + 1; }
+      f.flare = null; f.calm = t + 800 + Math.random() * 1200;
+      if (rival && theirs > mine) { f.flee = 34; f.from = e.x; f.why = `backing down from ${who}`; } else f.gulp = 1;
+    }
+  }
+  const watching = i => tank.eggs.some(e => e.tank === tank.at && guards(e).some(q => q.id === i.id));
   function step() {
     t++;
     if (lure && t > lure.until) lure = null;
@@ -338,7 +368,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       const food = reach.length ? reach.reduce((p, q) => Math.hypot(p.x - f.x, p.y - f.y) < Math.hypot(q.x - f.x, q.y - f.y) ? p : q) : null, eating = food && `eating ${FOODS[food.food].name.toLowerCase()}`;
       const mates = kin[i.kind].filter(o => o !== i), lead = kin[i.kind][0];
       let tx = 0, ty = 0; const x0 = f.x, y0 = f.y; // the speed it wants right now, and where it was
-      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
+      f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 240))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
       const toward = (x, y, v) => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1; tx = dx / d * Math.min(v, d * .2); ty = dy / d * Math.min(v, d * .2); return d; };
       if (way === 'walk') {
         if (f.court) { // males swim through the whole tank, looking for a female that is ready
@@ -374,7 +404,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (f.deed && (t >= f.deed.until || food || called || f.flee > 0 || f.court || f.deed.o && !here().includes(f.deed.o))) f.deed = null;
       if (f.act && (t > f.act.until || food || called || f.flee > 0 || !here().includes(f.act.with))) f.act = null;
       f.behind = false;
-      if (f.gulp) { f.doing = 'dashing up for air'; toward(f.x + f.dir * 20, top - 5, 3.8); if (f.y < top + 2) { f.gulp = 0; bubbles.push({ x: f.x, y: f.y + 8, r: 3 }); } }
+      if (f.gulp) { f.doing = i.kind === 'betta' ? 'gulping air at the surface after showing off' : 'dashing up for air'; toward(f.x + f.dir * 20, top - 5, 3.8); if (f.y < top + 2) { f.gulp = 0; bubbles.push({ x: f.x, y: f.y + 8, r: 3 }); } }
       else if (food) { f.doing = eating; toward(food.x, food.y, mood === 'shy' ? 2.6 : 3.8); if (Math.abs(food.x - f.x) < 10 + art.w * .3 && Math.abs(food.y - f.y) < 14 + art.h / 2) bite(food); }
       else if (f.court) courting(i, f, art, toward, bottom);
       else if (called && lure.hold) {
@@ -383,7 +413,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         else { f.doing = 'watching you from a distance'; f.close = (f.close ?? 0) + 1; if (f.close === 70) hooks.follow?.(i); if (d > 130) toward(lure.x, lure.y, 1.2); else f.dir = Math.sign(lure.x - f.x) || f.dir; }
       } else if (watched.has(i.id)) { // a parent stays with its eggs and drives others away
         const p = nest(watched.get(i.id)), foe = near(f, all.filter(o => o.kind !== i.kind && !o.guest && wayOf(o) !== 'walk'), Math.hypot(p.x - f.x, p.y - f.y) < 110 ? 95 : 0), e = foe && fishAt(foe), k = t / 16 + i.id;
-        if (e && Math.hypot(e.x - p.x, e.y - p.y) < 85) { f.doing = `chasing ${a(foe)} away from its eggs`; toward(e.x, e.y, 3); if (Math.hypot(e.x - f.x, e.y - f.y) < art.w * .6 + 12) { e.flee = 22; e.from = p.x; e.why = 'getting away from a guarding parent'; } }
+        if (e && Math.hypot(e.x - p.x, e.y - p.y) < 85) { f.doing = `chasing ${a(foe)} away from its eggs`; if (i.kind === 'betta') { f.show = 4; f.doing = `flaring to keep ${a(foe)} away from its eggs`; } toward(e.x, e.y, 3); if (Math.hypot(e.x - f.x, e.y - f.y) < art.w * .6 + 12) { e.flee = 22; e.from = p.x; e.why = 'getting away from a guarding parent'; } }
         else { f.doing = p.way === 'foam' ? 'looking after its bubble nest' : 'fanning fresh water over its eggs'; const s_ = f.x < p.x ? -1 : 1; toward(p.x + s_ * (art.w * .45 + 6) + Math.sin(k) * 3, Math.min(bottom, Math.max(top, p.y + (p.way === 'foam' ? art.h * .5 + 6 : 0))), Math.hypot(p.x - f.x, p.y - f.y) > 70 ? 4 : 2); if (Math.abs(f.vx) < .6) f.dir = -s_; if (p.way === 'foam' && t % 40 === 0) bits.push({ is: 'foam', x: p.x + Math.random() * 30 - 15, y: p.y, until: t + 200 }); }
       } else if (f.sneak || clutch.length && way !== 'cling' && s.family !== 'gourami' && s.family !== 'pleco' && !rest && !(f.flee > 0) && Math.random() < .0012) { // others would like a snack
         f.sneak ??= { e: clutch[Math.floor(Math.random() * clutch.length)], until: t + 110 }; const { e, until } = f.sneak;
@@ -393,10 +423,9 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         else { f.doing = 'coming to see who tapped'; toward(lure.x + (mix(Math.abs(i.id) * 5) - .5) * 50, lure.y + (mix(Math.abs(i.id) * 9) - .5) * 30, 2.4); }
       } else if (dance && (s.family === 'cory' || mood === 'playful')) { f.doing = 'dancing in the fresh water'; const k = t / 4 + i.id; toward(f.x + Math.cos(k) * 40, Math.min(bottom, f.y + Math.sin(k * 1.3) * 30), 3.2); }
       else if (state.air && (mood === 'playful' || s.family === 'danio' || mood === 'bold') && Math.abs(state.air.x - f.x) < 320) { f.doing = 'playing in the bubbles'; const k = t / 7 + i.id * 2; toward(state.air.x + Math.sin(k) * 40, TOP + (SAND - TOP) * (.5 + Math.cos(k * .7) * .35), 2.8); }
-      else if (i.kind === 'betta' && !rest && (f.flare > 0 || Math.random() < .004 && near(f, rivals, 120))) {
-        const o = f.flare > 0 && all.includes(f.foe) ? f.foe : near(f, rivals, 130);
-        if (!(f.flare > 0)) { f.flare = 45; f.foe = o; }
-        f.flare--; if (o) { const e = fishAt(o); f.doing = `flaring at ${a(o)}`; toward(e.x - Math.sign(e.x - f.x) * 45, e.y, 1.8); f.dir = Math.sign(e.x - f.x) || f.dir; f.beat += .6; if (o.kind !== 'betta') { e.flee = 14; e.from = f.x; } } else f.flare = 0;
+      else if (i.kind === 'betta' && !rest && !baby(i) && !i.guest && !(f.flee > 0) && (f.flare || (f.flare = threat(i, f, rivals, mood, side)))) {
+        if (!f.flare.from) { const keen = BOLD[mood] ?? 1; Object.assign(f.flare, { from: t, gills: Math.round(46 + 26 * keen), long: Math.round(92 + 62 * keen) }); if (f.flare.o?.kind === 'betta' && t - lastAct > 300) { lastAct = t; cue('flare', { pair: [i.id, f.flare.o.id] }, '!', 70); } }
+        display(i, f, art, toward, mood);
       } else if (f.flee > 0) { f.flee--; f.doing = f.why ?? 'getting out of the way'; if (!f.flee) f.why = null; tx = Math.sign(f.x - f.from || 1) * 2.6; ty = (Math.random() - .5) * 1.2; }
       else if (nips(i) && !rest && (f.nip || Math.random() < .0012 && near(f, longFins, 220))) {
         f.nip ??= { who: near(f, longFins, 260), until: t + 90 };
@@ -511,7 +540,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       f.vx += (tx - f.vx) * .16; f.vy += (ty - f.vy) * .14;
       f.x += f.vx; f.y += f.vy;
       if (flow && !food && way !== 'low' && way !== 'cling') f.x -= .35; // the current pushes back a little
-      if (Math.abs(f.vx) > .3 && Math.sign(f.vx) !== f.dir && t - (f.spun ?? -99) > 10 && !(f.flare > 0) && !(f.kiss && Math.abs(f.kiss.at.x - f.x) < art.w)) { f.dir = Math.sign(f.vx); f.spun = t; }
+      if (Math.abs(f.vx) > .3 && Math.sign(f.vx) !== f.dir && t - (f.spun ?? -99) > 10 && !f.flare && !(f.kiss && Math.abs(f.kiss.at.x - f.x) < art.w)) { f.dir = Math.sign(f.vx); f.spun = t; }
       if (f.face) f.dir = f.face;
       if (way === 'cling' && (!f.wall || f.court || f.act || food || f.flee > 0)) f.up = 0;
       if (f.up) { f.x = f.up < 0 ? art.h * .5 - 1 : W - art.h * .5 + 1; f.y = Math.max(TOP + dip + art.w / 2 + 2, f.y); f.vx = 0; } else if (f.x < side) { f.x = side; f.vx = Math.abs(f.vx); } else if (f.x > W - side) { f.x = W - side; f.vx = -Math.abs(f.vx); }

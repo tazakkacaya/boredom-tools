@@ -27,9 +27,11 @@ const outline = pts => {
 // top, low: fins as { a, b, edge }: roots from a (front) to b (back), edge points [place, height above the body] from front to back.
 // tail: edge points [length behind the body, height], top to bottom. far: a second tail behind it.
 // side: the flapping fin { u, v, len, wide, turn }. mark(p): body color, where p.v is -1 at the back and 1 at the belly. paint(p): fin color, p.q is 0 at the root and 1 at the edge.
-// state 1: a mouthful of eggs under the chin.
+// state 1: a mouthful of eggs under the chin. state 4: a betta that spreads its fins and gill covers. state 5: fins spread, gill covers closed.
+const spread = f => ({ ...f, edge: f.edge.map(([u, h]) => [f.a > .8 ? u + .09 : u, h * (f.a > .8 ? 1.05 : 1.2)]) });
 function draw(s, L, frame, color, state) {
-  const body = L * s.body, up0 = outline(s.up), flat0 = outline(s.down), down0 = state ? u => flat0(u) + .05 * Math.exp(-(((u - .86) / .07) ** 2)) : flat0, up = u => up0(u) * L, down = u => down0(u) * L, phase = frame * PI / 4;
+  if (state > 3) s = { ...s, flow: s.flow * .5, tail: s.tail.map(([x, h]) => [x * .97, h * 1.17]), top: s.top.map(spread), low: s.low.map(spread) };
+  const body = L * s.body, up0 = outline(s.up), flat0 = outline(s.down), down0 = state === 1 ? u => flat0(u) + .05 * Math.exp(-(((u - .86) / .07) ** 2)) : flat0, up = u => up0(u) * L, down = u => down0(u) * L, phase = frame * PI / 4;
   const swing = s.bend ?? .05, waves = s.speed ?? 3, stiff = s.stiff ?? 1.8, reach = x => { const k = max(0, (body - x) / L); return L * swing * (s.eel ? (.35 + .65 * k) * .35 : k ** stiff * .16); }, bend = x => sin(phase + max(0, (body - x) / L) * waves) * reach(x);
   const sheets = [], fin = (f, dir) => {
     const edgeOf = dir < 0 ? up : down, n = 10;
@@ -101,6 +103,12 @@ function draw(s, L, frame, color, state) {
   plainOver(g, bare, 0);
   s.eel ? swimSide(g, cx + body * .86, L * .5, phase, .34, 9) : swimSide(g, cx + body * .6, L * .85, phase, s.swing ?? (s.lips ? .22 : s.wen ? .24 : .34));
   const was = g.d.slice();
+  // Gill covers swing out like a collar, and the dark skin below them hangs down as a beard.
+  if (state === 4) {
+    const [X, Y] = at(.79, .1), beard = s.beard ?? 'wine', big = L * .14, plate = s.mark({ ...p, u: .86, v: 0, x: 40, y: 200, X: .5, Y: 0 });
+    for (let x = -big; x <= big * .75; x++) { const q = (x + big) / (big * 1.75), h = down(.8) + L * .125 * sin(PI * q) ** .7; for (let y = down(.8) * .5; y <= h; y++) put(g, X + x, Y + y - down(.8) * .1, y > h - 1.2 || round(x) % 3 === 0 ? darker(ink(beard)) : ink(beard)); }
+    for (let x = -big; x <= big * .7; x++) for (let y = -big * 1.15; y <= big * 1.15; y++) { const d = hypot(x / (x < 0 ? big : big * .7), y / (big * 1.15)); if (d <= 1) put(g, X + x, Y + y, x < 0 && d > .8 ? darker(ink(beard)) : x < 0 && d > .6 ? lighter(plate) : plate); }
+  }
   // Side fin: a small rayed fan that flaps.
   if (s.side && L > 22) {
     const { u, v, len, wide, turn = .5, fin: name = s.fin, paint } = s.side, [X, Y] = at(u, v), T = turn + sin(phase * 2) * (s.side.flap ?? .2), R = len * L;
@@ -276,7 +284,7 @@ export const BIG_VARIETY = {
     // Red or orange and black patches on a pinkish white fish, on the fins too.
     { name: 'Koi betta', fin: 'white', mark: p => p.u > .82 && p.v > -.1 ? pale('peach+') : patches(p, .1, 3) > .64 ? ink('coal') : patches(p, .13, 8) > .52 ? ink('orange') : pale('white'), paint: p => p.f.a > .8 ? pale('peach') : patches(p, .1, 14) > .7 ? ink('coal') : patches(p, .15, 21) > .56 ? ink(p.q > .8 ? 'peach' : 'orange') : pale(p.q > .75 ? 'white' : 'peach+'), side: { ...betta.side, fin: 'white' } },
     // All black with steel blue between the rays, and skin that stops well before the ray tips.
-    { name: 'Black orchid crowntail betta', fin: 'coal', jag: .5, comb: 2.3, inkRays: false, mark: p => p.u < .78 && p.v < .1 && dots(p.x + 60, p.y, 4, .8) ? ink('deep') : ink('coal'), paint: p => p.f.a < .8 && p.q < .72 && streaks(p, p.f.tail ? 9 : 7, .26) ? E(1, p.q < .4 ? 'blue' : 'deep') : ink('coal'), side: { ...betta.side, fin: 'slate' } },
+    { name: 'Black orchid crowntail betta', beard: 'deep', fin: 'coal', jag: .5, comb: 2.3, inkRays: false, mark: p => p.u < .78 && p.v < .1 && dots(p.x + 60, p.y, 4, .8) ? ink('deep') : ink('coal'), paint: p => p.f.a < .8 && p.q < .72 && streaks(p, p.f.tail ? 9 : 7, .26) ? E(1, p.q < .4 ? 'blue' : 'deep') : ink('coal'), side: { ...betta.side, fin: 'slate' } },
     { name: 'Turquoise plakat betta', ...plakat, fin: 'aqua', mark: p => p.u > .82 ? ink('slate') : p.v < -.3 ? ink('mist') : dither(p, .5, pale('aqua'), ink('mist')), paint: p => p.f.a > .8 ? ink('mist') : edged(p, .86) ? ink('dusk') : p.q < .45 ? ink('mist') : pale('aqua'), side: { ...betta.side, fin: 'aqua' } },
     // Two tails on a wide stalk, a shorter thicker body, and a back fin as long as the belly fin.
     { name: 'Double tail betta', fin: 'rose', body: .54, up: betta.up.map(([u, h]) => [u, h * 1.12]), down: betta.down.map(([u, h]) => [u, h * 1.12]), top: [{ ...anal, a: .62, edge: anal.edge.map(([u, h]) => [u - .03, h * .97]) }],
