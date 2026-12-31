@@ -17,6 +17,7 @@ const speck = (x, y, n) => mix(floor(x / 2) * 71 + floor(y / 2) * 131) < n;
 const dots = (x, y, n, r = 1) => { const row = floor(y / n); return hypot(((x + (row & 1) * n / 2) % n + n) % n - floor(n / 2), (y % n + n) % n - floor(n / 2)) <= r; };
 // Loose spots, one per square of n, each its own size up to r.
 const spots = (x, y, n, r) => { const i = floor(x / n), j = floor(y / n), m = mix(i * 71 + j * 131 + 9), k = mix(i * 37 + j * 91 + 4); return hypot(x - i * n - 1 - k * (n - 2), y - j * n - 1 - m * (n - 2)) < r * (.25 + .75 * mix(i * 13 + j * 57)); };
+const round_ = (tall, stalk, front) => Object.assign(u => max(u < .5 ? stalk : 0, tall * max(0, 1 - abs(2 * u - 1) ** 2) ** (u < .5 ? .52 : front)), { tall });
 const BODIES = {
   guppy: { up: [[0, .055], [.3, .08], [.6, .1], [.84, .078], [.95, .045], [1, 0]], down: [[0, .055], [.35, .1], [.64, .145], [.84, .11], [.95, .062], [1, 0]] },
   tetra: { up: [[0, .044], [.22, .082], [.56, .134], [.8, .108], [.93, .062], [1, 0]], down: [[0, .044], [.2, .08], [.5, .135], [.76, .132], [.92, .076], [1, 0]] },
@@ -37,7 +38,8 @@ const BODIES = {
   kisser: { up: [[0, .055], [.16, .115], [.5, .18], [.78, .135], [.93, .062], [1, .03]], down: [[0, .055], [.16, .12], [.5, .185], [.78, .13], [.93, .06], [1, .03]] },
   pearl: { up: [[0, .055], [.2, .11], [.52, .172], [.78, .11], [.91, .056], [1, 0]], down: [[0, .055], [.2, .135], [.58, .188], [.82, .125], [.94, .06], [1, 0]] },
   angel: { up: [[0, .06], [.28, .25], [.55, .34], [.79, .215], [.92, .105], [1, 0]], down: [[0, .06], [.28, .25], [.55, .34], [.8, .22], [.93, .1], [1, 0]] },
-  discus: { up: [[0, .08], [.14, .27], [.48, .42], [.8, .32], [1, 0]], down: [[0, .08], [.14, .27], [.48, .42], [.8, .32], [1, 0]] },
+  // Almost a circle: a steep round forehead, a small mouth, and a short stalk for the tail.
+  discus: { up: round_(.392, .075, .5), down: round_(.392, .075, .54) },
 };
 // Fins are [front, back, height, sweep]. web is the shape of the tail, one of REACH. fan is its half height.
 // Optional: fins paints a fin (n 0 back, 1 small back, 2 belly, 3 pelvic; q 0 at the body to 1 at the edge; u along the body), or returns 0 for plain rays.
@@ -63,7 +65,7 @@ const FORMS = {
   julii: cory({ long: 52, fin: 'silver', mark: (u, v, x, y, a, b) => v > .55 ? E(2, 'white') : u > .66 ? (dots(a, b, 3, .5) ? E(1, 'coal') : E(2, 'stone')) : abs(v) < .13 && a % 4 < 3 ? E(1, 'coal') : abs(v) < .3 ? E(2, 'white') : dots(a, b, 4, .5) ? E(1, 'coal') : E(2, 'silver'), fins: (n, q) => n === 0 && q > .52 ? E(1, 'coal') : 0, paint: (q, p, x, y) => abs(q * 4.5 % 1 - .5) < .17 && q > .2 ? E(1, 'edge') : E(2, 'silver') }),
   betta: { mouth: 'up', gill: .76, long: 62, body: 'betta', tail: .42, fan: .34, web: 'moon', top: [.6, .1, .28, .22], low: [.68, .04, .28, .2], side: [.72, .66, .24, .1], fin: 'violet', mark: (u, v, x, y) => both(x, y, .7, u > .82 ? 'violet' : 'deep', 'violet', .7 - u), paint: (q, p, x, y) => q > .86 ? E(2, 'pink') : both(x, y, q * .35, 'lilac', 'violet', .75 - q) },
   angel: { long: 98, body: 'angel', tail: .2, fan: .13, web: 'paddle', top: [.6, .2, .44, .34], low: [.6, .2, .46, .36], side: [.7, .64, .5, .3], fin: 'cream', mark: (u, v) => abs(u - .85 + v * v * .03) < .035 || abs(u - .54) < .055 || abs(u - .12) < .045 ? E(1, 'coal') : E(2, v < -.35 && u > .55 ? 'yellow' : v > .4 ? 'white' : 'silver') },
-  discus: { long: 104, body: 'discus', tail: .15, fan: .13, web: 'paddle', top: [.86, .06, .08, .03], low: [.72, .06, .08, .03], side: [.66, .58, .14, .08], fin: 'aqua', mark: (u, v) => abs(u - .86 + v * v * .05) < .028 ? E(1, 'coal') : sin(v * 14 + sin(u * 11) * 1.3) > .4 ? E(1, 'aqua') : E(2, u > .7 ? 'yellow' : 'peach') },
+  discus: { ribbon: true, trail: 1.3, iris: 'red', at: [.86, .12], long: 104, body: 'discus', tail: .15, fan: .125, web: 'paddle', top: [.84, .02, .08, .05], low: [.64, .02, .08, .05], side: [.72, .67, .16, .1], fin: 'aqua', mark: (u, v) => abs(u - .86 + v * v * .05) < .028 ? E(1, 'coal') : sin(v * 14 + sin(u * 11) * 1.3) > .4 ? E(1, 'aqua') : E(2, u > .73 - v * v * .05 ? 'yellow' : 'peach') },
   harlequin: tetra({ rays: true, long: 44, body: 'rasbora', top: [.6, .38, .17, .09], low: [.46, .14, .12, .07], fat: null, fin: 'orange', mark: (u, v, x, y) => u < .56 - max(0, -v) * .12 && v > -.2 - u * .9 && v < .12 + u * 1.25 ? E(1, 'coal') : both(x, y, v < -.3 ? .35 : .08, 'peach', 'orange', v < .25 ? .7 : .2), paint: (q, p) => E(2, abs(p) > .6 ? 'red' : 'peach') }),
   chili: tetra({ long: 26, body: 'slim', fat: null, tail: .22, fan: .13, top: [.58, .4, .15, .08], low: [.44, .2, .11, .06], fin: 'red', iris: 'white', mark: (u, v) => abs(v - .02) < .34 && u > .06 && u < .8 ? E(1, 'coal') : E(2, v < -.3 ? 'red' : v > .6 ? 'peach' : 'red'), fins: (n, q, u) => u > (n ? .36 : .5) ? E(1, 'coal') : 0, paint: (q, p) => E(2, abs(p) < .4 && q > .5 ? 'peach' : 'red') }),
   scissor: tetra({ rays: true, long: 74, body: 'slim', thin: 1.05, tail: .28, fan: .19, web: 'scissor', top: [.58, .42, .15, .09], low: [.4, .22, .09, .06], fat: null, side: [.56, .48, .08, .06], fin: 'silver', mark: (u, v, x, y) => abs(v + .06) < .09 && u < .8 ? E(1, 'slate') : v < -.45 ? both(x, y, .2, 'mint', 'green', .3) : E(2, v < .1 ? 'silver' : 'white'), paint: (q, p) => abs(p) < .3 ? E(2, 'silver') : q > .52 && q < .78 ? E(1, 'coal') : q >= .78 ? E(2, 'white') : E(2, q > .34 ? 'cream' : 'silver') }),
@@ -138,6 +140,8 @@ export const VARIETY = {
 Object.assign(BODIES, BIG_BODIES); Object.assign(FORMS, BIG_FORMS); Object.assign(VARIETY, BIG_VARIETY);
 // The outline of a fin, from front to back: a rounded sail, or the short triangle of tetras, rasboras, danios and corys.
 const rise = t => sin(PI * t ** .75) ** .85, peak = t => t < .3 ? sin(PI / 2 * t / .3) ** .8 : max(0, 1 - ((t - .3) / .7) ** 1.35) * (1 - .12 * (t - .3));
+// The fins of a discus run along the whole body and get a little higher toward the tail, so body and fins make one disc.
+const ribbon = t => min(1, t / .12) ** .7 * (.55 + .45 * t) * (t > .86 ? max(0, 1 - ((t - .86) / .14) ** 2) ** .5 : 1);
 // How far the tail reaches at p, from 0 in the middle to 1 at the outer edge.
 const REACH = {
   trident: p => p < .16 ? 1 : (.5 + .32 * sin(PI / 2 * min(1, p / .72)) ** 2) * (p > .72 ? 1 - ((p - .72) / .28) ** 2 * .45 : 1),
@@ -152,11 +156,11 @@ const REACH = {
 function fish(s, L, frame, color, variety, state) {
   // A variety may change anything about its form. Its long stretches the fins, and its belly replaces pale.
   if (variety) s = { ...s, ...variety, long: s.long, pale: variety.belly ?? s.pale };
-  const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1), grow = st.fin * (variety?.long ?? 1), up0 = profile(B.up), flat0 = profile(B.down), down0 = state === 1 ? u => flat0(u) + .125 * Math.exp(-(((u - .43) / .2) ** 2)) : flat0;
+  const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1), grow = st.fin * (variety?.long ?? 1), up0 = B.up.tall ? B.up : profile(B.up), flat0 = B.down.tall ? B.down : profile(B.down), tallest = b => b.tall ?? max(...b.map(p => p[1])), down0 = state === 1 ? u => flat0(u) + .125 * Math.exp(-(((u - .43) / .2) ** 2)) : flat0;
   // Deep fish are round already, so Storybook does not blow them up as much.
   const deep = s.body === 'discus' || s.body === 'angel', wide = deep ? 1 + (fat - 1) * .25 : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
   const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1), body = L * (1 - s.tail), fan = L * s.fan * (grow + 1) / 2 * 1.12, reach = f => f ? f[2] * L * grow : 0;
-  const cy = ceil(max(max(...B.up.map(p => p[1])) * L * wide + reach(s.top) * .95, (max(...B.down.map(p => p[1])) + (state === 1 ? .12 : 0)) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = s.trail ?? (deep ? 1 + (st.trail - 1) * .22 : st.trail), rises = s.peak ? peak : rise, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08) + (s.lips ? L * .06 : 0), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
+  const cy = ceil(max(tallest(B.up) * L * wide + reach(s.top) * .95, (tallest(B.down) + (state === 1 ? .12 : 0)) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = s.trail ?? (deep ? 1 + (st.trail - 1) * .22 : st.trail), rises = s.ribbon ? ribbon : s.peak ? peak : rise, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08) + (s.lips ? L * .06 : 0), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
   // Discus, angelfish and gouramis hold the body still and row with their side fins.
   const glides = deep || s.body === 'gourami' || s.body === 'pearl' || s.body === 'kisser', phase = frame * PI / 4, bend = x => { const k = max(0, (nose - x) / L); return sin(phase + k * 3.4) * L * .062 * st.wave * k ** 1.8 * .1; }; // almost still from the side: swimSide does the swinging
   const mark = variety?.mark ?? s.mark, swap = variety?.swap;
