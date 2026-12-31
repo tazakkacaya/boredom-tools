@@ -103,11 +103,18 @@ function draw(s, L, frame, color, state) {
   plainOver(g, bare, 0);
   s.eel ? swimSide(g, cx + body * .86, L * .5, phase, .34, 9) : swimSide(g, cx + body * .6, L * .85, phase, s.swing ?? (s.lips ? .22 : s.wen ? .24 : .34));
   const was = g.d.slice();
-  // Gill covers swing out like a collar, and the dark skin below them hangs down as a beard.
+  // A flare seen from the side: the head keeps its shape. The cheek plate lifts from eye level down and shows the red gill behind it, and dark skin bulges out below the throat.
   if (state === 4) {
-    const [X, Y] = at(.79, .1), beard = s.beard ?? 'wine', big = L * .14, plate = s.mark({ ...p, u: .86, v: 0, x: 40, y: 200, X: .5, Y: 0 });
-    for (let x = -big; x <= big * .75; x++) { const q = (x + big) / (big * 1.75), h = down(.8) + L * .125 * sin(PI * q) ** .7; for (let y = down(.8) * .5; y <= h; y++) put(g, X + x, Y + y - down(.8) * .1, y > h - 1.2 || round(x) % 3 === 0 ? darker(ink(beard)) : ink(beard)); }
-    for (let x = -big; x <= big * .7; x++) for (let y = -big * 1.15; y <= big * 1.15; y++) { const d = hypot(x / (x < 0 ? big : big * .7), y / (big * 1.15)); if (d <= 1) put(g, X + x, Y + y, x < 0 && d > .8 ? darker(ink(beard)) : x < 0 && d > .6 ? lighter(plate) : plate); }
+    const skin = ink(s.beard ?? 'wine'), rim = darker(skin), G = (s.gill ?? .8) - .015, from = G - .015, to = G + .105;
+    for (let x = from * body; x <= to * body; x += .5) {
+      const q = (x / body - from) / (to - from), [X, Y] = at(x / body, 1), h = L * .085 * sin(PI * q ** .8) ** .6 - (round(X) % 3 ? 0 : 1);
+      for (let y = -1; y <= h; y++) put(g, X - y * .25, Y + y, y > h - 1.3 || round(X) % 3 === 0 ? rim : skin);
+    }
+    for (let v = -.12; v <= .98; v += .02) {
+      const k = (v + .12) / 1.1, [X, Y] = at(G - .035 * cos(v * 1.7), v), wide = L * .042 * sin(PI * min(1, k * .8 + .06));
+      for (let x = 0; x <= wide; x++) put(g, X - x, Y, x > wide - 1 ? rim : skin);
+      const x = round(X + 1), y = round(Y), c = g.d[y * g.w + x]; if (c) put(g, x, y, lighter(c));
+    }
   }
   // Side fin: a small rayed fan that flaps.
   if (s.side && L > 22) {
