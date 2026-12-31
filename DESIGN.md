@@ -84,6 +84,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Messages and what is held have their own line right under the tank, so they never share a row with the buttons (owner).
 - Fish have small habits (`deed` in `tank-scene.js`): sifting sand, grazing stones, sipping air, hovering and darting as a school. Pairs court in their own way before and while they breed (`courting`, `FORM`). Keep them close to real behaviour and name the source.
 - Small fish swim in bursts and glides, and the nose points where they go (`gait`, `tilt`, `pitched` in `tank-scene.js`). A dart runs through the school as a wave, each fish with its own start, speed and angle (`dash`). Never move the tail more than 2 of its 8 pictures per step, or it seems to stand still (owner: darting fish looked like floating robots).
+- Anything a fish eats, scrapes, digs or breathes is touched with its mouth (owner). Use `reach(x, y, angle)` in `tank-scene.js`, never `toward`: it measures the mouth from the picture, leans the fish nose up or nose down, and may bring the back above the normal swimming limit. Fins never stick out of the water.
 - Picking an animal zooms in on it, or on its school, in whole steps so pixels stay square. Zoom can be switched off, and every pointer position goes through `toWorld()`.
 - Long lists come in pages (owner): up to 9 tiles in the tray, as many as fit in the book. Arrows, a swipe, the wheel or `[` and `]` turn them. Do not add rows that scroll sideways.
 - Shapes are chosen from six pictures (owner). The wheel changes the size.
