@@ -5,7 +5,7 @@ import { COLOR, crisp, E, FREE, PI, abs, atan2, both, ceil, clamp, cos, curve, d
 // Every plant and piece of decor comes in SHAPES arrangements and in the sizes of SCALES.
 export const SHAPES = 6, SCALES = [.6, .8, 1, 1.3, 1.65];
 // [width, height] at full growth. The floating ones hang from the surface: their height is the length of the roots.
-export const PLANT_SIZE = { grass: [54, 40], moss: [30, 24], kelp: [52, 150], crypt: [62, 36], val: [44, 170], leaf: [62, 84], cabomba: [60, 112], fern: [66, 58], red: [60, 74], anubias: [62, 40], sword: [112, 80], tiger: [80, 76], lily: [66, 0], duck: [72, 7], salvinia: [70, 12], frogbit: [78, 34], redroot: [70, 26], lettuce: [64, 40],
+export const PLANT_SIZE = { grass: [54, 40], moss: [30, 24], kelp: [52, 150], crypt: [62, 36], val: [44, 170], leaf: [62, 84], cabomba: [60, 112], fern: [66, 58], red: [60, 74], anubias: [62, 40], sword: [112, 80], tiger: [80, 76], lily: [66, 0], duck: [112, 9], salvinia: [116, 20], frogbit: [132, 52], redroot: [112, 34], lettuce: [150, 56],
   // Tall and wide ones for the back of the tank.
   ludwigia: [122, 124], rotala: [136, 112], hygro: [138, 154], ambulia: [128, 142], giantval: [140, 192], bacopa: [114, 116], jungle: [166, 134], bolbitis: [136, 104], bamboo: [112, 178], crinum: [150, 172], hornwort: [140, 184], mosswall: [140, 116],
   // Version 14: the lace plant, pennywort, banana lily, moneywort and more anubias. Heights keep the real order: petite 5 cm, nana 13, coffeefolia 15, barteri 30 (buildyouraquarium.com, portlandaquarium.net, buceplant.com).
@@ -23,7 +23,7 @@ export const FLOATS = new Set(['duck', 'salvinia', 'frogbit', 'redroot', 'lettuc
 export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, color = false } = {}) {
   const z = SCALES[size], [wide, full] = PLANT_SIZE[kind], tall = max(5, round((full * z || room) * (.12 + .88 * grow))), floats = FLOATS.has(kind);
   return once(`${kind}/${shape}/${size}/${tall}/${grow === 1}/${color}`, () => {
-    const g = grid((wide + (SPILL[kind] ?? 0)) * z + 30, tall + 24), cx = g.w / 2, ground = floats ? 13 : g.h - 1, dark = E(1, 'leaf'), stem = E(1, 'green'), k = z ** .6;
+    const g = grid((wide + (SPILL[kind] ?? 0)) * z + 30, tall + (floats ? 40 : 24)), cx = g.w / 2, ground = floats ? kind === 'lettuce' ? 27 : 13 : g.h - 1, dark = E(1, 'leaf'), stem = E(1, 'green'), k = z ** .6;
     const R = n => mix(shape * 977 + n * 61 + 17), pickN = (n, a, b) => a + floor(R(n) * (b - a + 1));
     const sway = dy => sin(dy / 26 + shape * 1.7) * min(6, abs(dy) / 14), dot = (dx, dy, v) => put(g, cx + dx, ground - dy, v);
     // A leaf along a curve from (x, y), turned by angle, bending by droop, with a darker vein.
@@ -198,14 +198,19 @@ export function plantShape(kind, { shape = 0, size = 2, grow = 1, room = 180, co
       }
     } else {
       // Floating plants spread along the surface as they grow, and their roots sway below.
-      const span = wide * z * (.35 + .65 * grow), each_ = { duck: 7, salvinia: 13, frogbit: 23, redroot: 16, lettuce: 34 }[kind] * (kind === 'duck' ? 1 : k), n = max(1, round(span / each_));
+      // Sizes are real ones at the 10 dots per cm of the fish (theaquariumadviser.com, portlandaquarium.net, gensou.sg, aqua-fish.net): duckweed under half a cm, a pair of salvinia leaves 2 to 3,
+      // red root floater 3, a rosette of frogbit 4 to 5 with leaves of 2 to 3, and water lettuce 8 cm here (5 to 20 in tanks).
+      const span = wide * z * (.35 + .65 * grow), each_ = { duck: 5, salvinia: 19, frogbit: 40, redroot: 25, lettuce: 74 }[kind] * (kind === 'duck' ? 1 : k), n = max(1, round(span / each_));
       for (let i = 0; i < n; i++) {
-        const x = (n > 1 ? i / (n - 1) - .5 : 0) * (span - each_ * .6) + (R(i + 50) - .5) * each_ * .4, long = tall * (.6 + R(i + 60) * .4), up = R(i + 70) < .3 ? 1 : 0;
-        if (kind === 'duck') { root(x, long, E(5, 'green')); pad(x, up, 2.6, 1.3, E(2, R(i + 80) < .4 ? 'mint' : 'green')); pad(x + 3, up, 1.8, 1, E(2, 'mint')); }
-        else if (kind === 'salvinia') { for (const q of [-2, 0, 2]) root(x + q, long, E(5, 'brown')); for (const d of [-1, 1]) leaf(x, 1, d > 0 ? .5 : PI - .5, 8 * k, 2.4 * k, d * .5, E(2, i % 2 ? 'mint' : 'green'), false); }
-        else if (kind === 'frogbit') { for (let q = -2; q <= 2; q++) root(x + q * 2, long * (1 - abs(q) * .15), E(5, 'leaf')); for (const d of [-1, 1]) pad(x + d * 6 * k, 1, 7 * k, 2.4 * k, E(2, d > 0 ? 'green' : 'mint')); if (grow === 1 && i === 0) flower(x, 7, 'cream'); }
-        else if (kind === 'redroot') { for (let q = -1; q <= 1; q++) root(x + q * 2, long, E(5, 'red')); for (const [d, name] of [[-1, 'rose'], [1, 'red'], [0, 'peach']]) pad(x + d * 5 * k, 1 + (d ? 0 : 1), 4 * k, 2.2 * k, E(d ? 1 : 2, name)); }
-        else { for (let q = -4; q <= 4; q++) root(x + q * 1.6, long * (1 - abs(q) * .1), E(5, 'shade')); for (const [a, len] of [[2.7, 14], [.44, 14], [2.2, 13], [.94, 13], [1.57, 11]]) leaf(x, 0, a, len * k * (.5 + grow * .5), 3.4 * k, 0, E(2, a > 1 && a < 2 ? 'mint+' : a > 2.4 || a < .6 ? 'green' : 'mint')); }
+        const x = (n > 1 ? i / (n - 1) - .5 : 0) * (span - each_ * .6) + (R(i + 50) - .5) * each_ * .3, long = tall * (.6 + R(i + 60) * .4), up = R(i + 70) < .3 ? 1 : 0;
+        if (kind === 'duck') { if (i % 2) root(x, long, E(5, 'green')); pad(x, up, 2.8, 1.4, E(2, R(i + 80) < .4 ? 'mint' : 'green')); pad(x + 3, 0, 2, 1, E(2, i % 3 ? 'green' : 'mint')); }
+        else if (kind === 'salvinia') { for (const q of [-4, -2, 0, 2, 4]) root(x + q, long * (1 - abs(q) * .08), E(5, 'brown')); for (const d of [-1, 1]) leaf(x, 1, d > 0 ? .42 : PI - .42, 12 * k, 3.1 * k, d * .42, E(2, (i + (d > 0)) % 3 ? 'green' : 'mint'), false); }
+        else if (kind === 'frogbit') { for (let q = -4; q <= 4; q++) root(x + q * 1.8, long * (1 - abs(q) * .1), E(5, 'leaf')); for (const d of [-1, 1]) { pad(x + d * 13 * k, 1, 11 * k, 2.8 * k, E(2, d > 0 ? 'green' : 'mint')); pad(x + d * 5 * k, 4 * k, 8 * k, 2.4 * k, E(2, d > 0 ? 'mint' : 'green')); } if (grow === 1 && i === 0) flower(x, 9, 'cream'); }
+        else if (kind === 'redroot') { for (let q = -2; q <= 2; q++) root(x + q * 1.8, long * (1 - abs(q) * .1), E(5, 'red')); for (const [d, y, name] of [[-1, 1, 'rose'], [1, 1, 'red'], [-.35, 3, 'peach'], [.4, 4, 'rose']]) pad(x + d * 8 * k, y, 6.5 * k, 2.5 * k, E(abs(d) === 1 ? 1 : 2, name)); }
+        else { // a head of thick, ribbed leaves: the outer ones lie on the water, the inner ones stand up
+          const m = k * (.45 + grow * .55); for (let q = -7; q <= 7; q++) root(x + q * 2.1, long * (1 - abs(q) * .07), E(5, 'shade'));
+          for (const [a, len, fat, name] of [[2.98, 35, 5.4, 'green'], [.16, 35, 5.4, 'green'], [2.62, 32, 6, 'green+'], [.52, 32, 6, 'green+'], [2.2, 26, 6, 'mint'], [.94, 26, 6, 'mint'], [1.78, 21, 5.4, 'mint+'], [1.32, 21, 5.4, 'mint+']]) leaf(x, 0, a, len * m, fat * m, (a > 1.57 ? -.22 : .22) * -1, E(2, name), true, .06);
+        }
       }
     }
     return Object.assign(finish(g, color, false), { line: ground + 2 });

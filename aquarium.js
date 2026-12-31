@@ -78,7 +78,7 @@ export function setupAquarium() {
   let tool = null;
   const holds = is => tool?.is === is;
   const scene = makeScene(view, { follow: friend, spot: () => reached('spot'), cue: is => { if (is !== 'visitor') return noise.play(is); const v = R.visitor(), key = `${v.kind}${v.special}${v.rare}`; if (key !== rang) { rang = key; ring_(); noise.play('visitor'); } },
-    often: TEST, wing: (kind, on) => later_(`A ${plain(WINGS[kind].name)} is resting ${on ? `on the ${plain(R.PLANTS[on].name)}` : 'at the edge of the water'}.`) }), st = scene.state;
+    wing: (kind, on) => later_(`A ${plain(WINGS[kind].name)} is resting ${on ? `on the ${plain(R.PLANTS[on].name)}` : 'at the edge of the water'}.`) }), st = scene.state;
   const T = () => R.tank, noise = makeSound(() => R.tank.sound);
   let rang = ''; // the visitor that was announced already
 

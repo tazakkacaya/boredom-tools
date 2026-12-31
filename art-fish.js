@@ -253,10 +253,61 @@ const SHRIMP = {
   amano: { long: 45, legs: 'grey', skin: (s, v, x) => abs(v - .25) < .2 && x % 4 === 0 ? E(1, 'brown') : E(2, v < -.45 ? 'tan' : 'silver') },
   crystal: { long: 29, legs: 'pink', skin: s => s < .14 || s > .3 && s < .5 || s > .72 && s < .9 ? E(1, 'red') : E(2, 'white') },
   matano: { long: 24, legs: 'white', skin: (s, v, x, y) => hypot((x % 5) - 2, ((y + (floor(x / 5) & 1) * 2) % 5) - 2) < 1.1 ? E(2, 'white') : E(1, 'rose') },
-  bamboo: { long: 62, legs: 'brown', fans: 'tan', skin: (s, v, x, y) => v < -.55 ? E(2, 'cream') : abs(v - .15) < .12 && s > .12 ? E(1, 'bark') : both(x, y, .22, 'tan', 'brown', v < 0 ? .7 : .4) },
-  vampire: { long: 80, fat: 1.35, stout: true, legs: 'slate', fans: 'shade', skin: (s, v, x, y) => both(x, y, .3 - v * .25, v > .45 ? 'stone' : 'shade', v > .2 ? 'grey' : 'slate', .55 - v * .5) },
+  bamboo: { long: 62, big: { slim: .74, slope: .75, leg: .52, arm: .95 }, legs: 'brown', near: 'brown', arm: 'bark', fans: 'cream', hair: 'tan', skin: (t, v, x, y) => v < -.42 ? E(2, 'cream') : v < -.3 ? E(1, 'bark-') : t > .5 && abs(v - .12) < .09 || t > .56 && abs(v - .5) < .08 ? E(1, 'bark-') : t <= .5 && t * 11 % 1 < .3 && v > -.1 ? E(2, 'tan') : both(x, y, .3, 'brown', 'bark', v > .3 ? .5 : .2) },
+  vampire: { long: 84, big: { slim: 1, slope: 1, leg: 1, arm: 1 }, legs: 'shade', near: 'grey', arm: 'slate', fans: 'silver', hair: 'grey', spots: true, skin: (t, v, x, y) => v > .62 ? E(2, 'stone') : both(x, y, .35, v < -.2 ? 'slate' : 'shade', v < -.2 ? 'shade' : 'grey', v < -.2 ? .25 : .3 + v * .4) },
 };
+// The two large filter shrimp have a build of their own, drawn after photographs (commons.wikimedia.org: Atya gabonensis by Citron and Ray eye, Atyopsis moluccensis):
+// the head is held high, the back slopes down to a tail that touches the ground, the shell of the head covers half the body, and five rounded plates follow. The front walking legs are the thickest, most of all in the vampire shrimp.
+// Four arms end in fine bristles instead of claws. Open, they stand in the current like small umbrellas; one after another they fold and go to the mouth.
+function fanShrimp(s, L, frame, color, variety, state) {
+  const young = state === 3, { slim, slope, leg, arm } = s.big, phase = frame * PI / 4, swap = variety?.swap, skin = variety?.skin ?? s.skin, pale = cell => young ? lighter(cell) : cell;
+  const tint = cell => { const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return pale(cell); };
+  const x0 = ceil(L * .1), up = ceil(L * .16), floor_ = up + round(L * .56), g = grid(L * 1.52 + x0, floor_ + 1), P = (u, v) => [x0 + u * L, up + v * L];
+  const back = curve([[0, .5], [.12, .42], [.27, .335], [.43, .262], [.6, .212], [.76, .19], [.9, .205], [.98, .235]].map(([u, v]) => P(u, .24 + (v - .24) * slope + (1 - slope) * .06)), 9), last = back.length - 1, at = t => back[round(clamp(t, 0, 1) * last)];
+  const thick = profile([[0, .034], [.18, .062], [.42, .092], [.5, .104], [.68, .126], [.82, .112], [.94, .072], [1, .02]].map(([t, h]) => [t, h * slim * L]));
+  const blob = (x, y, r, v) => { for (let a = -ceil(r); a <= r; a++) for (let b = -ceil(r); b <= r; b++) if (a * a + b * b <= r * r + .3) put(g, x + a, y + b, v); };
+  const limb = (pts, r0, r1, name, dots) => { const c = curve(pts, 9); c.forEach(([x, y], k) => { const r = lerp(r0, r1, k / (c.length - 1)); blob(x, y, r, tint(E(2, name))); }); if (dots) c.forEach(([x, y], k) => { if (k % 3 === 1) put(g, x + (k % 2 ? 1 : -1) * r0 * .3, y, tint(E(1, 'edge'))); }); };
+  // A leg: a thick upper half that goes out and down, a knee with a dark ring, and a thin lower half that ends in a claw.
+  const foot = (u, bend, step, r, name, dots) => {
+    const [x, y] = at(u), lift = max(0, cos(phase + step)) * L * .022, dx = sin(phase + step) * L * .024, top = y + thick(u) * .5, kx = x + L * bend, ky = top + (floor_ - top) * .56, ex = x + L * (bend * 1.12 + .012) + dx, ey = floor_ - 1 - lift;
+    limb([[kx, ky], [(kx + ex) / 2 + L * .012, (ky + ey) / 2], [ex, ey]], r * .8, .3, name, false); limb([[x, top], [(x + kx) / 2 + L * bend * .3, (top + ky) / 2], [kx, ky]], r * 1.35, r * .95, name, dots);
+    for (let q = -r * .9; q <= r * .9; q++) put(g, kx + q, ky + 1, tint(E(1, color ? `${name.replace('-', '')}_` : 'edge')));
+  };
+  const hair = tint(E(5, s.legs)) | FREE, r = max(.7, L * .026 * leg), [hx, hy] = at(.96);
+  // The far side first: legs, arms and one feeler.
+  path(g, curve([[hx, hy - 1], [hx + L * .2, hy - L * .16], [hx + L * .46, hy - L * .1 + sin(phase + 1)]], 8), hair);
+  const far = darker(E(2, s.legs)); for (const [u, bend, step] of [[.82, .17, 2], [.7, .085, 3.6], [.58, -.03, 5]]) { const name = names[base(hue(far)) - 1]; foot(u, bend, step, r * .8, `${name}-`, false); }
+  const fan = (u, v, turn, k, near) => { // one arm with its bristles
+    const wave = sin(phase + k * 1.6), open = clamp(.66 + wave * .6, .14, 1), [sx, sy] = [hx - L * .09, hy + thick(.9) * .75], shut = 1 - open, wx = hx + L * (u - shut * .06) * arm, wy = hy + L * (v + shut * .04) * arm, R = L * .19 * (.8 + .2 * open), wide = .16 + open * .5, a0 = turn + shut * .5;
+    const rays = 10; for (let q = 0; q <= rays; q++) { const p = q / rays - .5, a = a0 + p * 2 * wide + p * p * p * 1.6 * open, long_ = R * (1 - .5 * p * p * 2), n = ceil(long_ * 1.4); for (let e = 1; e <= n; e++) { const c = e / n; if (c > .78 && q % 2) continue; put(g, wx + cos(a) * e / 1.4, wy + sin(a) * e / 1.4, tint(q % 2 ? E(2, near ? `${s.fans}+` : s.fans) : E(5, near ? s.hair : `${s.hair}-`)) | FREE); } }
+    limb([[sx, sy], [(sx + wx) / 2 - L * .01, max(sy, wy) + L * .02], [wx, wy]], r * .6, r * .4, near ? s.arm : `${s.arm}-`, false);
+  };
+  fan(.1, -.04, -.9, 0, false); fan(.13, .16, .5, 2, false);
+  // The tail: four narrow leaves that open on the ground.
+  for (const d of [.55, .25, -.05, -.32]) { const [x, y] = at(.03), a = PI - .42 * slope - d, n = L * .125; for (let e = 0; e <= n; e++) { const w = sin(PI * min(1, (e + 1) / (n + 1)) ** .7) * L * .026; for (let k = -w; k <= w; k += .5) { const px = x + cos(a) * e - sin(a) * k, py = y + sin(a) * -e * -1 + cos(a) * k; put(g, px, min(floor_ - 1, py), tint(k > w - 1 ? darker(skin(.02, .2, e, k)) : skin(.02, .2, floor(px), floor(py)))); } } }
+  for (let i = 0; i < 4; i++) { const u = .16 + i * .09, [x, y] = at(u), step = sin(phase * 2 + i) * L * .012; limb([[x, y + thick(u) * .8], [x - L * .012 + step, y + thick(u) + L * .05]], r * .7, r * .45, `${s.legs}-`, false); }
+  const plates = [.09, .17, .255, .34, .425], neck = .5;
+  each(g, (x, y) => {
+    let best = 1e9, k = 0; for (let i = 0; i <= last; i++) { const d = (x - back[i][0]) ** 2 + (y - back[i][1]) ** 2; if (d < best) { best = d; k = i; } }
+    const t = k / last, R = thick(t), a = back[max(0, k - 1)], b = back[min(last, k + 1)], v = best ** .5 / R * ((b[0] - a[0]) * (y - back[k][1]) - (b[1] - a[1]) * (x - back[k][0]) > 0 ? 1 : -1); if (abs(v) > (t < neck && v > 0 ? 1 + .16 * abs(sin(t * 37)) : 1)) return 0;
+    const cell = tint(skin(t, v, x, y)), bow = t - (v - .1) ** 2 * .035; // the edges of the plates are bows, not straight lines
+    if (abs(bow - neck) < .0065) return tint(E(1, color ? `${s.legs}_` : 'edge'));
+    const p = plates.find(q => bow >= q && bow < q + .028); if (p !== undefined) return bow < p + .011 ? darker(cell) : v < .5 ? lighter(cell) : cell;
+    return v < -.45 && v > -.8 && t > neck + .04 && t < .92 ? lighter(cell) : cell;
+  });
+  if (state === 1) for (let k = 0; k < 14; k++) { const u = .17 + (k % 7) * .04, [x, y] = at(u); put(g, x, y + thick(u) + 1 + (k > 6 ? 2 : 0), E(2, k % 3 ? 'gold' : 'yellow+')); put(g, x + 1, y + thick(u) + 1 + (k > 6 ? 2 : 0), E(2, 'gold')); }
+  // The near side: three legs, the first one heavy and speckled, then two arms.
+  foot(.56, -.07, 0, r * .85, s.near, s.spots); foot(.68, .05, 1.7, r * .95, s.near, s.spots); foot(.8, .13, 3.3, r * 1.55, s.near, s.spots);
+  fan(.13, .05, -.25, 1, true); fan(.06, .19, 1.05, 3, true);
+  const [ex, ey] = at(.93), qx = floor(ex) + .5, qy = floor(ey - thick(.93) * .35) + .5, nose = at(1);
+  line(g, ex - L * .02, ey - thick(.93) * .95, nose[0] + L * .055, nose[1] - thick(.96) * .75, tint(E(1, `${s.legs}_`))); line(g, ex, ey - thick(.93) * .8, nose[0] + L * .03, nose[1] - thick(.96) * .55, tint(E(1, s.legs)));
+  if (L > 45) for (const [a, b] of [[-1.5, -.5], [-1.5, .5], [-.5, -1.5], [.5, -1.5], [-.5, 1.5], [.5, 1.5], [1.5, .5], [1.5, -.5]]) put(g, qx + a, qy + b, E(1, 'coal'));
+  for (const a of [-.5, .5]) for (const b of [-.5, .5]) put(g, qx + a, qy + b, a > 0 && b < 0 ? E(2, 'white') : E(1, 'coal'));
+  path(g, curve([[hx, hy], [hx + L * .16, hy - L * .24 + sin(phase) * .6], [hx + L * .4, hy - L * .3 + sin(phase) * 1.4]], 8), hair);
+  return finish(g, color);
+}
 function shrimp(s, L, frame, color, variety, state) {
+  if (s.big) return fanShrimp(s, L, frame, color, variety, state);
   if (state === 3) { const skin = variety?.skin ?? s.skin; s = { ...s, skin: (a, v, x, y) => (floor(x) + floor(y)) % 2 && a < .55 ? E(2, 'white') : lighter(skin(a, v, x, y)) }; variety = variety && { ...variety, skin: s.skin }; state = 0; } // young shrimp are almost clear
   if (variety) s = { ...s, ...variety, long: s.long };
   const phase = frame * PI / 4, skin = variety?.skin ?? s.skin, swap = variety?.swap;
@@ -267,20 +318,8 @@ function shrimp(s, L, frame, color, variety, state) {
   const head = at(1), long = L * .66;
   for (const [k, rise] of [[1, .5], [.8, .8]]) path(g, curve([[head[0] - 1, head[1] - 1], [head[0] + long * .4 * k, head[1] - long * rise * .55 + sin(phase) * .6], [head[0] + long * k, head[1] - long * rise * .35 + sin(phase + 1) * 1.4]], 6), limb);
   const legs = L < 30 ? 3 : 5, floor_ = L * .66 + oy;
-  for (let i = 0; i < legs; i++) { const [x, y] = at(.58 + i * .32 / (legs - 1)), step = sin(phase + i * 1.6) * L * .035; for (let w = 0; w < (s.stout ? max(1, round(L * .028)) : 1); w++) path(g, [[x + w, y + L * .05], [x + w + L * .05 + step, y + L * .2], [x + w * .6 + L * .02 + step, floor_ - max(0, cos(phase + i * 1.6)) * L * .03]], leg); }
+  for (let i = 0; i < legs; i++) { const [x, y] = at(.58 + i * .32 / (legs - 1)), step = sin(phase + i * 1.6) * L * .035; path(g, [[x, y + L * .05], [x + L * .05 + step, y + L * .2], [x + L * .02 + step, floor_ - max(0, cos(phase + i * 1.6)) * L * .03]], leg); }
   for (let i = 0; i < 4; i++) { const [x, y] = at(.2 + i * .1), step = sin(phase * 2 + i) * L * .02; line(g, x, y + L * .04, x - L * .03 + step, y + L * .15, leg); }
-  // Filter shrimp hold feathery fans open in the current, and close them one after another to eat.
-  if (s.fans) for (const [k, ox, oy_, turn] of [[2, .06, .13, .75], [0, .1, .06, -.35], [1, .17, .12, .2]]) {
-    const open = .5 + .5 * sin(phase + k * 2.1), wide = .35 + open * .6, R = L * (.15 + open * .035), wx = head[0] + L * ox, wy = head[1] + L * oy_;
-    line(g, head[0] - L * .06, head[1] + L * .06, wx, wy, leg);
-    if (s.stout) line(g, head[0] - L * .06, head[1] + L * .06 + 1, wx, wy + 1, leg);
-    for (let x = floor(wx - R); x <= wx + R; x++) for (let y = floor(wy - R); y <= wy + R; y++) {
-      const r = hypot(x - wx, y - wy), a = atan2(y - wy, x - wx) - turn;
-      if (abs(a) > wide || r > R * (1 - .12 * abs(a / wide) ** 3) || r < 1) continue;
-      const ray = abs(sin((a / wide) * PI * 3.5)) > .72;
-      put(g, x, y, tint(ray ? E(5, s.fans) : E(2, `${s.fans}+`)));
-    }
-  }
   // Tail fan: three leaves.
   for (const d of [-.5, 0, .5]) for (let i = 0; i <= L * .13; i++) { const w = sin(PI * min(1, (i + 1) / (L * .13 + 1)) ** .8) * L * .028; for (let k = -w; k <= w; k++) put(g, spine[0][0] - i * cos(d - .7) + 1, spine[0][1] - i * sin(d - .7) + k, tint(k > w - 1 ? darker(skin(.02, 0, i, 3)) : skin(.02, 0, i, 3))); }
   each(g, (x, y) => {
