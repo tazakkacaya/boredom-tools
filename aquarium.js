@@ -41,7 +41,7 @@ function picture(shape, { unknown = false, w = 96, h = 72 } = {}) {
   const ox = Math.floor((w - shape.w) / 2), oy = Math.floor((h - shape.h) / 2), own = shape.f && !unknown ? fishColors(shape) : null;
   for (let j = 0; j < shape.h; j++) for (let i = 0; i < shape.w; i++) {
     const v = shape.d[j * shape.w + i], x = ox + i, y = oy + j;
-    if (v && v !== 3) dots[y * w + x] = own ? own[j * shape.w + i] : dayColors[unknown ? tone(x, y, .5) : v];
+    if (v && v !== 3) { const q = own ? own[j * shape.w + i] : dayColors[unknown ? tone(x, y, .5) : v], solid = unknown || !shape.glass ? 1 : .55 + shape.glass[v] * .45; dots[y * w + x] = solid < 1 ? (q & 0xffffff | Math.round(255 * solid) << 24) >>> 0 : q; }
   }
   g.putImageData(img, 0, 0);
   el.setAttribute('aria-hidden', 'true');

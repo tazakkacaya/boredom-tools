@@ -3,7 +3,7 @@ import { base, COLOR, N, cool, crisp, mix, PASTELS, relief, tone } from './art-c
 import { BABY } from './art-babies.js';
 import { ageOf } from './art-young.js';
 import { isBetta, stock, STRAINS } from './fish-facts.js';
-import { fishLong, fishShape, isSnail } from './art-fish.js';
+import { fishLong, fishShape, glassOf, isSnail } from './art-fish.js';
 import { WINGS, wingShape } from './art-wings.js';
 import { backdropShape, plantOf, plantShape, rockShape } from './art-plants.js';
 import { foam, guards, nests, ready, WAY_WORDS, wayOf as breedsBy } from './tank-family.js';
@@ -128,7 +128,7 @@ export function makeScene(view, hooks) {
     const n = Math.max(0, j / s.h - .46) * 2.1 + Math.max(0, i / s.w - .55) * 1.9 + Math.max(0, 6 - (s.h - j)) * .16, at = Math.min(3.99, n), low = Math.floor(at), turned = turn[j * s.w + i], step = Math.max(0, low + (tone(i, j, crisp(at - low)) === 1 ? 1 : 0) - turned);
     return 8 | (far ? step < 2 ? turned > 0 && step < 1 ? 0 : 4 : ORDER[Math.min(5, step - 1)] : turned > 0 && step < 2 ? 32 : ORDER[Math.min(6, step)]);
   };
-  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null, form = false, far = false, roof = 0, mask = null, dim = 0 } = {}) {
+  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null, form = false, far = false, roof = 0, mask = null, dim = 0, glass = null } = {}) {
     x = Math.round(x); y = Math.round(y); const turn = tank.color && !thin ? relief(s, form) : null, { w, h, d } = s;
     for (let j = 0; j < h; j++) {
       const row = y + j;
@@ -141,6 +141,7 @@ export function makeScene(view, hooks) {
         const seen_ = mask ? mask(col, row) : 1; if (!seen_) continue; // 2: in the dark of a cave
         if (dim) { const q = turn?.[j * w + i] ?? 0, k = row * W + col; if (dim > 1) behind.set(k, sheet[k] | veil[k] << 8); sheet[k] = v === 3 ? 2 : v; veil[k] = (dim > 1 ? 136 : 8) | ORDER[Math.min(6, dim + Math.max(0, -q))]; continue; } // on the back wall: the quiet colors of plants and decor, darker, and never a highlight
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
+        if (glass && glass[v] < 1) { const k = row * W + col; through.set(k, [v, sheet[k], veil[k], glass[v]]); } else if (through.size) through.delete(row * W + col);
         sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * w + i] ? turn[j * w + i] > 0 ? 104 : 72 | ORDER[-turn[j * w + i]] : 72; if (seen_ === 2) { const k = row * W + col, q = veil[k]; veil[k] = 72 | deeper(q & 32 ? 0 : q, q & 32 ? 1 : 2); }
       }
     }
@@ -1157,7 +1158,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     stamp(s, w.x - left, w.y - foot_ + (rest_ ? 0 : 8), { flip: w.dir < 0, night: night && !color });
   }
   function paint() {
-    gleams = []; halo = new Map(); behind.clear();
+    gleams = []; halo = new Map(); behind.clear(); through.clear();
     const light = lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
     const look = tank.looks[tank.at], tea = look.theme === 'black', line = color ? c.white : night ? 2 : 1, back = color ? tea ? c.t2 : night ? c.w1 : c.w2 : night ? 1 : 2, mark = color ? c.edge : night ? 2 : 1, clear = color ? c.white : night ? 1 : 2, ink = night ? 2 : 1;
     const pool = water(light, color, tank.scenes[tank.at], look); sheet.set(pool[0]); veil.set(pool[1]);
@@ -1193,7 +1194,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       }
       const flip = !f.up && !f.flat && side < 0, mask = !still && f.cave ? hidden(f) : null; if (color && !mask && !f.flat) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
       if (color && f.flat && f.hold) { wallShade(s, f.x - s.w / 2, y); stamp(s, f.x - s.w / 2, y, { night, dim: f.hold.o ? 1 : 2 }); return; }
-      stamp(s, f.x - s.w / 2, y, { flip, night, mask, roof: f.leap || f.dry ? 0 : Math.max(0, TOP + Math.round(dip) - 2) });
+      stamp(s, f.x - s.w / 2, y, { flip, night, mask, glass: color ? glassOf(i.kind) : null, roof: f.leap || f.dry ? 0 : Math.max(0, TOP + Math.round(dip) - 2) });
       if (color && !mask && (NEON.has(i.kind) || GLINT.has(i.kind)) && !(i.sex && DULL.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
     };
     // Food that is grazed on, such as cucumber, lies in front of plants and decor so it stays in sight, but behind the animals that eat it (owner). Small bits float in front.
@@ -1284,6 +1285,11 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // What clings to the back wall is as far away as the plants on the backdrop, so it is a little softer than the rest (owner): half its own dots, half their blur, and the water in front of it takes a bit of its color.
   // 128 without 64 marks such a dot, and behind holds what was there before. Whatever is drawn over it later clears the mark.
   const behind = new Map();
+  // A shell of glass (glassOf in art-fish.js) mixes with what lies behind it. through: the dot, what was there before, and how solid it is.
+  const through = new Map(), lit = (p, k, s, v) => (v & 192) === 192 ? p[s] : p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + s];
+  function clear_(out, p) {
+    for (const [k, [own, s, v, solid]] of through) { if (sheet[k] !== own || !(veil[k] & 64)) continue; const a = out[k], b = lit(p, k, s, v), m = n => Math.round((b >> n & 255) + ((a >> n & 255) - (b >> n & 255)) * solid); out[k] = (255 << 24 | m(16) << 16 | m(8) << 8 | m(0)) >>> 0; }
+  }
   function hazy(out, p) {
     if (!behind.size) return; const far_ = k => (veil[k] & 192) === 128, done = []; const wide = 1; // only a touch of blur: the pattern must stay readable (owner)
     for (const [k, was] of behind) {
@@ -1293,7 +1299,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     }
     for (let i = 0; i < done.length; i += 4) out[done[i]] = (255 << 24 | Math.min(255, done[i + 3]) << 16 | Math.min(255, done[i + 2]) << 8 | Math.min(255, done[i + 1])) >>> 0;
   }
-  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { let v = veil[k]; if ((v & 192) === 192) { out[k] = p[sheet[k]]; continue; }  out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } hazy(out, p); glow(out); if (gloom) { const less = DIM[tank.looks[tank.at].theme === 'black' ? 1 : 0]; for (let k = W * TOP; k < n; k++) { let q = gloom[k]; if (!q || (veil[k] & 192) === 192) continue; if (veil[k] & 64) q = Math.min(100, q * 1.2 | 0); // fish swim through the shade and get as dark as all the rest, their shine too (owner)
+  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { let v = veil[k]; if ((v & 192) === 192) { out[k] = p[sheet[k]]; continue; }  out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } clear_(out, p); hazy(out, p); glow(out); if (gloom) { const less = DIM[tank.looks[tank.at].theme === 'black' ? 1 : 0]; for (let k = W * TOP; k < n; k++) { let q = gloom[k]; if (!q || (veil[k] & 192) === 192) continue; if (veil[k] & 64) q = Math.min(100, q * 1.2 | 0); // fish swim through the shade and get as dark as all the rest, their shine too (owner)
       const [a, b, d] = less[q], v = out[k]; out[k] = (255 << 24 | ((v >> 16 & 255) * d >> 8) << 16 | ((v >> 8 & 255) * b >> 8) << 8 | (v & 255) * a >> 8) >>> 0; } } } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.

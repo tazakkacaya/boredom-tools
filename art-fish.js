@@ -115,7 +115,7 @@ export const VARIETY = {
   cherry: [{ name: 'Yellow shrimp', swap: { red: 'yellow', rose: 'yellow' } }, { name: 'Green jade shrimp', swap: { red: 'leaf', rose: 'green' } }],
   blue: [{ name: 'Blue rili shrimp', skin: (s, v, x, y) => s > .3 && s < .66 ? E(2, 'w1') : SHRIMP.blue.skin(s, v, x, y) }],
   matano: [{ name: 'Blue bolt shrimp', legs: 'blue', skin: (s, v, x, y) => both(x, y, s > .62 ? .8 : .1, s > .62 ? 'blue' : 'w2', s > .62 ? 'deep' : 'blue', s > .62 ? s - .2 : s * .8) }],
-  amano: [{ name: 'Snow Amano shrimp', pale: true, swap: { tan: 'white', brown: 'silver', silver: 'white', grey: 'silver' } }],
+  amano: [{ name: 'Snow Amano shrimp', pale: true, swap: { tan: 'white', bark: 'stone', silver: 'white', grey: 'silver' } }],
   crystal: [{ name: 'Crystal black shrimp', swap: { red: 'coal', pink: 'grey' } }],
   angel: [{ name: 'Koi angelfish', mark: (u, v) => u > .62 && v < .1 ? E(2, 'orange') : wave(u, v, 8) > .62 ? E(1, 'coal') : E(2, 'white'), swap: { cream: 'white' } }],
   discus: [{ name: 'Blue diamond discus', mark: (u, v, x, y) => both(x, y, .2, 'aqua', 'blue', .55 - v * .4), swap: {} }],
@@ -250,7 +250,7 @@ function fish(s, L, frame, color, variety, state, y) {
 const SHRIMP = {
   cherry: { long: 33, legs: 'rose', skin: (s, v, x, y) => both(x, y, .5 - v * .25, 'red', 'rose', v > .4 ? .8 : .2) },
   blue: { long: 33, legs: 'blue', skin: (s, v, x, y) => both(x, y, .72 - v * .2, 'blue', 'deep', .55 - v * .3) },
-  amano: { long: 45, legs: 'grey', skin: (s, v, x) => abs(v - .25) < .2 && x % 4 === 0 ? E(1, 'brown') : E(2, v < -.45 ? 'tan' : 'silver') },
+  amano: { long: 45, legs: 'grey', skin: (s, v, x) => abs(v - .3) < .17 && x % 5 < 2 || abs(v + .22) < .13 && x % 6 === 3 && s < .72 ? E(1, 'bark') : s > .74 && s < .9 && abs(v + .05) < .5 ? E(2, 'tan') : E(2, v < -.45 ? 'tan' : 'silver') }, // the stomach shows through the shell of the head
   crystal: { long: 29, legs: 'pink', skin: s => s < .14 || s > .3 && s < .5 || s > .72 && s < .9 ? E(1, 'red') : E(2, 'white') },
   matano: { long: 24, legs: 'white', skin: (s, v, x, y) => hypot((x % 5) - 2, ((y + (floor(x / 5) & 1) * 2) % 5) - 2) < 1.1 ? E(2, 'white') : E(1, 'rose') },
   bamboo: { long: 62, big: { slim: .74, slope: .75, leg: .52, arm: .95 }, legs: 'brown', near: 'brown', arm: 'bark', fans: 'cream', hair: 'tan', skin: (t, v, x, y) => v < -.42 ? E(2, 'cream') : v < -.3 ? E(1, 'bark-') : t > .5 && abs(v - .12) < .09 || t > .56 && abs(v - .5) < .08 ? E(1, 'bark-') : t <= .5 && t * 11 % 1 < .3 && v > -.1 ? E(2, 'tan') : both(x, y, .3, 'brown', 'bark', v > .3 ? .5 : .2) },
@@ -339,6 +339,15 @@ function shrimp(s, L, frame, color, variety, state) {
   return finish(g, color);
 }
 
+// Cherry and Amano shrimp have a shell you can look through (owner), unlike the solid colors of a crystal shrimp. Photographs: commons.wikimedia.org, categories Caridina multidentata and Neocaridina davidi.
+// How solid each color of the picture is, from 0 to 1: the pale parts of the shell let the most through, marks and outlines less, eyes and eggs nothing.
+const SEEN = {
+  cherry: { rest: .5, red: .72, coal: 1, gold: .95, 'yellow+': .7 },
+  amano: { rest: .46, silver: .44, white: .56, tan: .62, bark: .85, stone: .7, grey: .7, coal: 1, gold: .95, 'yellow+': .95 },
+};
+const glass = Object.fromEntries(Object.entries(SEEN).map(([kind, how]) => { const all = new Float32Array(256).fill(1); for (const [name, i] of Object.entries(COLOR)) { const plain = name.replace(/[-+_]$/, ''), k = how[name] ?? how[plain] ?? how.rest; all[i + 7] = k === 1 ? 1 : min(1, k + ({ '-': .1, '+': .04, _: .24 }[name.slice(plain.length)] ?? 0)); } return [kind, all]; }));
+export const glassOf = kind => glass[kind] ?? null;
+
 const families = Object.fromEntries(Object.entries(FISH).map(([k, f]) => [k, f.family]));
 // Females that look different from males (0 or 1 for sex, 1 is a female). Everyone not listed looks the same to the eye.
 // Sources, December 2026: guppies are plain, bigger and rounder with short fins and a dark spot by the belly fin (a-z-animals.com, Wikipedia); dwarf gouramis silver with faint stripes, honey gouramis beige, pearl gouramis with a silver breast,
@@ -425,5 +434,5 @@ export function fishShape(kind, long, frame = 0, color = false, look = 0, state 
   const her = !!sex && differs(kind), y = SHRIMP[kind] ? null : youth(kind, families[kind], age), grow = s => { if (her && color && (variety?.mark || isBetta(kind) && age === 1)) s = fade(s, isBetta(kind) ? SOFTER : PALER); return y && color ? fade(s, y) : s; };
   if (her && y) y.fins = max(y.fins, .84); // her fins are short from the start
   const [form, look_] = her && HER[kind] ? she(kind, variety) : [FORMS[kind], variety];
-  return once(`${kind}/${L}/${frame}/${color}/${variety ? look : 0}/${state}/${y ? age : 1}/${her}`, () => FORMS[kind]?.draw ? grow(FORMS[kind].draw(L, frame, color, variety, state, y, her)) : FORMS[kind] ? grow(fish(form, L, frame, color, look_, state, y)) : shrimp(SHRIMP[kind], L, frame, color, variety, state));
+  return once(`${kind}/${L}/${frame}/${color}/${variety ? look : 0}/${state}/${y ? age : 1}/${her}`, () => FORMS[kind]?.draw ? grow(FORMS[kind].draw(L, frame, color, variety, state, y, her)) : FORMS[kind] ? grow(fish(form, L, frame, color, look_, state, y)) : Object.assign(shrimp(SHRIMP[kind], L, frame, color, variety, state), { glass: color ? glassOf(kind) : null }));
 }
