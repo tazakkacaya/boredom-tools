@@ -219,7 +219,7 @@ export function setupAquarium() {
   function credits() {
     const q = scene.shot, who = q ? q.ids.map(id => here().find(i => i.id === id)).filter(Boolean) : [];
     if (!who.length) { cast.hidden = true; if (q) shown = q; return; }
-    cast.classList.toggle('old', q === shown && Date.now() - castAt > 8000); if (q !== shown) { shown = q; castAt = Date.now(); const names = [...new Set(who.map(i => i.called || (part(i) < BABY ? `Baby ${plain(named(i))}` : named(i))))]; cast.firstElementChild.textContent = listed(names); }
+    cast.classList.toggle('mono', !T().color); cast.classList.toggle('old', q === shown && Date.now() - castAt > 8000); if (q !== shown) { shown = q; castAt = Date.now(); const names = [...new Set(who.map(i => i.called || (part(i) < BABY ? `Baby ${plain(named(i))}` : named(i))))]; cast.firstElementChild.textContent = listed(names); }
     const what = upper(scene.fishAt(who[0]).doing || 'swimming'); if (cast.lastElementChild.textContent !== what) cast.lastElementChild.textContent = what; cast.hidden = false;
   }
   hall.onclick = e => { lights(); if (!e.target.closest('button')) scene.next(); };
