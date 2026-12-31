@@ -2,6 +2,7 @@
 // What each looks like, December 2026: guppy fry are clear with dark eyes (tankarium.com), neon tetra fry are clear with a silver sheen (furrycritter.com),
 // angelfish have 7 bars when young and 4 later (fishbase.se), young discus are long and grey-brown (furrycritter.com), goldfish start bronze (about-goldfish.com),
 // young oscars wear white and orange bars (oscarfishlover.com), convict fry start with stripes along the body (Copeia 2002), corydoras fry are mottled brown (scotcat.com).
+import { stock } from './fish-facts.js';
 import { E, FREE, PI, abs, atan2, ceil, clamp, cos, darker, each, finish, floor, grid, hypot, line, max, min, mix, profile, put, round, sin, swimSide, tone } from './art-core.js';
 
 export const BABY = .5; // the baby look lasts until an animal is half grown
@@ -33,7 +34,7 @@ const OWN = { kuhli: 'loach', clown: 'bars', yoyo: 'betta', l46: 'zebra', betta:
 const FAMILY = { guppy: 'clear', molly: 'clear', tetra: 'tetra', rasbora: 'rasbora', danio: 'danio', cory: 'cory', loach: 'loach', pleco: 'pleco', gourami: 'gourami', cichlid: 'dwarf', goldfish: 'goldfish' };
 // Livebearer babies show a first hint of what they will be.
 const HINT = { blackmolly: 'coal', platy: 'peach', cobra: 'yellow', koi: 'peach' };
-export const babyOf = (kind, family) => family === 'shrimp' ? null : OWN[kind] ?? FAMILY[family];
+export const babyOf = (kind, family) => family === 'shrimp' ? null : OWN[stock(kind)] ?? FAMILY[family];
 
 // L: how long it is, tail included. white: an albino or pale parent line, with red eyes.
 export function babyShape(kind, family, L, frame, color, white = false) {

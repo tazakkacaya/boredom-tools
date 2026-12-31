@@ -1,6 +1,7 @@
 // Young fish, from half grown to grown: short fins that lengthen, a slimmer body that fills out, and color that comes in bit by bit, the fins last.
 // Sources, December 2026: bettas show their tail type and color from about 8 weeks to 6 months (furrycritter.com), guppies color up from 4 to 6 weeks and fill in for months (scienceinsights.org),
 // goldfish start grey and bronze and turn yellow, then orange, and their tails lengthen late (about-goldfish.com), dull brown young discus get their color and full fins as they grow (furrycritter.com), clown loach bands sharpen with age (furrycritter.com).
+import { stock } from './fish-facts.js';
 import { N, PASTELS, floor, lerp, max, min, names } from './art-core.js';
 
 export const STEPS = 4; // how many young looks there are between a baby and a grown fish
@@ -16,7 +17,7 @@ const OWN = {
   betta: { fins: .38, fade: .62, tint: 'tan', clear: 'silver' }, fantail: { fins: .5 }, oranda: { fins: .45 }, angel: { fins: .62, fade: .5 }, discus: { fins: .8, fade: .72, tint: 'tan' }, blackmolly: { fade: 0 }, platy: { fins: .7, tint: 'cream' },
   endler: { fins: .55 }, l46: { fade: 0 }, clown: { fade: .4, tint: 'gold', clear: 'orange' }, sterbai: { tint: 'cream' }, yoyo: { tint: 'silver' }, convict: { fade: .35 }, yellowlab: { fade: .4, tint: 'cream' }, oscar: { fade: .35, tint: 'cream' },
 };
-export const youth = (kind, family, age) => { if (age >= 1) return null; const y = { ...FAMILY[family], ...OWN[kind] }; return { ...y, age, fins: lerp(y.fins, 1, age), slim: lerp(.88, 1, age), eye: lerp(1.22, 1, age) }; };
+export const youth = (kind, family, age) => { if (age >= 1) return null; const y = { ...FAMILY[family], ...OWN[stock(kind)] }; return { ...y, age, fins: lerp(y.fins, 1, age), slim: lerp(.88, 1, age), eye: lerp(1.22, 1, age) }; };
 // A young fish is mostly body, so a fish with a long tail gets a longer body while its tail is short. share: how much of a grown fish is body.
 export const longer = (y, share) => lerp(max(1, .76 / share), 1, y.age);
 

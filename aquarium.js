@@ -525,7 +525,7 @@ export function setupAquarium() {
   }
   const full = (g, k) => `${g !== 'fish' ? `This tank has room for ${size()[g]} ${GROUPS[g].many}. ` : !R.bigEnough(k) ? `${FISH[k].name} needs a tank of ${FISH[k].minTank} litres or more, and this one holds ${size().litres}. ` : count('fish') >= R.MOST ? `${R.MOST} animals is the most for one tank. ` : `Not enough room: it needs ${plural(FISH[k].room, 'litre')}, and ${Math.max(0, size().litres - R.used())} are free. `}${T().sizes[T().at] < SIZES.length - 1 ? 'You can make the tank bigger under Tools.' : 'Try another tank.'}`;
   // The shop sells the sex that is missing, so a pair takes two fish and not luck.
-  const partner = k => { const same = here().filter(i => i.kind === k), girls = same.filter(i => i.sex).length; return girls * 2 < same.length ? 1 : girls * 2 > same.length ? 0 : Math.random() < .5 ? 1 : 0; };
+  const partner = k => { const same = here().filter(i => R.stock(i.kind) === R.stock(k) && i.group === 'fish'), girls = same.filter(i => i.sex).length; return girls * 2 < same.length ? 1 : girls * 2 > same.length ? 0 : Math.random() < .5 ? 1 : 0; };
   // Every new fish goes through here, bought or not. The first of each look pays a bonus.
   function welcome(k, look, grown, wild = false) {
     const [i, isNew] = R.join(k, look, { grown, born: Date.now() - (wild ? R.YEAR * .4 : 0), ...wild && { wild: true }, sex: partner(k) }); check();
@@ -617,7 +617,7 @@ export function setupAquarium() {
     }
     one.append(picture(drawn(i.group, i.kind, { shape: i.shape, size: i.size, moss: part(i), grow: part(i), room: 120 }), { w: 140, h: 96 }), text);
     const fans = Object.values(FISH).filter(f => f.loves.includes(i.kind)).slice(0, 4).map(f => plain(f.name));
-    text.append(make('p', `${NAMES[i.size]}, ${i.group === 'plant' ? part(i) === 1 ? 'fully grown' : `${Math.floor(part(i) * 100)}% grown` : part(i) < .05 ? 'clean' : part(i) < 1 ? 'getting mossy' : 'covered in moss'}.`), make('p', `${fans.length ? `Loved by ${listed(fans)}. ` : ''}Drag it to move it.`, 'soft'));
+    text.append(make('p', `${NAMES[i.size]}, ${i.group === 'plant' ? part(i) === 1 ? 'fully grown' : `${Math.floor(part(i) * 100)}% grown` : part(i) < .05 ? 'clean' : part(i) < 1 ? 'getting mossy' : 'covered in moss'}.`), make('p', `${fans.length ? `Loved by ${listed(fans)}. ` : ''}Drag it to move it.`, 'soft'), ...i.group === 'plant' ? [make('p', part(i) < .5 ? 'It is too young to give off oxygen.' : `It gives off oxygen in the light. The plants in this tank make about ${R.air() < 1 ? 'one bubble every ' + (R.air() < .3 ? 'few hours' : 'hour or two') : `${R.air().toFixed(1).replace('.0', '')} bubbles an hour`} together.`, 'soft')] : []);
     if (R.opened() > 1) acts.append(tool_('move', 'Move to another tank', () => { moving = i; go('shelf'); }, 'Move'));
     acts.append(tool_('bag', 'Put it in your backpack', e => stash(i, e), 'Backpack'));
     one.append(acts); return [[make('b', named(i)), make('span', '', 'cats')], one];

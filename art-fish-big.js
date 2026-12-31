@@ -1,5 +1,6 @@
 // The larger fish: goldfish, loaches, plecos and cichlids. art-fish.js lists them with the others.
 // They have their own drawing engine, because their fins are too different: every fin is a sheet of rays from a root line to an edge line.
+import { STRAINS } from './fish-facts.js';
 import { COLOR, base, plainOver, recolor, swimSide, tube, E, FREE, N, PI, abs, ceil, clamp, cos, crisp, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
 import { longer } from './art-young.js';
 
@@ -290,9 +291,8 @@ const streaks = (p, n, wide) => abs(p.i * n % 1 - .5) < wide * (1.15 - p.q); // 
 const FISH = { betta, goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
 export const BIG_BODIES = {};
 export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state, y) => draw(variety ? { ...s, ...variety } : s, L, frame, color, state, y) }]));
-// Real varieties. Each one replaces some parts of the usual form.
-export const BIG_VARIETY = {
-  betta: [
+// The varieties of the betta, each a kind of its own, in the order of STRAINS in fish-facts.js.
+const BETTAS = [
     // Red or orange and black patches on a pinkish white fish, on the fins too.
     { name: 'Koi betta', fin: 'white', mark: p => p.u > .82 && p.v > -.1 ? pale('peach+') : patches(p, .1, 3) > .64 ? ink('coal') : patches(p, .13, 8) > .52 ? ink('orange') : pale('white'), paint: p => p.f.a > .8 ? pale('peach') : patches(p, .1, 14) > .7 ? ink('coal') : patches(p, .15, 21) > .56 ? ink(p.q > .8 ? 'peach' : 'orange') : pale(p.q > .75 ? 'white' : 'peach+'), side: { ...betta.side, fin: 'white' } },
     // All black with steel blue between the rays, and skin that stops well before the ray tips.
@@ -312,7 +312,10 @@ export const BIG_VARIETY = {
     { name: 'Mustard gas betta', fin: 'yellow', mark: p => p.u > .82 ? ink('slate-') : p.v < -.2 ? ink('deep') : dither(p, .5, ink('deep'), ink('blue')), paint: p => p.f.a > .8 ? pale('gold') : edged(p, .88) ? ink('deep') : p.q < .34 && streaks(p, 8, .3) ? ink('deep') : pale(p.q > .62 ? 'gold' : 'yellow'), side: { ...betta.side, fin: 'yellow' } },
     // Thick white metal scales over the body and the fin roots, on red fins.
     { name: 'Dragon scale betta', fin: 'red', tail: halfmoon(.33), scales: .065, mark: p => p.u > .84 ? ink('red') : p.v < -.35 ? pale('white') : pale('silver'), paint: p => p.f.a > .8 ? ink('red') : p.q < .42 && streaks(p, 8, .3) ? pale('silver') : ink('red'), side: { ...betta.side, fin: 'rose' } },
-  ],
+];
+STRAINS.forEach((kind, n) => { const s = { ...betta, ...BETTAS[n] }; BIG_FORMS[kind] = { long: s.long, draw: (L, frame, color, _, state, y) => draw(s, L, frame, color, state, y) }; });
+// Real varieties. Each one replaces some parts of the usual form.
+export const BIG_VARIETY = {
   goldfish: [
     { name: 'Shubunkin', fin: 'silver', mark: calico(.62, -.05), paint: calicoFin },
     { name: 'Sarasa comet', fin: 'white', tail: [[.46, -.27], [.53, -.25], [.38, -.1], [.18, 0], [.36, .1], [.5, .24], [.44, .27]], mark: koi(.56, 'red'), paint: p => pale(p.q < .55 ? 'red' : 'white') },

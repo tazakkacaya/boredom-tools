@@ -2,7 +2,7 @@
 import { mix } from './art-core.js';
 import { VARIETY } from './art-fish.js';
 import { BACKDROPS, FLOATS, SCALES, SHAPES } from './art-plants.js';
-import { FAMILIES, FISH } from './fish-facts.js';
+import { FAMILIES, FISH, isBetta, stock, STRAINS } from './fish-facts.js';
 
 export const HOUR = 36e5, DAY = 24 * HOUR, YEAR = 365.25 * DAY;
 // Playtest is a separate set of tanks for trying things out: free, unlocked, and each feeding is a full day of growth. boot.js decides.
@@ -69,7 +69,7 @@ export const FOODS = {
   daphnia: { name: 'Daphnia', price: 3, fans: ['guppy', 'pygmy', 'rasbora', 'danio'], n: m => 10 + m * 1.5, fall: .45 },
   brine: { name: 'Brine shrimp', price: 3, fans: ['tetra', 'gourami', 'angel'], n: m => 8 + m * 1.2, fall: .6 },
   veg: { name: 'Cucumber slices', price: 2, fans: ['shrimp', 'pleco', 'molly', 'goldfish'], n: m => 1 + m / 30, fall: 1.5, heavy: true, bites: 60 },
-  blood: { name: 'Bloodworms', price: 5, fans: ['betta', 'cichlid', 'cory', 'loach'], n: m => 6 + m, fall: .9 },
+  blood: { name: 'Bloodworms', price: 5, fans: ['betta', ...STRAINS, 'cichlid', 'cory', 'loach'], n: m => 6 + m, fall: .9 },
 };
 export const loves = (kind, food) => FOODS[food].fans.includes(kind) || FOODS[food].fans.includes(FISH[kind].family);
 // hours: time until fully grown. Decor does not grow, moss does.
@@ -140,7 +140,7 @@ const SHOW = [
     items: [['hollow', .27, 4, 2, 1], ['tangle', .74, 3, 2, 2], ['crinum', .5, 1, 1, 2], ['bolbitis', .1, 5, 1, 1], ['crypt', .42, 10, 2, 3], ['almond', .52, 12, 2, 1], ['almond', .14, 12, 1, 3], ['pods', .64, 12, 2, 2], ['pods', .33, 13, 1, 4], ['fern', .9, 9, 2, 4], ['anubias', .8, 10, 1, 2], ['frogbit', .2, 5, 3, 2], ['salvinia', .62, 5, 2, 1]] },
   { size: 2, theme: 'stream', ground: 'mound', young: { zebra: 2, bristle: 2 }, fish: { zebra: 8, giant: 8, yoyo: 5, bristle: 1, l46: 1, amano: 6, bamboo: 3 },
     items: [['fall', .74, 4, 2, 1], ['mosslog', .3, 6, 2, 1], ['boulder', .12, 4, 3, 2], ['boulder', .5, 9, 1, 4], ['flat', .92, 7, 2, 3], ['flat', .44, 3, 1, 1], ['bolbitis', .2, 2, 1, 2], ['anubias', .56, 10, 2, 1], ['fern', .37, 10, 1, 3], ['pebble', .66, 13, 2, 2], ['pebble', .07, 13, 2, 4], ['moss', .84, 12, 2, 1]] },
-  { size: 1, theme: 'planted', floor: 'dark', scene: 'bamboo', fish: { betta: 1 }, looks: true, items: [['bamboo', .08, 1, 2, 2], ['lily', .28, 3, 2, 0], ['anubias', .32, 9, 3, 1], ['spider', .52, 5, 2, 1], ['mosswall', .72, 1, 2, 1], ['lily', .66, 4, 2, 4], ['poles', .92, 2, 2, 2], ['anubias', .78, 10, 2, 3], ['pebble', .45, 13, 2, 3], ['salvinia', .5, 5, 2, 1], ['redroot', .9, 5, 2, 0]] },
+  { size: 1, theme: 'planted', floor: 'dark', scene: 'bamboo', fish: Object.fromEntries(['betta', ...STRAINS].map(k => [k, 1])), items: [['bamboo', .08, 1, 2, 2], ['lily', .28, 3, 2, 0], ['anubias', .32, 9, 3, 1], ['spider', .52, 5, 2, 1], ['mosswall', .72, 1, 2, 1], ['lily', .66, 4, 2, 4], ['poles', .92, 2, 2, 2], ['anubias', .78, 10, 2, 3], ['pebble', .45, 13, 2, 3], ['salvinia', .5, 5, 2, 1], ['redroot', .9, 5, 2, 0]] },
   { size: 3, theme: 'planted', ground: 'mound', floor: 'gravel', light: 'warm', scene: 'valley', young: { goldfish: 1, fantail: 1 }, fish: { goldfish: 2, fantail: 2, oranda: 3 }, items: [['cliff', .32, 2, 2, 1], ['ridge', .42, 6, 2, 2], ['stone', .22, 9, 2, 3], ['anubias', .36, 9, 3, 1], ['giantval', .06, 1, 3, 2], ['bacopa', .15, 2, 2, 3], ['bonsai', .76, 4, 3, 2], ['carpet', .7, 11, 3, 1], ['crypt', .9, 8, 3, 2], ['hygro', .96, 1, 2, 2], ['pebble', .55, 12, 3, 3], ['sag', .12, 12, 2, 1], ['frogbit', .1, 5, 3, 1]] },
   { size: 3, theme: 'planted', ground: 'valley', light: 'moon', scene: 'cliff', floor: 'dark', young: { oscar: 1 }, fish: { oscar: 2, pleco: 1, clown: 3 }, items: [['stump', .18, 3, 4, 1], ['cliff', .84, 2, 3, 3], ['ridge', .72, 8, 3, 1], ['log', .36, 9, 4, 2], ['wood', .55, 6, 4, 0], ['giantval', .05, 1, 4, 1], ['jungle', .95, 1, 3, 2], ['anubias', .46, 10, 3, 2], ['pebble', .3, 13, 3, 1]] },
   { size: 3, theme: 'planted', ground: 'terrace', light: 'grow', scene: 'haze', young: { convict: 1 }, fish: { ram: 2, krib: 2, yellowlab: 4, convict: 2, molly: 2, blackmolly: 2, platy: 2, vampire: 1, pearl: 2, galaxy: 6, kuhli: 5, kisser: 3 }, items: [['seiryu', .2, 4, 4, 2], ['arch', .4, 6, 3, 1], ['flat', .52, 9, 2, 5], ['coco', .3, 11, 2, 1], ['pot', .64, 10, 2, 2], ['petrified', .82, 4, 3, 1], ['val', .06, 2, 3, 1], ['cabomba', .12, 2, 3, 3], ['hygro', .72, 1, 2, 3], ['ludwigia', .94, 1, 2, 1], ['roots', .9, 11, 1, 3], ['sword', .28, 2, 3, 1], ['grass', .58, 12, 3, 2], ['stone', .46, 12, 1, 4], ['salvinia', .15, 5, 3, 1]] },
@@ -149,7 +149,7 @@ function showroom(at, first) {
   const { size, theme, ground = 'slope', young = {}, scene = THEMES[theme].scene, floor = THEMES[theme].floor, light = THEMES[theme].light, fish, looks, items } = SHOW[at], out = [], now = Date.now();
   const put = (group, kind, grown, x, y, more) => out.push({ id: first++, tank: at, group, kind, grown, x, y, ...more });
   for (const [kind, x, y, s, shape] of items) own(PLANTS, kind) ? put('plant', kind, 120, x, y, { size: s, shape, cut: 0, done: true }) : put('rock', kind, 90, x, y, { size: s, shape });
-  for (const [kind, n] of Object.entries(fish)) { const all = looks ? looksOf(kind) + 1 : n; for (let k = 0; k < all; k++) { const look = looks ? k : k > 0 && k <= looksOf(kind) && k < n ? k : 0; put('fish', kind, 72, .5, 1, { trait: first % TRAITS.length, sex: k % 2, trust: first % 13, done: true, born: now - (.1 + mix(first * 13) * .8) * FISH[kind].life[0] * YEAR, ...look && { special: look } }); } }
+  for (const [kind, n] of Object.entries(fish)) { const all = looks ? looksOf(kind) + 1 : n; for (let k = 0; k < all; k++) { const look = looks ? k : k > 0 && k <= looksOf(kind) && k < n ? k : 0; put('fish', kind, 72, .5, 1, { trait: first % TRAITS.length, sex: isBetta(kind) ? Object.keys(fish).indexOf(kind) % 2 : k % 2, trust: first % 13, done: true, born: now - (.1 + mix(first * 13) * .8) * FISH[kind].life[0] * YEAR, ...look && { special: look } }); } }
   for (const [kind, n] of Object.entries(young)) for (let k = 0; k < n; k++) put('fish', kind, 6 + k * 9, .5, 1, { trait: first % TRAITS.length, sex: k % 2, trust: 0, bred: true, born: now - (6 + k * 9) * HOUR });
   return { size, look: { theme, floor, light, ground }, scene, items: out };
 }
@@ -181,11 +181,13 @@ const RENAMED = { castle: 'seiryu', tuxedo: 'koi', skirt: 'emperor', peppered: '
 const FEWER = ['neon', 'cardinal']; // version 5 dropped the first variety of these two
 const num = (v, or) => Number.isFinite(v) ? v : or, whole = (v, max) => Number.isInteger(v) && v >= 0 && v < max;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// Bettas used to be one kind with eight looks. Each of those is a kind now.
+const strain = i => i.kind === 'betta' && STRAINS[i.special - 1] ? { ...i, kind: STRAINS[i.special - 1], special: 0 } : i;
 function read(text) {
   const raw = JSON.parse(text.replaceAll('"slate"', '"flat"')), base = blank(Date.now()), now = Date.now(), old = !(raw?.v >= 4), before5 = !(raw?.v >= 5);
   if (!Array.isArray(raw?.items) || TEST && !(raw?.v >= 8)) return null; // an older playtest starts again with the new tanks
   const scale = raw.v >= 2 ? 1 : 176, name = k => { const was = !(raw.v >= 3) && own(MOVED, k) ? MOVED[k] : k; return old && own(RENAMED, was) ? RENAMED[was] : was; };
-  const items = raw.items.filter(Boolean).map(i => ({ ...i, kind: name(i.kind) })).filter(i => own(GROUPS, i.group) && own(GROUPS[i.group].kinds, i.kind)).map((i, n) => {
+  const items = raw.items.filter(Boolean).map(i => ({ ...i, kind: name(i.kind) })).map(strain).filter(i => own(GROUPS, i.group) && own(GROUPS[i.group].kinds, i.kind)).map((i, n) => {
     const grown = Math.max(0, num(i.grown, 0)), out = { id: n + 1, tank: clamp(Math.floor(num(i.tank, 0)), 0, TANKS.length - 1), group: i.group, kind: i.kind, grown, x: clamp(num(i.x / scale, .5), .03, .97), y: clamp(num(i.y, 5), 1, 13) };
     if (i.group !== 'fish') return { ...out, size: SCALES[i.size] ? i.size : 2, shape: whole(i.shape, SHAPES) ? i.shape : n % SHAPES, cut: num(i.cut, 0), ...i.done === true && { done: true }, ...i.own === true && { own: true }, ...num(i.baby, 0) > 0 && { baby: i.baby } };
     const was = i.special === true || i.shadow === true ? 1 : whole(i.special, 10) ? i.special : 0, look = Math.min(looksOf(i.kind), before5 && FEWER.includes(i.kind) ? Math.max(0, was - 1) : was);
@@ -194,11 +196,13 @@ function read(text) {
   // Eggs know the plant or piece they are on, and their parents, by number. The numbers were just handed out again.
   const renamed = new Map(raw.items.filter(Boolean).filter(i => own(GROUPS, i.group) && own(GROUPS[i.group].kinds, name(i.kind))).map((i, n) => [i.id, n + 1]));
   for (const i of items) if (i.nest) i.nest.on = renamed.get(i.nest.on) ?? 0;
-  const eggs = (Array.isArray(raw.eggs) ? raw.eggs : []).filter(e => e && own(FISH, e.kind ?? '') && Number.isFinite(e.until) && whole(e.tank, TANKS.length)).slice(0, 60).map((e, n) => ({ id: n + 1, tank: e.tank, kind: e.kind, look: whole(e.look, looksOf(e.kind) + 1) ? e.look : 0, n: clamp(Math.floor(num(e.n, 1)), 1, 12), laid: num(e.laid, now), until: e.until, on: renamed.get(e.on) ?? 0, x: clamp(num(e.x, .5), .05, .95), mom: renamed.get(e.mom) ?? 0, dad: renamed.get(e.dad) ?? 0, ...e.seen === true && { seen: true } }));
+  const eggs = (Array.isArray(raw.eggs) ? raw.eggs : []).filter(e => e && own(FISH, e.kind ?? '') && Number.isFinite(e.until) && whole(e.tank, TANKS.length)).slice(0, 60).map((e, n) => ({ id: n + 1, tank: e.tank, kind: e.kind, look: whole(e.look, looksOf(e.kind) + 1) ? e.look : 0, n: clamp(Math.floor(num(e.n, 1)), 1, 12), laid: num(e.laid, now), until: e.until, on: renamed.get(e.on) ?? 0, x: clamp(num(e.x, .5), .05, .95), mom: renamed.get(e.mom) ?? 0, dad: renamed.get(e.dad) ?? 0, ...(e.kinds?.every?.(k => own(FISH, k)) || e.kind === 'betta' && STRAINS[e.look - 1]) && { kinds: e.kinds ?? [STRAINS[e.look - 1]] }, ...e.seen === true && { seen: true } }));
   // The book holds one bit per look: 1 for the usual one, 2 for the first variety, and so on.
   const book = {};
   for (const [k, v] of Object.entries(raw.v >= 3 && raw.book || {})) { const to = name(k); if (own(FISH, to)) { const n = clamp(old && v === 2 ? 3 : Math.floor(num(v, 1)), 1, 511); book[to] = (before5 && FEWER.includes(to) ? n & 1 | n >> 1 & ~1 : n) & 2 ** (looksOf(to) + 1) - 1; } }
+  STRAINS.forEach((k, n) => { if ((raw.book?.betta ?? 0) & 2 ** (n + 1)) book[k] = 1; });
   for (const i of items) if (i.group === 'fish') book[i.kind] = (book[i.kind] ?? 0) | 1 | 2 ** (i.special ?? 0);
+  if (raw.guest) raw.guest = strain({ ...raw.guest, kind: name(raw.guest.kind) });
   const guest = raw.guest && own(FISH, name(raw.guest.kind)) ? { kind: name(raw.guest.kind), special: clamp(Math.floor(num(raw.guest.special === true ? 1 : raw.guest.special, 0)), 0, looksOf(name(raw.guest.kind))) } : null;
   const counts = (o, keys) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [name(k), v]).filter(([k, v]) => own(keys, k) && v > 0).map(([k, v]) => [k, Math.floor(num(v, 0))]));
   // Older saves had 20 levels, so they are stretched over the new 30.
@@ -211,7 +215,7 @@ function read(text) {
   const placed = { ...numbers(raw.placed), ...Object.fromEntries([...items, ...bag].filter(i => i.group !== 'fish').map(i => [i.kind, 1])) };
   return { ...base, at: clamp(Math.floor(num(raw.at, 0)), 0, TANKS.length - 1), lamp: raw.lamp && typeof raw.lamp === 'object' && Number.isFinite(raw.lamp.until) ? { on: raw.lamp.on === true, until: raw.lamp.until } : null, hour: TEST && whole(raw.hour, 24) ? raw.hour : null, bag, owned: (Array.isArray(raw.owned) ? raw.owned : []).filter(key), placed, counts: tally, eggs, kin: numbers(raw.kin), breeding: base.breeding.map((_, n) => raw.breeding?.[n] !== false), spread: base.spread.map((_, n) => raw.spread?.[n] !== false), stages: numbers(raw.stages), won: numbers(raw.won), goals: (Array.isArray(raw.goals) ? raw.goals : []).filter(o => o && typeof o.is === 'string').slice(0, 3).map(o => ({ is: o.is, kind: own(FISH, o.kind ?? '') ? o.kind : '', n: num(o.n, 0), done: num(o.done, 0) })),
     looks: base.looks.map((l, n) => { const r = raw.looks?.[n] ?? {}; return { theme: own(THEMES, r.theme ?? '') ? r.theme : l.theme, floor: own(FLOORS, r.floor ?? '') ? r.floor : l.floor, light: own(LIGHTS, r.light ?? '') ? r.light : l.light, ground: own(GROUNDS, r.ground ?? '') ? r.ground : l.ground }; }), color: raw.color !== false, zoom: raw.zoom !== false, keys: raw.keys !== false, read: num(raw.read, 0), log: (Array.isArray(raw.log) ? raw.log : []).filter(e => e && typeof e.text === 'string' && Number.isFinite(e.at)).slice(0, 40).map(e => ({ at: e.at, text: e.text.slice(0, 300), ...whole(e.tank, TANKS.length) && { tank: e.tank } })), sound: { on: raw.sound?.on === true && raw.sound.asked === true, asked: raw.sound?.asked === true, fx: clamp(Math.round(num(raw.sound?.fx, 6)), 0, 10), music: clamp(Math.round(num(raw.sound?.music, 4)), 0, 10) }, free: TEST && raw.free !== false, xp, had: Math.min(TANKS.length, had), river: counts(raw.river, FISH), cuttings: counts(raw.cuttings, PLANTS),
-    memories: (Array.isArray(raw.memories) ? raw.memories : []).filter(m => m && own(FISH, m.kind)).slice(-60).map(m => ({ kind: m.kind, special: whole(m.special, 10) ? m.special : 0, called: typeof m.called === 'string' ? m.called.slice(0, 16) : '', born: num(m.born, now), died: num(m.died, now) })),
+    memories: (Array.isArray(raw.memories) ? raw.memories : []).filter(m => m && own(FISH, m.kind)).slice(-60).map(strain).map(m => ({ kind: m.kind, special: whole(m.special, 10) ? m.special : 0, called: typeof m.called === 'string' ? m.called.slice(0, 16) : '', born: num(m.born, now), died: num(m.died, now) })),
     today: { ...base.today, ...Object.fromEntries(Object.keys(base.today).map(k => [k, num(raw.today?.[k], 0)])) }, sizes: base.sizes.map((_, n) => SIZES[raw.sizes?.[n]] ? raw.sizes[n] : 0), scenes: base.scenes.map((s, n) => own(SCENES, raw.scenes?.[n] ?? '') ? raw.scenes[n] : s),
     water: base.water.map((w, n) => ({ w: clamp(num(raw.water?.[n]?.w, 0), 0, 100), a: clamp(num(raw.water?.[n]?.a, 0), 0, 100), changed: num(raw.water?.[n]?.changed, 0), since: num(raw.water?.[n]?.since, now) })), born: num(raw.born, now), last: num(raw.last, now), day: num(raw.day, 0), fed: num(raw.fed, 0), meals: num(raw.meals, 0), met: num(raw.met, 0), bubbles: Math.max(0, num(raw.bubbles, 0)), next: items.length + 1, guest, book, items };
 }
@@ -236,10 +240,10 @@ export const fits = (group, kind, at = tank.at) => group === 'fish' ? bigEnough(
 export const reward = i => Math.max(1, Math.round(FISH[i.kind].day / 24 * RIVER * (i.special ? 2 : 1) * (i.bred ? .5 : 1)));
 export const found = () => Object.keys(tank.book).length;
 // Most kinds want company of their own in the same tank; some want to be the only one. A favorite plant or piece makes any of them happier.
-export const company = i => tank.items.filter(o => o.kind === i.kind && o.tank === i.tank).length;
+export const company = i => tank.items.filter(o => stock(o.kind) === stock(i.kind) && o.tank === i.tank).length;
 // A loner also accepts one partner of the other sex, if its kind breeds in tanks.
 const PAIRS = new Set(['betta', 'bristle', 'l46']);
-export const happy = i => { const want = FISH[i.kind].group, n = company(i); return want === 1 ? n === 1 || n === 2 && PAIRS.has(i.kind) && tank.items.some(o => o !== i && o.kind === i.kind && o.tank === i.tank && o.sex !== i.sex) : n >= want; };
+export const happy = i => { const want = FISH[i.kind].group, n = company(i); return want === 1 ? n === 1 || n === 2 && PAIRS.has(stock(i.kind)) && tank.items.some(o => o !== i && stock(o.kind) === stock(i.kind) && o.tank === i.tank && o.sex !== i.sex) : n >= want; };
 export const favorites = i => tank.items.filter(o => o.tank === i.tank && o.group !== 'fish' && FISH[i.kind].loves.includes(o.kind));
 export const old = i => age(i) > span(i) * .85;
 
@@ -254,7 +258,11 @@ const LESS = [1, .7, .4];
 export const atHome = i => THEMES[tank.looks[i.tank].theme].home(i.kind), likesFloor = i => !!FLOORS[tank.looks[i.tank].floor].likes?.(i.kind);
 export const makes = i => { const p = part(i); return FISH[i.kind].day / HAPPY / 24 * (p < 1 / 3 ? 1 / 3 : p < 1 ? 2 / 3 : 1) * (i.special ? 2 : 1) * (happy(i) ? HAPPY : 1) * (favorites(i).length ? 1.2 : 1) * (atHome(i) ? 1.1 : 1) * (likesFloor(i) ? 1.1 : 1) * LESS[mood(i.tank)]; }; // bubbles an hour
 export const pace = (at = tank.at) => [1, .9, .75][mood(at)];
-export const income = () => tank.items.reduce((sum, i) => i.group === 'fish' ? sum + makes(i) : sum, 0);
+// Plants give off oxygen in the light: a little for each one that is half grown or more, at most 2 bubbles an hour for a whole tank (owner: really small).
+export const AIR = .15, AIR_MOST = 2;
+export const air = (at = tank.at) => Math.min(AIR_MOST, tank.items.reduce((sum, i) => i.group === 'plant' && i.tank === at && part(i) >= .5 ? sum + AIR * part(i) : sum, 0)) * LESS[mood(at)];
+// lit: which part of the time the light is on. Left out, it is the light of this moment.
+export const income = lit => tank.items.reduce((sum, i) => i.group === 'fish' ? sum + makes(i) : sum, 0) + TANKS.reduce((sum, _, at) => sum + air(at) * (lit ?? (lightNow(at) === 'night' ? 0 : 1)), 0);
 function flow(days) {
   for (let n = 0; n < TANKS.length; n++) {
     const all = here(n), fish = all.filter(i => i.group === 'fish'), q = tank.water[n], litres = size(n).litres;
@@ -289,7 +297,7 @@ export function visitor() { const rare = rareToday(); return rare.here ? { kind:
 const quick = i => { const l = tank.looks[i.tank]; return (l.floor === 'soil' && !FLOATS.has(i.kind) ? 1.25 : 1) * ({ grow: 1.25, amber: .8 }[l.light] ?? 1); };
 // Moves everything to the present. Returns what happened, for the welcome message.
 export function advance(visit) {
-  const now = Date.now(), away = Math.max(0, now - tank.last) / HOUR, earned = income() * Math.min(away, IDLE_CAP);
+  const now = Date.now(), away = Math.max(0, now - tank.last) / HOUR, earned = income(away > 1 ? 17 / 24 : undefined) * Math.min(away, IDLE_CAP);
   tank.last = now; tank.bubbles += earned;
   const extra = visit ? Math.min(VISIT, away) : 0, before = level();
   for (const i of tank.items) i.grown += (away + extra) * (i.group === 'plant' ? quick(i) : 1);
@@ -321,4 +329,4 @@ export function skip(days) {
   const now = Date.now(), happened = pass(now - Math.min(days, 60) * DAY, now);
   return { gone: settle(), happened };
 }
-export { BACKDROPS, FAMILIES, FISH, FLOATS, own, SCALES, SHAPES };
+export { BACKDROPS, FAMILIES, FISH, FLOATS, isBetta, own, SCALES, SHAPES, stock };

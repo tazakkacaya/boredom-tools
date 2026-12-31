@@ -1,5 +1,6 @@
 // Families: which animals breed and how, what they need for it, eggs that can be eaten, and plants that grow young ones beside them.
 // Real behaviour, game speed. Sources, December 2026: seriouslyfish.com, theaquariumwiki.com, aquariumcoop.com, theshrimpfarm.com and Wikipedia; the PRD links them.
+import { STRAINS, stock } from './fish-facts.js';
 import * as R from './tank-rules.js';
 const { DAY, FISH, HOUR, FLOATS, part } = R;
 
@@ -28,13 +29,13 @@ const WAYS = {
 const BREEDS = Object.fromEntries(Object.entries({
   live: ['guppy', 'cobra', 'koi', 'endler', 'molly', 'blackmolly', 'platy'], shrimp: ['cherry', 'blue', 'crystal'], lava: ['matano'], mouth: ['yellowlab'],
   scatter: ['neon', 'cardinal', 'ember', 'rummy', 'emperor', 'zebra', 'galaxy', 'giant', 'chili', 'scissor'], under: ['harlequin'], bush: ['goldfish', 'fantail', 'oranda'], glass: ['bronze', 'panda', 'pygmy', 'sterbai', 'julii'],
-  nest: ['betta', 'dwarfg', 'honey', 'pearl'], upright: ['angel', 'discus'], slab: ['ram', 'oscar'], cave: ['krib', 'convict'], den: ['bristle', 'l46'], float: ['kuhli', 'kisser'],
+  nest: ['betta', ...STRAINS, 'dwarfg', 'honey', 'pearl'], upright: ['angel', 'discus'], slab: ['ram', 'oscar'], cave: ['krib', 'convict'], den: ['bristle', 'l46'], float: ['kuhli', 'kisser'],
 }).flatMap(([way, kinds]) => kinds.map(k => [k, way])));
 export const wayOf = kind => BREEDS[kind], breeders = Object.keys(BREEDS).length;
 export const WHY_NOT = { clown: 'It does not breed in home tanks.', yoyo: 'It does not breed in home tanks.', pleco: 'It does not breed in home tanks.', amano: 'Its larvae need salty water.', bamboo: 'Its larvae need salty water.', vampire: 'Its larvae need salty water.' };
 const CARRY = 3 * DAY, EGGS = 36 * HOUR, REST = 7 * DAY, WAIT = 14; // WAIT: a ready pair starts after about this many hours
 const EATERS = new Set(['tetra', 'danio', 'rasbora', 'cory', 'loach', 'goldfish', 'guppy', 'molly', 'cichlid']);
-const grown = i => part(i) === 1, inTank = (at, kind) => R.here(at).filter(i => i.kind === kind && i.group === 'fish');
+const grown = i => part(i) === 1, inTank = (at, kind) => R.here(at).filter(i => stock(i.kind) === stock(kind) && i.group === 'fish');
 export const eggsOf = i => R.tank.eggs.find(e => e.tank === i.tank && (e.mom === i.id || e.dad === i.id));
 // Who keeps watch over these eggs, if they are still in the tank.
 export const guards = e => { const g = WAYS[BREEDS[e.kind]]?.guard; return g ? R.here(e.tank).filter(i => i.id === e.dad || g === 'both' && i.id === e.mom) : []; };
@@ -73,14 +74,15 @@ export function start(kind, at, now, force = false) {
   him.rest = her.rest = 0;
   if (way.carry) { her.carry = { until: now + CARRY * (.85 + Math.random() * .3), look: child(her, him) }; return { is: 'carry', kind, at }; }
   const his = way === WAYS.nest ? foam(him, 7) : null, on = his ? R.here(at).find(o => o.id === his.on) : way.on ? pick(spots(at, way.on)) : null; if (way.on && !on) return null;
-  R.tank.eggs.push({ id: 1 + Math.max(0, ...R.tank.eggs.map(e => e.id)), tank: at, kind, look: child(her, him), n: 12, laid: now, until: now + EGGS * (.7 + Math.random() * .6), on: on?.id ?? 0, x: his?.x ?? .12 + Math.random() * .76, mom: her.id, dad: him.id });
-  return { is: 'laid', kind, at };
+  R.tank.eggs.push({ id: 1 + Math.max(0, ...R.tank.eggs.map(e => e.id)), tank: at, kind: her.kind, look: child(her, him), n: 12, laid: now, until: now + EGGS * (.7 + Math.random() * .6), on: on?.id ?? 0, x: his?.x ?? .12 + Math.random() * .76, mom: her.id, dad: him.id, ...her.kind !== him.kind && { kinds: [her.kind, him.kind] } });
+  return { is: 'laid', kind: her.kind, at };
 }
-function born(kind, at, most, look, where, when) {
-  let n = 0;
-  for (; n < most && room(kind, at); n++) { const [i] = R.join(kind, n && Math.random() < .5 ? 0 : look, { tank: at, born: when, bred: true, grown: Math.max(0, (Date.now() - when) / HOUR) }); i.from = where; }
-  if (n) { if (!R.tank.kin[kind]) R.tank.kin[kind] = 1; R.bump('babies', n); }
-  return n;
+// kinds: when the parents are two varieties, every young one takes after its mother or its father (owner). Returns how many there are of each kind.
+function born(kind, at, most, look, where, when, kinds) {
+  let n = 0; const all = {};
+  for (; n < most && room(kind, at); n++) { const own_ = kinds ? pick(kinds) : kind; all[own_] = (all[own_] ?? 0) + 1; const [i] = R.join(own_, n && Math.random() < .5 ? 0 : look, { tank: at, born: when, bred: true, grown: Math.max(0, (Date.now() - when) / HOUR) }); i.from = where; }
+  if (n) { for (const k of Object.keys(all)) if (!R.tank.kin[k]) R.tank.kin[k] = 1; R.bump('babies', n); }
+  return all;
 }
 // Goes through the time in steps of three hours, so a long absence brings whole families.
 function breed(from, to) {
@@ -88,17 +90,17 @@ function breed(from, to) {
   for (let now = from; now < to; now += step) {
     const end = Math.min(to, now + step), h = (end - now) / HOUR;
     for (const i of t.items) if (i.group === 'fish' && !i.sex && BREEDS[i.kind] === 'nest' && grown(i)) foam(i, h);
-    for (const i of t.items.filter(i => i.carry && i.carry.until <= end && room(i.kind, i.tank))) { const n = born(i.kind, i.tank, 1 + Math.floor(Math.random() * 4), i.carry.look, { fish: i.id }, i.carry.until); i.rest = i.carry.until + REST; delete i.carry; out.push({ is: 'born', kind: i.kind, at: i.tank, n }); }
+    for (const i of t.items.filter(i => i.carry && i.carry.until <= end && room(i.kind, i.tank))) { const all = born(i.kind, i.tank, 1 + Math.floor(Math.random() * 4), i.carry.look, { fish: i.id }, i.carry.until); i.rest = i.carry.until + REST; delete i.carry; for (const [kind, n] of Object.entries(all)) out.push({ is: 'born', kind, at: i.tank, n }); }
     for (const e of [...t.eggs]) {
       const eaters = R.here(e.tank).filter(i => i.group === 'fish' && EATERS.has(FISH[i.kind].family) && FISH[i.kind].room > .9 && !guards(e).includes(i)).length, risk = Math.min(.4, eaters * .02) * (guards(e).length ? .1 : 1) * (hidden(e) ? .35 : 1) * h / 3;
       for (let k = e.n; k > 0; k--) if (Math.random() < risk) e.n--;
       const done = e.until <= end && room(e.kind, e.tank); if (e.n > 0 && !done) continue;
       t.eggs.splice(t.eggs.indexOf(e), 1); for (const i of t.items) if (i.id === e.mom || i.id === e.dad) { i.rest = end + REST; if (i.nest) i.nest.n = .25; }
-      const n = e.n > 0 ? born(e.kind, e.tank, Math.ceil(e.n / 3), e.look, { egg: { ...e } }, e.until) : 0; out.push({ is: n ? 'born' : 'eaten', kind: e.kind, at: e.tank, n });
+      const all = Object.entries(e.n > 0 ? born(e.kind, e.tank, Math.ceil(e.n / 3), e.look, { egg: { ...e } }, e.until, e.kinds) : {}); if (!all.length) out.push({ is: 'eaten', kind: e.kind, at: e.tank, n: 0 }); for (const [kind, n] of all) out.push({ is: 'born', kind, at: e.tank, n });
     }
-    for (let at = 0; at < R.TANKS.length; at++) if (t.breeding[at]) for (const kind of new Set(R.here(at).filter(i => BREEDS[i.kind] && i.group === 'fish').map(i => i.kind))) {
+    for (let at = 0; at < R.TANKS.length; at++) if (t.breeding[at]) for (const kind of new Set(R.here(at).filter(i => BREEDS[i.kind] && i.group === 'fish').map(i => stock(i.kind)))) {
       if (Math.random() > 1 - Math.exp(-h / WAIT)) continue;
-      if (t.eggs.some(e => e.tank === at && e.kind === kind) || inTank(at, kind).some(i => i.carry)) continue; // one brood of a kind at a time
+      if (t.eggs.some(e => e.tank === at && stock(e.kind) === kind) || inTank(at, kind).some(i => i.carry)) continue; // one brood of a kind at a time
       const pairs = inTank(at, kind).filter(i => ready(i, end)); if (pairs.some(i => i.sex) && pairs.some(i => !i.sex)) { const e = start(kind, at, end); if (e) out.push(e); }
     }
   }
