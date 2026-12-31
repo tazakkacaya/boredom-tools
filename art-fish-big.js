@@ -243,7 +243,8 @@ function fromAbove(s, kind, L, frame, color) {
   // The tail fin on its edge, a little to one side.
   for (let i = 0; i <= tail + 2; i += .5) { const q = i / tail, w = L * (.016 + .03 * q), lean = sway(0) + sin(ph - 2.9) * L * .035 * q; for (let k = -w; k <= w; k += .5) if (i < tail * (.72 + .28 * abs(k / w))) put(g, x0 - i + 2, cy + lean + k, s.paint({ ...P(round(x0 - i), round(cy + k), 0, k / w, q), f: { tail: true } })); }
   g.f = new Int8Array(g.w * g.h);
-  each(g, (x, y) => { const u = (x - x0) / body; if (u < 0 || u > 1) return 0; const h = ABOVE(u) * L * wide, v = (y - cy - sway(u)) / max(1, h); if (abs(v) > 1) return 0; const a = abs(v) + (x + y & 1) * .08; g.f[y * g.w + x] = a < .34 ? 11 : a > .9 ? 8 : a > .72 ? 9 : 10; return skin(x, y, u, v); });
+  each(g, (x, y) => { const u = (x - x0) / body; if (u < 0 || u > 1) return 0; const h = ABOVE(u) * L * wide, v = (y - cy - sway(u)) / max(1, h); if (abs(v) > 1) return 0; const a = abs(v) + (x + y & 1) * .08; g.f[y * g.w + x] = a > .84 ? 8 : a > .56 ? 9 : 10; // no light on the ridge: it sits in the back of the tank
+     return skin(x, y, u, v); });
   const was = g.d.slice(), at = (u, v) => [x0 + u * body, cy + sway(u) + v * ABOVE(u) * L * wide];
   // Bony plates: short dark bows across the back.
   if (L > 60 && kind !== 'l46') for (let u = .1; u < .66; u += .075) for (let v = -.85; v <= .85; v += .06) { const [x, y] = at(u - v * v * .03, v), k = round(y) * g.w + round(x); if ((round(y) & 1) && g.d[k]) g.d[k] = darker(g.d[k]); }
@@ -251,7 +252,7 @@ function fromAbove(s, kind, L, frame, color) {
   for (let u = .3; u <= .66; u += .4 / body) { const w = L * .017 * sin(PI * ((u - .3) / .36) ** .7) + .5; for (let k = -w; k <= w; k += .5) { const [x, y] = at(u, 0), c = s.paint({ ...P(round(x), round(y + k), u, 0, (.66 - u) / .36) }); put(g, x, y + k + L * .006, k > w - 1 || k < -w + .6 ? darker(c) : c); } }
   if (s.feeler && s.whiskers?.length > 3) for (const d of [-1, 1]) for (const [u, v, dx, dy] of [[.99, .2, .05, .015], [.97, .6, .05, .04], [.95, .85, .035, .06], [.92, .95, .01, .055]]) { const [x, y] = at(u, v * d); line(g, x, y, x + dx * L, y + d * dy * L, E(5, s.feeler) | FREE); }
   const r = max(.8, L * s.eye.r * .95); for (const d of [-1, 1]) { const [ex, ey] = at(.835, .56 * d), cx_ = floor(ex) + .5, cy_ = floor(ey) + .5; for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const q = hypot(a - .5, b - .5); if (q <= r) put(g, cx_ + a - .5, cy_ + b - .5, E(1, s.eye.pupil ?? 'coal')); else if (q <= r + .95) put(g, cx_ + a - .5, cy_ + b - .5, E(2, s.eye.ring ?? 'cream')); } }
-  plainOver(g, was); return finish(g, color, true, true);
+  plainOver(g, was); return finish(g, color, true, false);
 }
 
 /* ---------- cichlids ---------- */

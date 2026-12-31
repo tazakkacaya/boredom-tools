@@ -128,7 +128,7 @@ export function makeScene(view, hooks) {
     const n = Math.max(0, j / s.h - .46) * 2.1 + Math.max(0, i / s.w - .55) * 1.9 + Math.max(0, 6 - (s.h - j)) * .16, at = Math.min(3.99, n), low = Math.floor(at), turned = turn[j * s.w + i], step = Math.max(0, low + (tone(i, j, crisp(at - low)) === 1 ? 1 : 0) - turned);
     return 8 | (far ? step < 2 ? turned > 0 && step < 1 ? 0 : 4 : ORDER[Math.min(5, step - 1)] : turned > 0 && step < 2 ? 32 : ORDER[Math.min(6, step)]);
   };
-  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null, form = false, far = false, roof = 0, mask = null } = {}) {
+  function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null, form = false, far = false, roof = 0, mask = null, dim = 0 } = {}) {
     x = Math.round(x); y = Math.round(y); const turn = tank.color && !thin ? relief(s, form) : null, { w, h, d } = s;
     for (let j = 0; j < h; j++) {
       const row = y + j;
@@ -139,6 +139,7 @@ export function makeScene(view, hooks) {
         const col = x + push + (flip ? w - 1 - i : i);
         if (!v || col < 0 || col >= W || thin && (col + row) % 2) continue;
         const seen_ = mask ? mask(col, row) : 1; if (!seen_) continue; // 2: in the dark of a cave
+        if (dim) { const q = turn?.[j * w + i] ?? 0; sheet[row * W + col] = v === 3 ? 2 : v; veil[row * W + col] = 8 | ORDER[Math.min(6, dim + Math.max(0, -q))]; continue; } // on the back wall: the quiet colors of plants and decor, darker, and never a highlight
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
         sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * w + i] ? turn[j * w + i] > 0 ? 104 : 72 | ORDER[-turn[j * w + i]] : 72; if (seen_ === 2) { const k = row * W + col, q = veil[k]; veil[k] = 72 | deeper(q & 32 ? 0 : q, q & 32 ? 1 : 2); }
       }
@@ -1066,8 +1067,17 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   function facing(s, a_) {
     const n = Math.round(a_ / (Math.PI / 2)), k = (n % 4 + 4) % 4; if (!quarters.has(s)) quarters.set(s, {}); const all = quarters.get(s);
     if (!all[k]) { const odd = k & 1, w = odd ? s.h : s.w, h = odd ? s.w : s.h, d = new Uint8Array(w * h), f = s.f && new Int8Array(w * h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const [u, v] = k === 0 ? [x, y] : k === 1 ? [s.h - 1 - y, x] : k === 2 ? [s.w - 1 - x, s.h - 1 - y] : [y, s.w - 1 - x]; d[v * w + u] = s.d[y * s.w + x]; if (f) f[v * w + u] = s.f[y * s.w + x]; } all[k] = { w, h, d, f }; }
-    return leaning(all[k], a_ - n * Math.PI / 2);
+    return under(leaning(all[k], a_ - n * Math.PI / 2));
   }
+  // The light comes from above, whichever way it is turned: the lower part of the body and of every fin lies in its own shade.
+  const under_ = new WeakMap();
+  function under(s) {
+    if (under_.has(s)) return under_.get(s); const { w, h, d } = s, f = new Int8Array(w * h);
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { if (!d[y * w + x]) continue; let e = y; while (e < h && d[e * w + x]) e++; const long = e - y; for (let k = y; k < e; k++) { const q = (k - y) / long, own = s.f?.[k * w + x] || 10; f[k * w + x] = Math.max(6, own - (q > .78 ? 2 : q > .5 ? 1 : 0)); } y = e; }
+    const out = { w, h, d, f }; under_.set(s, out); return out;
+  }
+  // Its shadow on the wall behind it, a little lower and softer at the edge.
+  function wallShade(s, x, y) { x = Math.round(x) + 3; y = Math.round(y) + 5; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { if (!s.d[j * s.w + i]) continue; const u = x + i, v = y + j; if (u < 0 || u >= W || v < TOP + 2 || v >= H) continue; const k = v * W + u, n = veil[k]; if (n & 80) continue; const edge_ = !s.d[(j + 1) * s.w + i] || !s.d[j * s.w + i + 1] || !s.d[j * s.w + i - 1]; if (edge_ && (u + v) % 2) continue; veil[k] = n & 8 | 16 | ((n & 7) === 4 ? 2 : deeper(n, 2)); } }
   // Plants sway row by row, so one picture gives a new pose in every frame. The wave runs along the tank from left to right.
   const swayOf = (i, s) => { const k = t * Math.PI / 36 - i.x * 5 + i.id, float = FLOATS.has(i.kind), foot = float ? s.line : s.h - 3; return j => { const d = foot - j; return float ? d < 0 ? Math.sin(k - d / 9) * Math.min(3, -d / 7) : 0 : Math.sin(k + d / 26) * Math.min(6, Math.max(0, d) / 14); }; };
   // The current bends what stands in it.
@@ -1181,7 +1191,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         const ax = Math.round(f.x), ay = Math.round(Math.max(8, y - 7 + Math.sin(t / 3) * 1.5));
         for (let k = 0; k < 7; k++) for (let e = -6 + k; e <= 6 - k; e++) dot(ax + e, ay - 7 + k, k === 0 || Math.abs(e) >= 5 - k ? clear : mark);
       }
-      const flip = !f.up && !f.flat && side < 0, mask = !still && f.cave ? hidden(f) : null; if (color && !mask) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
+      const flip = !f.up && !f.flat && side < 0, mask = !still && f.cave ? hidden(f) : null; if (color && !mask && !f.flat) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
+      if (color && f.flat && f.hold) { wallShade(s, f.x - s.w / 2, y); stamp(s, f.x - s.w / 2, y, { night, dim: f.hold.o ? 1 : 2 }); return; }
       stamp(s, f.x - s.w / 2, y, { flip, night, mask, roof: f.leap || f.dry ? 0 : Math.max(0, TOP + Math.round(dip) - 2) });
       if (color && !mask && (NEON.has(i.kind) || GLINT.has(i.kind)) && !(i.sex && DULL.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
     };
