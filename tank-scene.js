@@ -1,5 +1,5 @@
 // The living picture: draws one tank and moves everything in it. It reads the tank from tank-rules.js and never changes what is owned.
-import { COLOR, cool, crisp, mix, PASTELS, tone } from './art-core.js';
+import { COLOR, cool, crisp, mix, PASTELS, relief, tone } from './art-core.js';
 import { BABY } from './art-babies.js';
 import { fishLong, fishShape } from './art-fish.js';
 import { backdropShape, plantShape, rockShape } from './art-plants.js';
@@ -38,8 +38,9 @@ const deeper = (n, by) => ORDER[Math.min(6, RANK[n & 7] + by)];
 const unpack = n => [n & 255, n >> 8 & 255, n >> 16 & 255], shaded = new Map();
 function shades(light, tea) {
   const key = `${light}/${tea}`; if (shaded.has(key)) return shaded.get(key);
-  const p = PALETTES[light], out = new Uint32Array(8 * 256), far = unpack(p[c[tea ? 't2' : 'w3']]);
-  for (let k = 0; k < p.length; k++) { const v = unpack(p[k]); DARK.forEach((n, q) => { out[q * 256 + k] = pack(tea ? blend(v, [54, 30, 22], n) : blend(cool(v, n * .8, 1.05), [44, 68, 116], n * .55)); }); out[4 * 256 + k] = pack(blend(v, far, .2)); }
+  // Row 8 is the warm step, for places that face the light.
+  const p = PALETTES[light], out = new Uint32Array(9 * 256), sun = light === 'night' ? [150, 158, 214] : light === 'moon' ? [170, 190, 240] : [255, 247, 218], far = unpack(p[c[tea ? 't2' : 'w3']]);
+  for (let k = 0; k < p.length; k++) { const v = unpack(p[k]); DARK.forEach((n, q) => { out[q * 256 + k] = pack(tea ? blend(v, [54, 30, 22], n) : blend(cool(v, n * .8, 1.05), [44, 68, 116], n * .55)); }); out[4 * 256 + k] = pack(blend(v, far, .2)); out[8 * 256 + k] = pack(blend(v, sun, .19)); }
   shaded.set(key, out); return out;
 }
 const lower = name => /^(German|Sulawesi|Sterbai|Julii|Amano|Amazon|Endler|Malaysian|Seiryu|Java|Dalmatian|Monte|African|Siamese)/.test(name) ? name : name[0].toLowerCase() + name.slice(1);
@@ -84,12 +85,13 @@ export function makeScene(view, hooks) {
     } }
   }
   // Things are darker at the lower right, away from the light, and where they stand in the ground.
-  const round_ = (s, i, j, far) => {
-    const n = Math.max(0, j / s.h - .46) * 2.1 + Math.max(0, i / s.w - .55) * 1.9 + Math.max(0, 6 - (s.h - j)) * .16, at = Math.min(3.99, n), low = Math.floor(at), step = low + (tone(i, j, crisp(at - low)) === 1 ? 1 : 0);
-    return 8 | (far ? step < 2 ? 4 : ORDER[step - 1] : ORDER[step]);
+  // Light and shade of the picture itself go on top of that. 32 marks a dot in the light.
+  const round_ = (s, i, j, far, turn) => {
+    const n = Math.max(0, j / s.h - .46) * 2.1 + Math.max(0, i / s.w - .55) * 1.9 + Math.max(0, 6 - (s.h - j)) * .16, at = Math.min(3.99, n), low = Math.floor(at), turned = turn[j * s.w + i], step = Math.max(0, low + (tone(i, j, crisp(at - low)) === 1 ? 1 : 0) - turned);
+    return 8 | (far ? step < 2 ? turned > 0 && step < 1 ? 0 : 4 : ORDER[Math.min(5, step - 1)] : turned > 0 && step < 2 ? 32 : ORDER[Math.min(6, step)]);
   };
   function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null, form = false, far = false } = {}) {
-    x = Math.round(x); y = Math.round(y);
+    x = Math.round(x); y = Math.round(y); const turn = tank.color && !thin ? relief(s, form) : null;
     for (let j = 0; j < s.h; j++) {
       const row = y + j;
       if (row < 0 || row >= H) continue;
@@ -99,13 +101,20 @@ export function makeScene(view, hooks) {
         const col = x + push + (flip ? s.w - 1 - i : i);
         if (!v || col < 0 || col >= W || thin && (col + row) % 2) continue;
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
-        sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far) : far ? 12 : 8;
+        sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * s.w + i] ? turn[j * s.w + i] > 0 ? 40 : 8 | ORDER[-turn[j * s.w + i]] : 8;
       }
     }
   }
   // A soft oval shadow on the ground. n: how dense it is.
   function shadow(x, y, rx, ry, n, step = 1) {
     const { rim } = land(); for (let v = Math.max(0, Math.floor(y - ry)); v <= Math.min(H - 1, y + ry); v++) for (let u = Math.max(0, Math.floor(x - rx)); u <= Math.min(W - 1, x + rx); u++) { if (v < rim[u]) continue; const d = Math.hypot((u - x) / rx, (v - y) / ry); if (d < 1 && tone(u, v, n * Math.min(1, (1 - d) * 2.4)) === 1) { const k = v * W + u; veil[k] = deeper(veil[k], step * 2); } }
+  }
+  // The dark line right where something touches the ground. It follows the real foot of the picture and lies in small groups of dots, a little to the right.
+  function touch(s, x, y) {
+    if (!s.feet) { s.feet = new Int16Array(s.w).fill(-1); for (let i = 0; i < s.w; i++) for (let j = s.h - 1; j >= s.h - 9 && j >= 0; j--) if (s.d[j * s.w + i] > 3) { s.feet[i] = j; break; } }
+    const { rim } = land(); for (let i = 0; i < s.w; i++) if (s.feet[i] >= 0) for (const [dx, dy, by] of [[0, 1, 2], [1, 1, 1], [1, 2, 2], [3, 3, 1]]) {
+      const u = x + i + dx, v = y + s.feet[i] + dy; if (dy === 3 && (u >> 1) % 3 === 0 || u < 0 || u >= W || v < rim[Math.min(W - 1, u)] || v >= H) continue; const k = v * W + u; if (!(veil[k] & 16)) veil[k] = 16 | deeper(veil[k], by);
+    }
   }
   // Each theme has its own water, from the surface down, and each floor its own grains.
   const TEA = { [c.w4w5]: c.t3t4, [c.w5]: c.t4, [c['w5-']]: c.t5, [c.haze]: c.t4, [c.mist]: c.t5, [c.dusk]: c.bark, [c['mist-']]: c.bark, [c.hazemist]: c.t4t5, [c.mistdusk]: c['brown-'] };
@@ -118,12 +127,12 @@ export function makeScene(view, hooks) {
   const FLOOR = {
     // Ripples in the sand, with small groups of darker and lighter grains.
     pale: (x, y, low) => { const grain = mix((x >> 1) * 97 + y * 389), wave = Math.sin(y / 4.2 + Math.sin(x / 33) * 1.7 + Math.sin(x / 13) * .5), dry = mix(x * 97 + y * 389) > .93; return [grain > .965 ? 'tan' : grain < .03 ? 'cream' : tone(x, y, crisp(Math.max(0, low + .2 + wave * .24))) === 1 ? 'dune' : 'sand', dry ? 1 : 0]; },
-    gravel: (x, y, low) => { const [d, e, k] = near2(x, y, 3.4, 2.6, 3), n = mix(k + 9); return e - d < .13 ? ['brown', .7] : [tone(x, y, low * .7) === 1 ? 'dune' : ['sand', 'tan', 'stone', 'cream', 'dune'][Math.floor(n * 5)], n * .3]; },
+    gravel: (x, y, low) => { const [d, e, k] = near2(x, y, 3.4, 2.6, 3), n = mix(k + 9); if (e - d < .13) return [n > .55 ? 'tan-' : 't3', .7]; const own = ['sand', 'tan', 'stone', 'cream', 'dune'][Math.floor(n * 5)], side = (q, r) => { const [a_, b_] = near2(q, r, 3.4, 2.6, 3); return b_ - a_ < .13; }; return [tone(x, y, low * .7) === 1 ? 'dune' : mix(k + 13) > .45 && side(x - 1, y - 1) ? `${own}+` : own, n * .3]; },
 pebbles: (x, y, low) => { const thin = Math.sin(x / 41 + Math.sin(y / 9) * 1.3) + Math.sin(x / 97 + 2) * .8, b = pile(x, y, 9, 6, 40, .5, .42, .5, k => mix(k + 21) < .3 + Math.max(0, thin) * .32); if (!b) return pile(x - 1, y - 1.5, 9, 6, 40, .5, .42, .5, k => mix(k + 21) < .3 + Math.max(0, thin) * .32) ? ['tan', .4] : FLOOR.pale(x, y, low); // sand shows between the stones, with a little shade beside them
       const [d, k, , v] = b, pale = ['stone', 'silver', 'cream', 'grey', 'shade', 'sand', 'tan'][Math.floor(mix(k + 9) * 7)]; return d > .8 && v > 0 ? ['slate', 1] : [d < .35 && v < 0 ? `${pale}+` : tone(x, y, low * .8 + (v > .25 ? .4 : 0)) === 1 ? `${pale}-` : pale, mix(k + 9) * .35]; },
-    dark: (x, y, low) => [mix(x * 97 + y * 389) > .95 ? 'shade' : tone(x, y, low + .25) === 1 ? 'edge-' : 'edge', mix(x * 97 + y * 389) > .95 ? 0 : .75],
+    dark: (x, y, low) => [mix((x >> 1) * 97 + y * 389) > .975 ? 'shade' : tone(x, y, crisp(Math.max(0, low + .22 + Math.sin(y / 4.2 + Math.sin(x / 33) * 1.7 + Math.sin(x / 13) * .5) * .06))) === 1 ? 'edge-' : 'edge', mix(x * 97 + y * 389) > .95 ? 0 : .75],
 litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(k + 31) < .34); if (!b) return FLOOR.pale(x, y, low + .3); const [d, k, u, v] = b, leaf = ['brown', 'bark', 'orange-', 'tan', 'gold-', 'brown+'][Math.floor(mix(k + 4) * 6)]; return d > .84 || Math.abs(v) < .13 || Math.abs(Math.sin((u + Math.abs(v) * .3) * 11)) > .985 ? [`${leaf.replace(/[+-]$/, '')}-`, .9] : [tone(x, y, low * .7 + Math.max(0, v) * .4) === 1 ? `${leaf.replace(/[+-]$/, '')}-` : leaf, .25 + mix(k) * .3]; },
-    soil: (x, y, low) => { const [d, e, k] = near2(x, y, 3, 2.8, 8); return e - d < .16 ? ['bark-', 1] : [tone(x, y, low) === 1 ? 'bark-' : mix(k) > .72 ? 'brown' : 'bark', .65]; },
+    soil: (x, y, low) => { const [d, e, k] = near2(x, y, 3, 2.8, 8); if (e - d < .16) return ['bark-', 1]; const [a_, b_] = near2(x - 1, y - 1, 3, 2.8, 8); return [tone(x, y, low) === 1 ? 'bark-' : mix(k) > .8 ? b_ - a_ < .16 ? 'brown+' : 'brown' : mix(k) > .4 && b_ - a_ < .16 ? 'brown' : 'bark', .65]; },
   };
   // The wall of a terrace: flat stones with dark gaps.
   const brick = (x, y) => { const [d, e, k] = near2(x, y, 19, 10, 21); return e - d < .09 ? ['edge', 1] : [d > .42 ? 'shade-' : mix(k) > .6 ? 'stone' : mix(k) > .3 ? 'shade' : 'grey', .2 + mix(k) * .3]; };
@@ -573,7 +582,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     };
     const things = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y), moving = still ? here().filter(i => i.group === 'fish') : swimmers();
     if (color) { // shadows first, so everything else lies on top of them
-      for (const i of things) { const b = box(i), [l, , w] = tight(shapeOf(i)), rx = (w - l) / 2 + 3, x = b.x + (l + w) / 2; if (FLOATS.has(i.kind)) shadow(x, foot(x, 7), rx, 6, .4); else { shadow(x + rx * .16, b.y + b.h - 3, rx * 1.14, Math.max(3, Math.min(10, rx * .2)), 1, 1); shadow(x + rx * .05, b.y + b.h - 3, rx * .96, Math.max(2, Math.min(5, rx * .1)), 1.4, 1); } }
+      for (const i of things) { const b = box(i), [l, , w] = tight(shapeOf(i)), rx = (w - l) / 2 + 3, x = b.x + (l + w) / 2; if (FLOATS.has(i.kind)) shadow(x, foot(x, 7), rx, 6, .4); else { shadow(x + rx * .16, b.y + b.h - 3, rx * 1.14, Math.max(3, Math.min(10, rx * .2)), 1, 1); shadow(x + rx * .05, b.y + b.h - 3, rx * .96, Math.max(2, Math.min(5, rx * .1)), 1.4, 1); touch(shapeOf(i), b.x, b.y); } }
       for (const i of moving) { const f = fishAt(i); if (f.on || f.up) continue; const s = shapeOf(i), way = wayOf(i), y = foot(f.x, way === 'low' || way === 'cling' ? 3.6 : way === 'walk' ? deepAt(f.x, f.y + s.h / 2) : 6), up = Math.max(0, Math.min(1, (y - f.y - s.h / 2) / (SAND - TOP))); shadow(f.x, y, s.w * (.34 + up * .1), Math.max(2, s.w * .06), .95 - up * .6); }
     }
     moving.filter(i => fishAt(i).behind).forEach(i => show(i));
@@ -622,7 +631,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (Math.random() < .5) bubbles.push({ x, y, r: 2 + Math.floor(Math.random() * 3) });
     return all ? gone / all : 1;
   }
-  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) out[k] = p[(veil[k] & 7) << 8 | sheet[k]]; } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
+  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) out[k] = p[(veil[k] & 32 ? 8 : veil[k] & 7) << 8 | sheet[k]]; } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.
   let subject = null, lens = [0, 1], full = null; const cam = { z: 1, x: 0, y: 0 };

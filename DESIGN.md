@@ -93,7 +93,8 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Light in the tank (color look): it comes from above, along the diagonal beams. `finish()` gives every picture a light row on upper edges, a shaded row underneath, and an outline in a deep version of its own color (`_`), lighter on top. Eyes and markings are left alone.
 - Shade is cool, never muddy: `cool()` takes away red first and blue last. Six steps (`DARK`, order 0 5 1 6 2 7 3) let shadows build up in small steps.
 - Dots only where two steps meet (`crisp()`), so the water behind the fish stays calm. Water and backdrops have halfway colors (`w1w2`) for the same reason.
-- Things stand in the ground: a wide soft shadow, and a tight darker one right at the foot.
+- Things stand in the ground: a wide soft shadow, a tight darker one at the foot, and a thin line that follows the real foot of the picture (`touch()`).
+- `relief()` decides where a picture is light or shaded, by comparing how much there is on both sides of a dot. Plants, wood and rocks are lit from the upper left, fish from straight above because they turn around.
 - Black and white is untouched by all of this.
 - From the shop, animals arrive a third grown and plants 70% (`BOUGHT`, owner). Babies, cuttings and side plants still start small.
 - Fish sizes follow one rule: length in pixels = 19 x (adult length in cm) ^ 0.65, tail included, long fins a little extra. So a small tetra stays readable and an oscar is clearly huge, and each kind fills its smallest tank about as much as in real life. Shrimp are measured without feelers and kept a bit smaller (owner). A new animal gets its `long` from this rule.

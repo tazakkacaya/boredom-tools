@@ -74,6 +74,25 @@ export function finish(g, color, solid = true) {
   return { w, h, d };
 }
 
+// Where light and shade fall on a finished picture in color: 1 light, 0 plain, -1 and -2 shade. It compares how much there is on the side of the light with how much there is on the other side.
+// Dark lines and gaps count as less, so leaves, branches and cracks get an edge of their own. still: things that never turn around are lit from the upper left, fish from straight above.
+const reliefs = new WeakMap(), DEEP = new Set(['deep', 'wine', 'plum', 'bark', 'slate', 'olive', 'brown'].map(n => COLOR[n]));
+export function relief(s, still) {
+  if (reliefs.has(s)) return reliefs.get(s);
+  const { w, h, d } = s, r = still ? clamp(round(min(w, h) * .03), 1, 3) : clamp(round(h * .09), 1, 6), sum = new Float32Array((w + 1) * (h + 1)), out = new Int8Array(w * h);
+  const much = v => v < 8 ? 0 : [1, .5, 1.05, .15][floor((v - 8) / N)];
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += much(d[y * w + x]); sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row; } }
+  const mean = (x, y) => { const a = clamp(x - r, 0, w), b = clamp(x + r + 1, 0, w), t = clamp(y - r, 0, h), u = clamp(y + r + 1, 0, h); return (sum[u * (w + 1) + b] - sum[t * (w + 1) + b] - sum[u * (w + 1) + a] + sum[t * (w + 1) + a]) / (2 * r + 1) ** 2; };
+  const dx = still ? r * .8 : 0, dy = r * 1.15, skip = v => v < 8 || v >= 8 + 3 * N || PLAIN.has(base(v - 7)) && base(v - 7) !== COLOR.white;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (skip(d[y * w + x])) continue;
+    const n = (mean(round(x + dx), round(y + dy)) - mean(round(x - dx), round(y - dy))) * (still ? 1.25 : 1.05), dots = (x + y & 1) * .1; // the edge of each step is a row of single dots
+    const dim = floor((d[y * w + x] - 8) / N) === 1 || !still && DEEP.has(base(d[y * w + x] - 7)); // dark markings stay dark
+    out[y * w + x] = n > (still ? .3 : .24) + dots ? dim ? 0 : 1 : n < -.5 - dots ? -2 : n < (still ? -.24 : -.19) - dots ? -1 : 0;
+  }
+  reliefs.set(s, out); return out;
+}
+
 // Swimming: fish swing their tail to the left and right, so from the side it does not go up and down but gets shorter and longer.
 // Every column behind the pivot is taken from further back, more toward the tail. swing: how much shorter it gets. waves: how the bend travels, as in an eel.
 export function swimSide(g, pivot, long, phase, swing, waves = 1.6) {
