@@ -245,10 +245,10 @@ function fish(s, L, frame, color, variety, state, y) {
 }
 
 /* ---------- shrimp ---------- */
-// Sizes follow real ones, with the 4 cm neon tetra as the ruler: Amano 4 to 5 cm, cherry 3 to 4, crystal 3, Sulawesi 2.5 at most.
+// Sizes follow real ones, with the 4 cm neon tetra as the ruler: Amano 4 to 5 cm, cherry 3 to 4 (drawn a fifth smaller than that, owner), crystal 3, Sulawesi 2.5 at most.
 // skin: the shell, from s 0 at the tail to 1 at the head.
 const SHRIMP = {
-  cherry: { long: 33, legs: 'rose', skin: (s, v, x, y) => both(x, y, .5 - v * .25, 'red', 'rose', v > .4 ? .8 : .2) },
+  cherry: { long: 26.4, legs: 'rose', skin: (s, v, x, y) => both(x, y, .5 - v * .25, 'red', 'rose', v > .4 ? .8 : .2) },
   blue: { long: 33, legs: 'blue', skin: (s, v, x, y) => both(x, y, .72 - v * .2, 'blue', 'deep', .55 - v * .3) },
   amano: { long: 45, legs: 'grey', skin: (s, v, x) => abs(v - .3) < .17 && x % 5 < 2 || abs(v + .22) < .13 && x % 6 === 3 && s < .72 ? E(1, 'bark') : s > .74 && s < .9 && abs(v + .05) < .5 ? E(2, 'tan') : E(2, v < -.45 ? 'tan' : 'silver') }, // the stomach shows through the shell of the head
   crystal: { long: 29, legs: 'pink', skin: s => s < .14 || s > .3 && s < .5 || s > .72 && s < .9 ? E(1, 'red') : E(2, 'white') },

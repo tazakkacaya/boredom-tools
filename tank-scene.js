@@ -699,13 +699,13 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       const mates = kin[stock(i.kind)].filter(o => o !== i), lead = kin[stock(i.kind)][0];
       let tx = 0, ty = 0; const x0 = f.x, y0 = f.y, b0 = f.beat; // the speed it wants right now, and where it was
       f.side ??= f.dir; f.side += Math.max(-.4, Math.min(.4, f.dir - f.side)); f.face = 0; f.show = 0; f.gait = 0; f.leap = f.back = false; if (f.flare && (food || lure || rest || f.court || f.flee > 0 || watched.has(i.id) || f.flare.o && (!all.includes(f.flare.o) || Math.hypot(fishAt(f.flare.o).x - f.x, fishAt(f.flare.o).y - f.y) > 330))) { f.flare = null; f.calm = t + 200; } if (f.court && (t > f.court.until || food || !all.includes(f.court.o) || !fishAt(f.court.o).court)) f.court = null;
-      const toward = (x, y, v) => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1; tx = dx / d * Math.min(v, d * .2); ty = dy / d * Math.min(v, d * .2); return d; };
+      const toward = (x, y, v) => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1; toward.far = dx; tx = dx / d * Math.min(v, d * .2); ty = dy / d * Math.min(v, d * .2); return d; };
       // reach: brings the mouth, not the middle of the picture, exactly to a point (owner). ang: nose up is below 0, nose down above.
       const surf = TOP + dip + 1, low_ = way === 'low' || way === 'cling'; f.nose = 0; f.touch = false;
       toward.mouth = () => { const [mx, my] = mouthOf(art, low_), a_ = f.lean ?? 0; return [f.x + (mx * Math.cos(a_) - my * Math.sin(a_)) * f.dir, f.y + mx * Math.sin(a_) + my * Math.cos(a_)]; };
       const reach = toward.reach = (x, y, ang, v = 2.4, dir = Math.abs(x - f.x) > art.w * .3 ? Math.sign(x - f.x) : f.dir) => {
         const [mx, my] = mouthOf(art, low_), a_ = f.lean ?? 0, cx = x - (mx * Math.cos(a_) - my * Math.sin(a_)) * dir, cy = y - mx * Math.sin(a_) - my * Math.cos(a_), d = toward(cx, cy, v);
-        f.face = dir; f.nose = d < art.w * 1.4 ? ang : ang * .3; f.touch = true; f.gap = d; if (d < 8) { f.x += (cx - f.x) * .35; f.y += (cy - f.y) * .35; tx = ty = 0; f.vx *= .5; f.vy *= .5; } return d;
+        f.face = dir; f.nose = d < art.w * 1.4 ? ang : ang * .3; f.touch = true; f.gap = d; if (d < 8) { const go__ = (cx - f.x) * .35; f.x += go__ * dir < -.8 ? -.8 * dir : go__; f.y += (cy - f.y) * .35; tx = ty = 0; f.vx *= .5; f.vy *= .5; } return d;
       };
       if (f.cave && (food && f.cave.at !== 'in' || f.court || dance || watched.has(i.id) || !rest && f.cave.sleep || state.held === f.cave.o)) { const q = f.cave; if (!q.at || q.at === 'go' || state.held === q.o) f.cave = null; else if (q.at === 'stay') q.until = q.sleep && !food ? Math.min(q.until, t + Math.random() * 90) : 0, q.sleep = q.sleep && q.until > t; }
       if (!f.cave && way !== 'crawl' && way !== 'ghost' && !food && !watched.has(i.id)) wantsCave(i, f, art, mates, all, rocks, hunters, s, way, mood, rest, lead);
@@ -773,7 +773,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
         else { f.doing = p.way === 'foam' ? 'looking after its bubble nest' : 'fanning fresh water over its eggs'; const s_ = f.x < p.x ? -1 : 1; toward(p.x + s_ * (art.w * .45 + 6) + Math.sin(k) * 3, Math.min(bottom, Math.max(top, p.y + (p.way === 'foam' ? art.h * .5 + 6 : 0))), Math.hypot(p.x - f.x, p.y - f.y) > 70 ? 4 : 2); if (Math.abs(f.vx) < .6) f.dir = -s_; if (p.way === 'foam' && t % 40 === 0) bits.push({ is: 'foam', x: p.x + Math.random() * 30 - 15, y: p.y, until: t + 200 }); }
       } else if (f.sneak || clutch.length && way !== 'cling' && way !== 'ghost' && i.kind !== 'neongoby' && s.family !== 'gourami' && s.family !== 'pleco' && !rest && !(f.flee > 0) && Math.random() < .0012) { // others would like a snack
         f.sneak ??= { e: clutch[Math.floor(Math.random() * clutch.length)], until: t + 110 }; const { e, until } = f.sneak;
-        if (t > until || f.flee > 0 || !clutch.includes(e)) f.sneak = null; else { const p = nest(e); f.doing = 'looking for eggs to eat'; reach(p.x, p.y + 3, Math.max(-.4, Math.min(.5, (p.y - f.y) / 40)), 2.2); }
+        if (t > until || f.flee > 0 || !clutch.includes(e)) f.sneak = null; else { const p = nest(e); f.doing = 'looking for eggs to eat'; if (!f.eye || Math.abs(p.x - f.x) > art.w * .9) f.eye = Math.sign(p.x - f.x) || 1; reach(p.x, p.y + 3, Math.max(-.4, Math.min(.5, (p.y - f.y) / 40)), 2.2, f.eye); }
       } else if (called && way !== 'low' && mood !== 'lazy' && (mood === 'shy' || tame)) {
         if (mood === 'shy' && !tame) { f.doing = 'startled by your tap'; tx = Math.sign(f.x - lure.x || 1) * 3; ty = (f.y - lure.y) * .02; }
         else { f.doing = 'coming to see who tapped'; toward(lure.x + (mix(Math.abs(i.id) * 5) - .5) * 50, lure.y + (mix(Math.abs(i.id) * 9) - .5) * 30, 2.4); }
@@ -974,6 +974,12 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       // Everyone keeps a little room, so different kinds do not swim as one knot.
       if (!food && !dance && !watched.has(i.id) && way !== 'cling' && !(way === 'perch' && f.still && !f.deed) && !f.leap) for (const o of all) if (o !== i && f.kiss?.o !== o && f.court?.o !== o && f.deed?.o !== o && (way !== 'school' || o.kind !== i.kind) && !crawls(o) && !fishAt(o).cave) { const e = fishAt(o), dx = f.x - e.x, dy = f.y - e.y; if (Math.abs(dx) > 220 || Math.abs(dy) > 200) continue; const b = shapeOf(o), big = Math.min(s.room, FISH[o.kind].room) >= 8, nx = dx / ((art.w + b.w) * .45), ny = dy / ((art.h + b.h) * (big ? .4 : .5)), d = Math.hypot(nx, ny) || 1; if (d < 1) { const k = (1 - d) * (f.act ? big ? 1 : .5 : big ? 2.4 : 1.3); tx += (nx || .1) / d * k; if (way !== 'low') ty += (ny || .1) / d * k; } }
       if (f.home && !food) { const h = f.home; if (way !== 'low' && !isBetta(i.kind)) { h.x = Math.min(W - side, Math.max(side, h.x + (tx - ax_) * .5)); if (way === 'school' || way === 'play') h.y = Math.min(bottom, Math.max(top + 2, h.y + (ty - ay_) * .35)); } tx = ax_; ty = ay_; } // two that lie in each other's way move their beds, not each other
+      // Fish swim nose first (owner). One that has to face a certain way in the end still turns around to get there, and only backs up over the last bit, slowly. The black ghost is the one that really swims backward.
+      if (way !== 'ghost' && way !== 'cling' && !f.back) {
+        const far = toward.far ?? 0; if (f.face && far * f.face < 0 && Math.abs(far) > art.w * (f.round ? .3 : .55)) { f.round = true; f.face = Math.sign(far); } else f.round = false;
+        f.slid = f.vx * f.dir < -.1 ? (f.slid ?? 0) - f.vx * f.dir : 0; if (f.slid > art.w * .5) f.about = t + 40; if (f.about > t && f.face && Math.abs(f.vx) > .1) f.face = Math.sign(f.vx); // a slow drift that goes on too long
+        const to = f.face || f.dir, slow_ = .8; if (f.face && tx * to < -slow_) tx = -slow_ * to; if (f.face && f.vx * to < -slow_) f.vx *= .7;
+      }
       f.vx += (tx - f.vx) * .16; f.vy += (ty - f.vy) * .14;
       f.x += f.vx; f.y += f.vy;
       if (flow && !food && !LOWLY.has(way)) f.x -= .35; // the current pushes back a little
