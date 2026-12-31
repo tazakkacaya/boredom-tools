@@ -37,7 +37,6 @@ const BODIES = {
   gourami: { up: [[0, .07], [.16, .14], [.5, .215], [.78, .135], [.92, .06], [1, 0]], down: [[0, .07], [.16, .15], [.55, .228], [.8, .16], [.93, .082], [1, 0]] },
   kisser: { up: [[0, .055], [.16, .115], [.5, .18], [.78, .135], [.93, .062], [1, .03]], down: [[0, .055], [.16, .12], [.5, .185], [.78, .13], [.93, .06], [1, .03]] },
   pearl: { up: [[0, .055], [.2, .11], [.52, .172], [.78, .11], [.91, .056], [1, 0]], down: [[0, .055], [.2, .135], [.58, .188], [.82, .125], [.94, .06], [1, 0]] },
-  angel: { up: [[0, .06], [.28, .25], [.55, .34], [.79, .215], [.92, .105], [1, 0]], down: [[0, .06], [.28, .25], [.55, .34], [.8, .22], [.93, .1], [1, 0]] },
   // Long and round in front with a flat belly, like something that lies on stones; a pencil; and a killifish with a flat back.
   goby: { up: [[0, .058], [.3, .08], [.62, .108], [.84, .108], [.95, .066], [1, 0]], down: [[0, .055], [.3, .075], [.6, .092], [.84, .082], [.95, .052], [1, 0]] },
   pencil: { up: [[0, .036], [.25, .056], [.55, .078], [.82, .062], [.94, .03], [1, 0]], down: [[0, .036], [.25, .06], [.55, .084], [.82, .062], [.94, .03], [1, 0]] },
@@ -67,7 +66,6 @@ const FORMS = {
   pygmy: cory({ long: 30, body: 'pygmy', thin: .96, at: [.84, .2], fin: 'silver', mark: (u, v) => abs(v) < .2 ? E(1, 'coal') : v < 0 ? E(2, 'grey') : E(2, 'white') }),
   sterbai: cory({ long: 54, fin: 'orange', mark: (u, v, x, y) => v > .5 ? E(2, 'cream') : hypot((x % 5) - 2, ((y + (floor(x / 5) & 1) * 2) % 5) - 2) < (u > .6 ? 1.3 : 1.9) === u > .6 ? E(2, 'cream') : E(1, 'coal') }),
   julii: cory({ long: 52, fin: 'silver', mark: (u, v, x, y, a, b) => v > .55 ? E(2, 'white') : u > .66 ? (dots(a, b, 3, .5) ? E(1, 'coal') : E(2, 'stone')) : abs(v) < .13 && a % 4 < 3 ? E(1, 'coal') : abs(v) < .3 ? E(2, 'white') : dots(a, b, 4, .5) ? E(1, 'coal') : E(2, 'silver'), fins: (n, q) => n === 0 && q > .52 ? E(1, 'coal') : 0, paint: (q, p, x, y) => abs(q * 4.5 % 1 - .5) < .17 && q > .2 ? E(1, 'edge') : E(2, 'silver') }),
-  angel: { long: 98, body: 'angel', tail: .2, fan: .13, web: 'paddle', top: [.6, .2, .44, .34], low: [.6, .2, .46, .36], side: [.7, .64, .5, .3], fin: 'cream', mark: (u, v) => abs(u - .85 + v * v * .03) < .035 || abs(u - .54) < .055 || abs(u - .12) < .045 ? E(1, 'coal') : E(2, v < -.35 && u > .55 ? 'yellow' : v > .4 ? 'white' : 'silver') },
   discus: { ribbon: true, trail: 1.3, iris: 'red', at: [.86, .12], long: 104, body: 'discus', tail: .15, fan: .125, web: 'paddle', top: [.84, .02, .08, .05], low: [.64, .02, .08, .05], side: [.72, .67, .16, .1], fin: 'aqua', mark: (u, v) => abs(u - .86 + v * v * .05) < .028 ? E(1, 'coal') : sin(v * 14 + sin(u * 11) * 1.3) > .4 ? E(1, 'aqua') : E(2, u > .73 - v * v * .05 ? 'yellow' : 'peach') },
   harlequin: tetra({ rays: true, long: 44, body: 'rasbora', top: [.6, .38, .17, .09], low: [.46, .14, .12, .07], fat: null, fin: 'orange', mark: (u, v, x, y) => u < .56 - max(0, -v) * .12 && v > -.2 - u * .9 && v < .12 + u * 1.25 ? E(1, 'coal') : both(x, y, v < -.3 ? .35 : .08, 'peach', 'orange', v < .25 ? .7 : .2), paint: (q, p) => E(2, abs(p) > .6 ? 'red' : 'peach') }),
   chili: tetra({ long: 26, body: 'slim', fat: null, tail: .22, fan: .13, top: [.58, .4, .15, .08], low: [.44, .2, .11, .06], fin: 'red', iris: 'white', mark: (u, v) => abs(v - .02) < .34 && u > .06 && u < .8 ? E(1, 'coal') : E(2, v < -.3 ? 'red' : v > .6 ? 'peach' : 'red'), fins: (n, q, u) => u > (n ? .36 : .5) ? E(1, 'coal') : 0, paint: (q, p) => E(2, abs(p) < .4 && q > .5 ? 'peach' : 'red') }),
@@ -117,7 +115,6 @@ export const VARIETY = {
   matano: [{ name: 'Blue bolt shrimp', legs: 'blue', skin: (s, v, x, y) => both(x, y, s > .62 ? .8 : .1, s > .62 ? 'blue' : 'w2', s > .62 ? 'deep' : 'blue', s > .62 ? s - .2 : s * .8) }],
   amano: [{ name: 'Snow Amano shrimp', pale: true, swap: { tan: 'white', bark: 'stone', silver: 'white', grey: 'silver' } }],
   crystal: [{ name: 'Crystal black shrimp', swap: { red: 'coal', pink: 'grey' } }],
-  angel: [{ name: 'Koi angelfish', mark: (u, v) => u > .62 && v < .1 ? E(2, 'orange') : wave(u, v, 8) > .62 ? E(1, 'coal') : E(2, 'white'), swap: { cream: 'white' } }],
   discus: [{ name: 'Blue diamond discus', mark: (u, v, x, y) => both(x, y, .2, 'aqua', 'blue', .55 - v * .4), swap: {} }],
   harlequin: [{ name: 'Black harlequin rasbora', mark: (u, v, x, y) => u < .74 && v < .72 ? E(1, 'coal') : E(2, v < 0 ? 'orange' : 'peach') }],
   chili: [{ name: 'Phoenix rasbora', fin: 'orange', iris: 'white', mark: (u, v) => abs(v) < .4 && (u > .48 && u < .74 || u > .3 && u < .38 || u < .1) ? E(1, 'coal') : E(2, v > .5 ? 'peach' : 'orange'), fins: () => 0, paint: () => E(2, 'peach') }],
@@ -166,7 +163,7 @@ function fish(s, L, frame, color, variety, state, y) {
   if (y) L *= longer(y, 1 - s.tail);
   const st = LOOK, B = BODIES[s.body], fat = st.fat * (s.thin ?? 1) * (y?.slim ?? 1), grow = st.fin * (state === 5 ? 1.22 : 1) * (variety?.long ?? 1) * (y?.fins ?? 1), up0 = B.up.tall ? B.up : profile(B.up), flat0 = B.down.tall ? B.down : profile(B.down), tallest = b => b.tall ?? max(...b.map(p => p[1])), down0 = state === 1 ? u => flat0(u) + .125 * Math.exp(-(((u - .43) / .2) ** 2)) : flat0;
   // Deep fish are round already, so Storybook does not blow them up as much.
-  const deep = s.body === 'discus' || s.body === 'angel', wide = deep ? (1 + (fat - 1) * .25) * (y?.slim ?? 1) : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
+  const deep = s.body === 'discus', wide = deep ? (1 + (fat - 1) * .25) * (y?.slim ?? 1) : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
   const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1) * (y?.fins ?? 1), body = L * (1 - s.tail), fan = L * s.fan * ((y ? grow / y.fins : grow) + 1) / 2 * 1.12 * (y ? lerp(y.fins, 1, .25) : 1), reach = f => f ? f[2] * L * grow : 0;
   const cy = ceil(max(tallest(B.up) * L * wide + reach(s.top) * .95, (tallest(B.down) + (state === 1 ? .12 : 0)) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = s.trail ?? (deep ? 1 + (st.trail - 1) * .22 : st.trail), rises = s.ribbon ? ribbon : s.peak ? peak : rise, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08) + (s.lips ? L * .06 : 0), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
   // Discus, angelfish and gouramis hold the body still and row with their side fins.

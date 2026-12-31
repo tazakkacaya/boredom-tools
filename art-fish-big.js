@@ -53,6 +53,7 @@ function draw(s, L, frame, color, state, y) {
   let x0 = 0, y0 = 0, y1 = 0; for (let i = 0; i <= 20; i++) { const u = i / 20, m = reach(u * body); y0 = min(y0, -up(u) - m); y1 = max(y1, down(u) + m); }
   for (const f of sheets) for (const [x, y] of f.rim) { const m = reach(x) + (f.tail ? (f.flow ?? s.flow ?? .03) * L : 0); x0 = min(x0, x); y0 = min(y0, y - m); y1 = max(y1, y + m); }
   for (const [u, h, r] of s.cap ?? []) y0 = min(y0, -(h + r) * L);
+  for (const [u, , h] of s.threads ?? []) y1 = max(y1, down(u) + h * L * (y?.fins ?? 1) + 2);
   const nose = max(1, ...(s.cap ?? []).map(([u, , r]) => u + r / s.body)), feel = s.whiskers ? L * .05 : 0;
   const cx = ceil(-x0 + L * .02) + 1, cy = ceil(-y0) + 1, g = grid(cx + body * nose + feel + 2, cy + y1 + 2 + feel * .6), p = { L, s }, sway = new Float32Array(g.w + 9); for (let i = 0; i < sway.length; i++) sway[i] = bend(i - cx);
 
@@ -81,6 +82,11 @@ function draw(s, L, frame, color, state, y) {
     }
   };
   for (const f of sheets) sheet(f);
+  // Threads under the chest of an angelfish: two fine lines, each with a soft shade beside it.
+  (s.threads ?? []).forEach(([u, far, h], n) => {
+    const k_ = y?.fins ?? 1, x = cx + u * body, y_ = cy + down(u) * .8, w = far * L * k_, d = (h * L + down(u) * .2) * k_, stir = sin(phase - 1.4 + n) * L * .012, c = curve([[x, y_], [x - w * .16, y_ + d * .36], [x - w * .52 + stir * .5, y_ + d * .76], [x - w + stir, y_ + d]], 8);
+    for (const [o, name] of [[1, n ? 'silver-' : 'shade'], [0, n ? 'white' : 'silver']]) for (let i = 1; i < c.length; i++) if (!o || i < c.length * .7) line(g, c[i - 1][0] + o, c[i - 1][1], c[i][0] + o, c[i][1], E(2, name) | FREE);
+  });
 
   // The body, with rows of scales. tube() lays light on the back and shade below. A dark row marks where fins leave it.
   g.f = new Int8Array(g.w * g.h); const fins = g.d.slice(), skin = new Uint8Array(g.w * g.h);
@@ -317,7 +323,20 @@ const edged = (p, q) => p.q > q;
 const patches = (p, k, seed) => cloud(p.x / (p.L * k) + seed, p.y / (p.L * k) * .9, seed);
 const streaks = (p, n, wide) => abs(p.i * n % 1 - .5) < wide * (1.15 - p.q); // colored rays that run out toward the edge
 
-const FISH = { betta, goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
+/* ---------- angelfish ---------- */
+// After photographs (commons.wikimedia.org, category Pterophyllum scalare): a body like a diamond with a sharp nose. The back and belly fins are broad sails that sit on the whole rear slope,
+// low in front, swept back to a long point beyond the root of the tail, with a hollow rear edge. The belly sail hangs lower. Two thin white threads trail from the chest.
+const angelfish = { long: 98, body: .7, bend: .03, flow: .04, swing: .13, jag: .02, gill: .8, fin: 'cream',
+  up: [[0, .062], [.09, .072], [.28, .165], [.46, .25], [.6, .275], [.74, .232], [.88, .135], [.96, .062], [1, 0]], down: [[0, .062], [.09, .072], [.28, .165], [.46, .25], [.61, .278], [.75, .236], [.88, .142], [.96, .068], [1, 0]],
+  tail: [[.27, -.2], [.27, -.13], [.25, 0], [.27, .13], [.27, .2]],
+  top: [{ a: .66, b: .05, edge: [[.64, .02], [.54, .06], [.4, .14], [.22, .27], [.02, .39], [-.2, .47], [-.09, .31], [0, .19], [.04, .1], [.06, .01]] }],
+  low: [{ a: .58, b: .05, edge: [[.56, .02], [.47, .07], [.35, .16], [.2, .3], [.02, .44], [-.17, .55], [-.08, .37], [0, .22], [.04, .11], [.06, .01]] }],
+  threads: [[.74, .15, .38], [.8, .36, .36]], // where it starts on the belly, how far back it ends and how far down
+  side: { u: .71, v: .22, len: .14, wide: .34, turn: .3, fin: 'silver' }, eye: { u: .855, v: -.16, r: .026, ring: 'peach' }, mouth: { v: .05, len: .035 },
+  bars: true, paint: p => p.s.bars && !p.f.tail && abs(p.i - .25 - p.q * .1) < .055 && p.q < .75 ? ink('coal') : p.f.tail && p.s.bars && abs(p.q - .3) < .05 ? ink('edge') : pale(p.q > .72 ? 'silver' : p.s.fin),
+  mark: p => abs(p.u - .855 + p.v * p.v * .025) < .034 || abs(p.u - .5 + p.v * p.v * .02) < .058 || abs(p.u - .1) < .045 ? ink('coal') : p.v < -.3 && p.u > .5 ? pale(p.v < -.6 ? 'tan' : 'yellow') : p.v > .45 ? pale('white') : dither(p, .4 - p.v * .5, pale('silver'), pale('silver-')) };
+
+const FISH = { angel: angelfish, betta, goldfish: gold, fantail: egg, oranda, kuhli, clown, yoyo, bristle, pleco, l46, ram, krib, yellowlab, convict, oscar };
 // Females that look different. Each entry takes the usual form and gives hers; its long is the length of a grown female.
 // Sources, December 2026: bettas have fins a third as long, a shorter and rounder body, a small beard, paler colors and a white egg spot behind the belly fins (aquariadise.com, buildyouraquarium.com, tankarium.com);
 // kribs are the other way around, she is the bright one: a cherry red belly, with a rounded tail and rounded fins (practicalfishkeeping.co.uk, seriouslyfish.com); convicts smaller, with rounded fins and orange on the belly (a-z-animals.com);
@@ -385,6 +404,8 @@ export const BIG_VARIETY = {
   ],
   krib: [{ name: 'Albino kribensis', light: true, fin: 'cream', dark: 'peach', skin: 'cream', rosy: 'rose', eye: { ...krib.eye, pupil: 'red' } }],
   convict: [{ name: 'Pink convict', fin: 'pink', skin: ['white', 'pink'], belly: 'peach', bars: false, eye: { ...convict.eye, pupil: 'red' } }],
+  // White with an orange head and black patches (common koi angelfish).
+  angel: [{ name: 'Koi angelfish', bars: false, fin: 'white', mark: p => { const k = p.L * .13; return cloud(p.x / k + 5, p.y / k, 12) > .6 && p.u < .86 ? ink('coal') : p.u > .66 - p.v * .1 && p.v < .25 ? pale('orange') : pale('white'); }, paint: p => { const k = p.L * .12; return cloud(p.x / k + 2, p.y / k, 31) > .7 && p.q < .8 ? ink('edge') : pale(p.q > .7 ? 'silver' : 'white'); } }],
   oscar: [
     { name: 'Red oscar', much: 2.6 },
     { name: 'Albino oscar', plain: true, fin: 'cream', skin: ['white', 'cream'], side: { ...oscar.side, fin: 'cream' }, eye: { ...oscar.eye, pupil: 'red', rim: 'pink' } },
