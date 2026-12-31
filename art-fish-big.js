@@ -1,7 +1,7 @@
 // The larger fish: goldfish, loaches, plecos and cichlids. art-fish.js lists them with the others.
 // They have their own drawing engine, because their fins are too different: every fin is a sheet of rays from a root line to an edge line.
 import { STRAINS } from './fish-facts.js';
-import { COLOR, base, plainOver, recolor, swimSide, tube, E, FREE, N, PI, abs, ceil, clamp, cos, crisp, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
+import { COLOR, base, plainOver, recolor, swimSide, tube, E, FREE, N, PI, abs, ceil, clamp, cos, crisp, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone, profile, each } from './art-core.js';
 import { longer } from './art-young.js';
 
 const ink = name => E(1, name), pale = name => E(2, name);
@@ -227,6 +227,33 @@ const l46 = { ...sucker, long: 66, body: .77, fin: 'white', lips: .5, inkRays: f
   mark: p => p.v > .75 ? pale('white') : p.u > .9 ? abs((p.u - .945) * 1 + p.v * .02) < .017 ? ink('coal') : pale('white') : sin((p.Y + p.X * .16 + .01) * PI * 2 / .074) > .1 ? ink('coal') : pale('white'),
   paint: p => (p.q * (p.f.tail ? 2.7 : 2.3) + .15) % 1 > .56 ? ink('coal') : pale('white') };
 
+// A pleco on the back wall or on the face of a stone, seen from above, nose to the right. Drawn after commons.wikimedia.org: Hypancistrus zebra4305.jpg and Ancistrus temminckii (Mitaraka Mountains):
+// a broad wedge that is widest just behind the eyes, side fins spread flat on the wall, belly fins behind them, the back fin folded along the middle, and a narrow tail, because that fin stands upright.
+const ABOVE = profile([[0, .026], [.14, .036], [.34, .066], [.54, .1], [.68, .126], [.79, .134], [.89, .112], [.96, .072], [1, 0]]);
+function fromAbove(s, kind, L, frame, color) {
+  const body = L * s.body, tail = L - body, wide = kind === 'pleco' ? .86 : 1, pad_ = ceil(L * .3), g = grid(L + 14 + L * .06, pad_ * 2 + 5), cy = pad_ + 2, x0 = tail + 4, ph = frame * PI / 4;
+  const sway = u => sin(ph - (1 - u) * 2.6) * L * .03 * max(0, 1 - u * 1.15) ** 1.3, P = (x, y, u, v, q = 0) => ({ x, y, X: x / L, Y: y / L, u, v, q, L, s, f: {} });
+  const zebra = (u, v) => { const a = abs(v); if (u > .87) return a < .16 || a > .44 && a < .74; if (u > .775) return a > .3 && u < .835 || u > .835; if (u > .735) return false; const w = a * (1 - (.735 - u) * .28); return !(w > .3 && w < .46 || w > .74 && w < .9); };
+  const skin = (x, y, u, v) => kind === 'l46' ? zebra(u, v) ? ink('coal') : pale('white') : s.mark(P(x, y, min(u, .9), -.12 - abs(v) * .3));
+  const fin = (u, v, turn, len, spread, side) => { // a flat fan with a strong first ray
+    const X = x0 + u * body, Y = cy + sway(u) + side * ABOVE(u) * L * wide * v, R = L * len;
+    for (let a = -1; a <= 1; a += .7 / R) { const w = turn + a * spread, out = R * (a > .75 ? 1 : .94 - .34 * (1 - a) * .5 - .05 * (round((a + 1) * 7) & 1)); for (let d = 0; d <= out; d += .55) { const px = X - cos(w) * d, py = Y + side * sin(w) * d, c = s.paint(P(round(px), round(py), u, .2, d / R)); put(g, px, py, a > .84 ? kind === 'l46' ? pale('white') : darker(c) : abs(sin((a + 1) * 9)) > .93 && kind !== 'l46' ? darker(c) : c); } }
+  };
+  const flap = sin(ph * 2) * .05; for (const d of [-1, 1]) { fin(.5, .75, .42 + flap, .17, .3, d); fin(.77, .8, .66 - flap, .27, .38, d); }
+  // The tail fin on its edge, a little to one side.
+  for (let i = 0; i <= tail + 2; i += .5) { const q = i / tail, w = L * (.016 + .03 * q), lean = sway(0) + sin(ph - 2.9) * L * .035 * q; for (let k = -w; k <= w; k += .5) if (i < tail * (.72 + .28 * abs(k / w))) put(g, x0 - i + 2, cy + lean + k, s.paint({ ...P(round(x0 - i), round(cy + k), 0, k / w, q), f: { tail: true } })); }
+  g.f = new Int8Array(g.w * g.h);
+  each(g, (x, y) => { const u = (x - x0) / body; if (u < 0 || u > 1) return 0; const h = ABOVE(u) * L * wide, v = (y - cy - sway(u)) / max(1, h); if (abs(v) > 1) return 0; const a = abs(v) + (x + y & 1) * .08; g.f[y * g.w + x] = a < .34 ? 11 : a > .9 ? 8 : a > .72 ? 9 : 10; return skin(x, y, u, v); });
+  const was = g.d.slice(), at = (u, v) => [x0 + u * body, cy + sway(u) + v * ABOVE(u) * L * wide];
+  // Bony plates: short dark bows across the back.
+  if (L > 60 && kind !== 'l46') for (let u = .1; u < .66; u += .075) for (let v = -.85; v <= .85; v += .06) { const [x, y] = at(u - v * v * .03, v), k = round(y) * g.w + round(x); if ((round(y) & 1) && g.d[k]) g.d[k] = darker(g.d[k]); }
+  // The back fin lies folded along the middle, its front ray thick.
+  for (let u = .3; u <= .66; u += .4 / body) { const w = L * .017 * sin(PI * ((u - .3) / .36) ** .7) + .5; for (let k = -w; k <= w; k += .5) { const [x, y] = at(u, 0), c = s.paint({ ...P(round(x), round(y + k), u, 0, (.66 - u) / .36) }); put(g, x, y + k + L * .006, k > w - 1 || k < -w + .6 ? darker(c) : c); } }
+  if (s.feeler && s.whiskers?.length > 3) for (const d of [-1, 1]) for (const [u, v, dx, dy] of [[.99, .2, .05, .015], [.97, .6, .05, .04], [.95, .85, .035, .06], [.92, .95, .01, .055]]) { const [x, y] = at(u, v * d); line(g, x, y, x + dx * L, y + d * dy * L, E(5, s.feeler) | FREE); }
+  const r = max(.8, L * s.eye.r * .95); for (const d of [-1, 1]) { const [ex, ey] = at(.835, .56 * d), cx_ = floor(ex) + .5, cy_ = floor(ey) + .5; for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const q = hypot(a - .5, b - .5); if (q <= r) put(g, cx_ + a - .5, cy_ + b - .5, E(1, s.eye.pupil ?? 'coal')); else if (q <= r + .95) put(g, cx_ + a - .5, cy_ + b - .5, E(2, s.eye.ring ?? 'cream')); } }
+  plainOver(g, was); return finish(g, color, true, true);
+}
+
 /* ---------- cichlids ---------- */
 const sail = (h, end, lobe = -.1) => ({ a: .76, b: .12, edge: [[.74, h * .45], [.64, h * .85], [.45, h], [.25, h * 1.12], [.08, end], [lobe, end * .92], [.02, end * .35], [.1, .01]] });
 const ram = { long: 56, body: .74, bend: .045, flow: .04, gill: 0, fin: 'yellow', sparkle: 'blue', head: 'yellow', flank: 'lilac', dark: 'coal', belly: 'pink',
@@ -310,7 +337,7 @@ export const BIG_HER = {
   bristle: { long: 80, of: s => ({ ...s, whiskers: [[.99, -.3, .02, -.02], [.985, .5, .035, .03]] }) },
 };
 export const BIG_BODIES = {};
-export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state, y, her) => { const form = variety ? { ...s, ...variety } : s; return draw(her ? BIG_HER[kind].of(form) : form, L, frame, color, state, y); } }]));
+export const BIG_FORMS = Object.fromEntries(Object.entries(FISH).map(([kind, s]) => [kind, { long: s.long, draw: (L, frame, color, variety, state, y, her) => { const form = variety ? { ...s, ...variety } : s; if (state === 10) return fromAbove(her && BIG_HER[kind] ? BIG_HER[kind].of(form) : form, kind, L, frame, color); return draw(her ? BIG_HER[kind].of(form) : form, L, frame, color, state, y); } }]));
 // The varieties of the betta, each a kind of its own, in the order of STRAINS in fish-facts.js.
 const BETTAS = [
     // Red or orange and black patches on a pinkish white fish, on the fins too.

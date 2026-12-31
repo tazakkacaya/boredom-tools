@@ -216,7 +216,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // The visitor swims along with the others but is not part of the saved tank yet.
   const guest = () => { const v = visitor(); return v && { id: v.rare ? -2 : -1, tank: tank.at, group: 'fish', kind: v.kind, special: v.special, trait: 2, trust: 0, grown: 48, born: Date.now() - 1e10, guest: true }; };
   const swimmers = () => { const v = guest(), all = here().filter(i => i.group === 'fish'); return v ? [...all, v] : all; };
-  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind, i.sex) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show || (i.kind === 'pencil' && swim.get(i.id)?.home ? 9 : 0), ageOf(part(i), BABY), i.sex)
+  const shapeOf = (i, frame = 0) => i.group === 'fish' ? fishShape(i.kind, fishLong(i.kind, i.sex) * (.36 + .64 * part(i)), frame, tank.color, i.special, baby(i) ? 3 : swim.get(i.id)?.flat ? 10 : i.carry ? 1 : swim.get(i.id)?.kiss?.touch ? 2 : swim.get(i.id)?.show || (i.kind === 'pencil' && swim.get(i.id)?.home ? 9 : 0), ageOf(part(i), BABY), i.sex)
     : i.group === 'plant' ? plantShape(i.kind, { shape: i.shape, size: i.size, grow: part(i), room: Math.round(foot(i.x * W, i.y)) - TOP - 1, color: tank.color }) : rockShape(i.kind, { shape: i.shape, size: i.size, moss: part(i), color: tank.color });
   const fishAt = i => {
     const seed = Math.abs(i.id) * 7 + (i.id < 0 ? 400 : 0), way = wayOf(i);
@@ -291,7 +291,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // Which kinds look for a cave of their own accord. Kribs, convicts and rams live by caves, loaches and small plecos sleep in them, and gobies and licorice gouramis breed in them (sources: see the notes in fish-facts.js).
   const HOMEBODY = new Set(['kuhli', 'clown', 'yoyo', 'bristle', 'l46', 'krib', 'convict', 'ram', 'yellowlab', 'bumble', 'paro', 'dwarfg']);
   function wantsCave(i, f, art, mates, all, rocks, hunters, s, way, mood, rest, lead) {
-    if (f.nap > t && !(f.flee > 0) || f.act || f.court || f.deed || f.build || f.flare || f.kiss || f.gulp || f.sneak || f.hop || f.ride || f.up || f.wall && way === 'cling' || lure || i.guest || dipping) return;
+    if (f.nap > t && !(f.flee > 0) || f.act || f.court || f.deed || f.build || f.flare || f.kiss || f.gulp || f.sneak || f.hop || f.ride || f.up || f.hold?.is === 'wall' || f.wall && way === 'cling' || lure || i.guest || dipping) return;
     const small = s.room <= 6 && way !== 'school', foe = small && (f.flee > 14 || Math.random() < .03 && near(f, hunters, 95)); if (foe && (way !== 'walk' || i.kind !== 'bamboo' && i.kind !== 'vampire')) { const d = denFor(i, f, art, rocks, 210, false); if (d) { f.flee = 0; f.home = null; f.cave = { ...d, scared: true, long: 160 + Math.random() * 260 }; return; } }
     if (rest) { if (HOMEBODY.has(i.kind) && s.family !== 'loach' && s.family !== 'pleco' && !(f.home && Math.abs(f.home.x - f.x) < 12) && Math.random() < .02) { const d = denFor(i, f, art, rocks, 420, false); if (d) { f.home = null; f.cave = { ...d, sleep: true, long: 1e9 }; } } return; }
     if (way === 'walk' || way === 'perch' && i.kind !== 'bumble') return;
@@ -356,6 +356,8 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   }
   // The outline of a piece at one height, seen from the left (-1) or the right.
   function flank(o, w, y) { const b = box(o), s = shapeOf(o), v = Math.round(y - b.y); if (v < 0 || v >= s.h) return null; for (let k = 0; k < s.w; k++) { const u = w < 0 ? k : s.w - 1 - k; if (s.d[v * s.w + u] > 3) return b.x + u; } return null; }
+  // Is there enough stone or wood around a point for a pleco to lie flat on it?
+  function face(o, x, y, m) { const b = box(o), s = shapeOf(o); for (const [p, q] of [[0, 0], [1, 0], [-1, 0], [0, .8], [0, -.8], [.6, .6], [-.6, .6], [.6, -.6], [-.6, -.6]]) { const u = Math.round(x + p * m - b.x), v = Math.round(y + q * m - b.y); if (u < 0 || v < 0 || u >= s.w || v >= s.h || !(s.d[v * s.w + u] > 3)) return false; } return true; }
   const b_ = q => q.o ? box(q.o).y + box(q.o).h * .8 : 0;
   /* ----- courtship ----- */
   // What pairs do before and while they breed, by the way they breed. Sources, December 2026: acikders.ankara.edu.tr (betta: circling under the nest, then the embrace), fishkeeper.co.uk (goldfish: the spawning chase; angelfish: cleaning the place),
@@ -747,7 +749,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (!f.act && !f.flare && !food && !lure && !rest && !i.guest && !(f.flee > 0) && !f.nip && (way !== 'school' || i === lead) && !['perch', 'ghost', 'cling'].includes(way) && Math.random() < .0022 * slow) { const best = favorites(i); if (best.length) { f.act = { with: best[Math.floor(Math.random() * best.length)], until: t + 170 + Math.random() * 200 }; hooks.spot?.(i); if (t - lastAct > 480) { lastAct = t; cue('act', { pair: [i.id] }, '!', 34); } } }
       if (f.deed && (t >= f.deed.until || food || called || f.flee > 0 || f.court || f.deed.o && !here().includes(f.deed.o))) f.deed = null;
       if (f.act && (t > f.act.until || food || called || f.flee > 0 || !here().includes(f.act.with))) f.act = null;
-      f.behind = false; f.lie = f.roll = false;
+      f.behind = f.flat = false; f.lie = f.roll = false;
       // Bedtime: when it gets dark everyone turns in at its own moment. When the light comes on they wake up one after another.
       const sleeper = way !== 'cling' && way !== 'ghost' && s.family !== 'loach' && !dance && !state.air;
       if (rest && sleeper) { f.wake = null; f.drowsy ??= t < 5 ? 0 : t + 20 + Math.random() * 260; if (t >= f.drowsy && !f.home) { f.home = bed(i, f, art, s, way, mates, top, bottom, side); f.act = f.deed = f.build = f.kiss = f.sneak = null; if (t < 5) { f.x = f.home.x; f.y = f.home.y; f.dir = f.home.dir; f.lean = f.home.ang; } } }
@@ -903,7 +905,12 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
             const steep = Math.random() < .45; for (let k = 0; k < 14 && !q && !steep; k++) { const x = b.x + b.w * (.12 + Math.random() * .76); if (x < side || x > W - side) continue; const y0_ = ground(x - reach_, o), y1_ = ground(x + reach_, o), ym = ground(x, o); if (y0_ && y1_ && ym && Math.abs(y1_ - y0_) < reach_ * 1.5 && Math.abs((y0_ + y1_) / 2 - ym) < 7 && ym > top + 10) q = { is: 'top', o, x, left, plan: `stuck to ${it}, scraping off algae`, rest: `resting on ${it}` }; }
             for (let k = 0; k < 12 && !q; k++) { const w_ = Math.random() < .5 ? -1 : 1, y = b.y + b.h * (.3 + Math.random() * .4), e0 = flank(o, w_, y - reach_), e1 = flank(o, w_, y + reach_), em = flank(o, w_, y); if (e0 && e1 && em && Math.abs(e0 - e1) < 12 && em > art.w * .5 && em < W - art.w * .5 && y - reach_ * 2 > top) q = { is: 'side', o, wall: -w_, w: w_, y, left, plan: `stuck to the side of ${it}`, rest: `stuck to the side of ${it}` }; }
           }
-          if (!q) q = roll > .66 ? { is: 'glass', wall: roll > .83 ? 1 : -1, y: TOP + (SAND - TOP) * (.3 + Math.random() * .45), left, plan: 'stuck to the glass, eating algae', rest: 'resting on the glass' } : { is: 'sand', x: side + Math.random() * (W - side * 2), left: left * .8, plan: 'resting on the sand', rest: 'resting on the sand' };
+          // Flat on the back wall, or on the face of a large stone or trunk: then we see it from above.
+          if (!q && !baby(i) && Math.random() < (o ? .8 : .6) || !baby(i) && o && Math.random() < .3) for (let k = 0; k < 16; k++) {
+            const m = art.w * .34, b = o && box(o), x = o ? b.x + b.w * (.15 + Math.random() * .7) : art.w * .55 + Math.random() * (W - art.w * 1.1), low_y = o ? b.y + b.h : land().rim[Math.max(0, Math.min(W - 1, Math.round(x)))] - m, y = o ? b.y + b.h * (.15 + Math.random() * .7) : top + m + Math.random() * Math.max(0, low_y - top - m); if (y > low_y || o && !face(o, x, y, m)) continue;
+            q = { is: 'wall', o, x, y, turn: -Math.PI / 2 + (Math.random() - .5) * (Math.random() < .3 ? 5 : 1.8), left: left * 1.2, plan: o ? `stuck to the ${lower(spec(o).name)}, scraping off algae` : 'stuck to the back wall, scraping off algae', rest: o ? `resting on the face of the ${lower(spec(o).name)}` : 'resting on the back wall' }; break;
+          }
+          if (!q) q = roll > .8 ? { is: 'glass', wall: roll > .9 ? 1 : -1, y: TOP + (SAND - TOP) * (.3 + Math.random() * .45), left, plan: 'stuck to the glass, eating algae', rest: 'resting on the glass' } : { is: 'sand', x: side + Math.random() * (W - side * 2), left: left * .8, plan: 'resting on the sand', rest: 'resting on the sand' };
           f.hold = q; if (q.o && dear.includes(q.o)) { hooks.spot?.(i); heart(f); }
         }
         f.touch = true; const speed = 3.2 * slow * (s.room >= 25 ? 1.15 : 1), idle = Math.sin(t / 260 + i.id) > .2; f.wall = q.wall ?? 0; if (q.left >= 0 && f.still) q.left--;
@@ -911,6 +918,14 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
           const surf_ = x => q.is === 'sand' ? foot(x, 3) + 1 : ground(x, q.o), a0 = surf_(q.x - reach_), a1 = surf_(q.x + reach_), ang = q.is === 'top' && a0 && a1 ? Math.atan2(a1 - a0, reach_ * 2) : 0, y = (surf_(q.x) ?? f.y + sole) - sole * Math.cos(ang) + (q.is === 'top' ? 1 : 0), far = Math.hypot(q.x - f.x, y - f.y);
           if (far > 6 && !(f.still && far < 12)) { f.still = false; f.on = far < 16 ? q.o ?? null : null; const same = q.is === 'sand' && Math.abs(f.y - y) < 26; f.doing = same ? 'gliding along the floor' : q.o ? `dashing over to the ${lower(spec(q.o).name)}` : 'dashing down to the sand'; toward(q.x, same ? foot(f.x, 3) + 1 - sole : y - Math.min(14, Math.abs(q.x - f.x) * .12), same ? speed * .55 : speed); }
           else { f.still = true; f.on = q.o ?? null; f.touch = true; f.nose = ang * f.dir; if (!idle && q.is === 'top') { const nx = q.x + f.dir * .1, n0 = ground(nx + f.dir * reach_, q.o); if (n0 && Math.abs(n0 - ground(q.x, q.o)) < reach_ * .9 && nx > side && nx < W - side) q.x = nx; else f.face = -f.dir; } tx = (q.x - f.x) * .3; ty = (y - f.y) * .3; f.vx *= .3; f.vy *= .3; f.doing = idle ? q.rest : q.plan; }
+        } else if (q.is === 'wall') {
+          const m = art.w * .34, level = f.dir > 0 ? 0 : Math.PI, near__ = (a_, b) => Math.atan2(Math.sin(a_ - b), Math.cos(a_ - b)); f.behind = !q.o;
+          if (!q.on) { f.still = false; const d = toward(q.x, q.y, speed); f.doing = q.o ? `dashing over to the ${lower(spec(q.o).name)}` : 'dashing over to the back wall'; if (d < 6) { q.on = true; q.ang = level; } }
+          if (q.on) { // it turns slowly, creeps forward over the wall, and turns level again before it lets go
+            const done = q.left < 0, want = done ? near__(q.ang, 0) ** 2 < near__(q.ang, Math.PI) ** 2 ? 0 : Math.PI : q.turn, off = near__(want, q.ang); q.ang += Math.max(-.05, Math.min(.05, off * .12)); f.flat = true; f.still = true; f.on = q.o ?? null; f.vx *= .3; f.vy *= .3; const go_ = !done && !idle && Math.abs(off) < .3 ? .16 : 0;
+            if (go_) { const nx = q.x + Math.cos(q.ang) * go_, ny = q.y + Math.sin(q.ang) * go_, free_ = q.o ? face(q.o, nx, ny, m) : nx > art.w * .5 && nx < W - art.w * .5 && ny > top + m && ny < land().rim[Math.round(nx)] - m * .8; if (free_) { q.x = nx; q.y = ny; } else q.turn = q.ang + (i.id & 1 ? 1 : -1) * (1.2 + Math.random()); if (Math.random() < .003) q.turn += (Math.random() - .5) * 1.6; }
+            tx = (q.x - f.x) * .3; ty = (q.y - f.y) * .3; f.doing = idle || done ? q.rest : q.plan; f.crawl = go_ ? .1 : Math.abs(off) > .1 ? .16 : .015; if (done && Math.abs(near__(want, q.ang)) < .12) { f.face = Math.cos(want) > 0 ? 1 : -1; f.side = f.face; f.hold = null; f.flat = false; f.still = false; }
+          }
         } else { // up a wall: to its foot along the ground, then up, and down again before it goes elsewhere
           const wallX = y => q.is === 'glass' ? q.wall < 0 ? 0 : W : flank(q.o, q.w, y) ?? f.edge ?? f.x, base_ = foot(f.x, q.o ? q.o.y : 3) - art.w * .42, x0_ = q.is === 'glass' ? q.wall < 0 ? side : W - side : wallX(b_(q)) + q.w * art.w * .46;
           if (!f.up) { f.still = false; f.on = null; const gone = Math.max(side, Math.min(W - side, x0_)), d = toward(gone, bottom, speed * .8); f.doing = d > 40 ? f.y < bottom - 12 ? 'dashing down to the ground' : 'gliding along the floor' : 'about to climb'; if (Math.abs(gone - f.x) < 6 && f.y > bottom - 9) { if (q.left < 0) f.hold = null; else { f.up = q.wall; f.y = f.y; } } }
@@ -968,7 +983,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (f.deed && f.touch && f.gap > 10 && !['sip', 'shoot'].includes(f.deed.is) && (f.deed.far = (f.deed.far ?? 0) + 1) < 200) { f.deed.t0++; f.deed.until++; } // its time starts when it has arrived
       f.lean = (f.lean ?? 0) + (f.nose - (f.lean ?? 0)) * .22;
       f.x = x0 + Math.max(-12, Math.min(12, f.x - x0)); f.y = y0 + Math.max(-5, Math.min(5, f.y - y0)); // nothing ever jumps
-      f.beat += f.gait ? f.gait * (aged ? .8 : 1) : (way === 'cling' ? f.still ? .02 : .2 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45; if (way === 'perch' && f.still && !f.deed) f.beat = b0 + .1; if (f.back) f.beat = b0 - .55;
+      f.beat += f.gait ? f.gait * (aged ? .8 : 1) : (way === 'cling' ? f.flat ? f.crawl : f.still ? .02 : .2 : .28) * (aged ? .7 : 1) + Math.hypot(f.vx, f.vy) * .45; if (way === 'perch' && f.still && !f.deed) f.beat = b0 + .1; if (f.back) f.beat = b0 - .55;
       f.beat = Math.min(f.beat, b0 + 2); // there are 8 pictures in one tail beat: with more than 2 per step the tail seems to stand still or jump
       // The nose points where it swims, instead of sliding up and down with a level body.
       const small = (way === 'school' || way === 'play') && !f.touch && !f.nose && !f.lie && !f.roll && !f.flare; // only small fish; the others stay level (owner)
@@ -1045,6 +1060,13 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (!stood.has(s)) stood.set(s, {}); const all = stood.get(s); if (all[wall]) return all[wall];
     const w = s.h, h = s.w, d = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + (wall > 0 ? x : w - 1 - x)] = s.d[x * s.w + (s.w - 1 - y)];
     return all[wall] = { w, h, d, f: null };
+  }
+  // A flat picture turned to any side: first by quarters, then by leaning the rest.
+  const quarters = new WeakMap();
+  function facing(s, a_) {
+    const n = Math.round(a_ / (Math.PI / 2)), k = (n % 4 + 4) % 4; if (!quarters.has(s)) quarters.set(s, {}); const all = quarters.get(s);
+    if (!all[k]) { const odd = k & 1, w = odd ? s.h : s.w, h = odd ? s.w : s.h, d = new Uint8Array(w * h), f = s.f && new Int8Array(w * h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const [u, v] = k === 0 ? [x, y] : k === 1 ? [s.h - 1 - y, x] : k === 2 ? [s.w - 1 - x, s.h - 1 - y] : [y, s.w - 1 - x]; d[v * w + u] = s.d[y * s.w + x]; if (f) f[v * w + u] = s.f[y * s.w + x]; } all[k] = { w, h, d, f }; }
+    return leaning(all[k], a_ - n * Math.PI / 2);
   }
   // Plants sway row by row, so one picture gives a new pose in every frame. The wave runs along the tank from left to right.
   const swayOf = (i, s) => { const k = t * Math.PI / 36 - i.x * 5 + i.id, float = FLOATS.has(i.kind), foot = float ? s.line : s.h - 3; return j => { const d = foot - j; return float ? d < 0 ? Math.sin(k - d / 9) * Math.min(3, -d / 7) : 0 : Math.sin(k + d / 26) * Math.min(6, Math.max(0, d) / 14); }; };
@@ -1153,20 +1175,20 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) dot(x, y, (y + t) % 6 < 3 ? mark : clear);
     };
   const show = (i, f = fishAt(i)) => {
-      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.up) { s = climbing(s, f.up); if (f.down) s = upside(s); } else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); s = turning(s, Math.abs(side)); if (!still && !f.lie && !f.roll) s = leaning(s, (f.lean ?? 0) + ((f.tilt ?? 0) + (i.kind === 'pencil' && !f.touch ? -.5 : 0)) * Math.abs(side)); } // it levels out while it turns around
+      let s = shapeOf(i, Math.floor(f.beat) % 8); const side = still ? f.dir : f.side ?? f.dir; const tall = s.h; if (f.flat && f.hold) s = facing(s, f.hold.ang); else if (f.up) { s = climbing(s, f.up); if (f.down) s = upside(s); } else { if (f.lie) s = lying(s); else if (f.roll) s = upside(s); s = turning(s, Math.abs(side)); if (!still && !f.lie && !f.roll) s = leaning(s, (f.lean ?? 0) + ((f.tilt ?? 0) + (i.kind === 'pencil' && !f.touch ? -.5 : 0)) * Math.abs(side)); } // it levels out while it turns around
       const y = f.y - s.h / 2 + (f.lie ? (tall - s.h) / 2 : 0);
       if (!still && i.id === state.pick) { // a small arrow marks the selected animal
         const ax = Math.round(f.x), ay = Math.round(Math.max(8, y - 7 + Math.sin(t / 3) * 1.5));
         for (let k = 0; k < 7; k++) for (let e = -6 + k; e <= 6 - k; e++) dot(ax + e, ay - 7 + k, k === 0 || Math.abs(e) >= 5 - k ? clear : mark);
       }
-      const flip = !f.up && side < 0, mask = !still && f.cave ? hidden(f) : null; if (color && !mask) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
+      const flip = !f.up && !f.flat && side < 0, mask = !still && f.cave ? hidden(f) : null; if (color && !mask) cast(s, f.x - s.w / 2, y, 4, 5, { flip });
       stamp(s, f.x - s.w / 2, y, { flip, night, mask, roof: f.leap || f.dry ? 0 : Math.max(0, TOP + Math.round(dip) - 2) });
       if (color && !mask && (NEON.has(i.kind) || GLINT.has(i.kind)) && !(i.sex && DULL.has(i.kind))) shine(i, f, s, f.x - s.w / 2, y, flip);
     };
     const things = here().filter(i => i.group !== 'fish').sort((a, b) => a.y - b.y), moving = still ? here().filter(i => i.group === 'fish') : swimmers();
     if (color) { // shadows first, so everything else lies on top of them
       for (const i of things) { const b = box(i), [l, , w] = tight(shapeOf(i)), rx = (w - l) / 2 + 3, x = b.x + (l + w) / 2; if (FLOATS.has(i.kind)) shadow(x, foot(x, 7), rx, 6, .4); else { shadow(x + rx * .16, b.y + b.h - 3, rx * 1.14, Math.max(3, Math.min(10, rx * .2)), 1, 1); shadow(x + rx * .05, b.y + b.h - 3, rx * .96, Math.max(2, Math.min(5, rx * .1)), 1.4, 1); touch(shapeOf(i), b.x, b.y); } }
-      for (const i of moving) { const f = fishAt(i); if (f.on || f.up || f.cave?.at && f.cave.at !== 'go') continue; const s = shapeOf(i), way = wayOf(i), y = foot(f.x, LOWLY.has(way) ? 3.6 : way === 'walk' || way === 'crawl' ? deepAt(f.x, f.y + s.h / 2) : 6), up = Math.max(0, Math.min(1, (y - f.y - s.h / 2) / (SAND - TOP))); shadow(f.x, y, s.w * (.34 + up * .1), Math.max(2, s.w * .06), .95 - up * .6); }
+      for (const i of moving) { const f = fishAt(i); if (f.on || f.up || f.flat || f.cave?.at && f.cave.at !== 'go') continue; const s = shapeOf(i), way = wayOf(i), y = foot(f.x, LOWLY.has(way) ? 3.6 : way === 'walk' || way === 'crawl' ? deepAt(f.x, f.y + s.h / 2) : 6), up = Math.max(0, Math.min(1, (y - f.y - s.h / 2) / (SAND - TOP))); shadow(f.x, y, s.w * (.34 + up * .1), Math.max(2, s.w * .06), .95 - up * .6); }
     }
     const housed = new Map(); if (!still) for (const i of moving) { const q = fishAt(i).cave; if (q?.at && q.at !== 'go' && things.includes(q.o)) housed.set(q.o, [...housed.get(q.o) ?? [], i]); } const lodged = i => { const q = !still && fishAt(i).cave; return q && housed.get(q.o)?.includes(i); }, set_ = i => { put(i); housed.get(i)?.forEach(o => show(o)); };
     moving.filter(i => fishAt(i).behind && !lodged(i)).forEach(i => show(i));
@@ -1226,25 +1248,25 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   }
   // Floating plants take the light away from what is below them (owner). Their shade falls straight down by day, a little to the left like the beams, and spreads away from the lamp in the evening, when it is strongest.
   // The deeper it falls, the softer its edge. On top of that the whole tank gets darker the more of the surface is covered.
-  const THICK = { duck: .62, salvinia: .85, frogbit: .92, redroot: .8, lettuce: 1 }; const SOFTER_ = [0, 1, 1, 2, 2, 3, 3]; let gloom = null; const glooms = new Map();
-  const DEEPER = new Uint8Array(7 * 256); for (let by = 0; by < 7; by++) for (let v = 0; v < 256; v++) DEEPER[by * 256 + v] = !by ? v : v & 32 ? v & ~39 | ORDER[by - 1] : (v & 7) === 4 ? v & ~7 | ORDER[Math.min(6, by)] : v & ~7 | ORDER[Math.min(6, RANK[v & 7] + by)];
+  const THICK = { duck: .55, salvinia: .8, frogbit: .9, redroot: .75, lettuce: 1 }; let gloom = null; const glooms = new Map();
+  // Real shade under floating plants has no edge: the light comes from everywhere and scatters in the water (owner). So it is one smooth fade, not steps: wide and weak, and weaker the deeper it gets.
+  // The map holds how much light is missing, in percent. Red goes first, as in deep water, and tea-colored water turns to brown.
+  const LESS = tea => Array.from({ length: 101 }, (_, n) => (tea ? [.95, 1.02, 1.1] : [1.28, .92, .62]).map(q => Math.round(256 * (1 - Math.min(.9, n / 100 * q))))), DIM = [LESS(false), LESS(true)];
   function shading(light) {
     const roof = here().filter(i => FLOATS.has(i.kind) && part(i) > .15); if (!roof.length) return null;
     const lamp = light !== 'day' && light !== 'night' && light !== 'moon', key = `${tank.at}/${W}/${H}/${lamp ? 'lamp' : light}/${roof.map(i => `${i.kind}${Math.round(i.x * W)}.${i.size}.${i.shape}.${Math.round(part(i) * 20)}`).join()}`;
     if (glooms.has(key)) return glooms.get(key);
-    const cover = new Float32Array(W); for (const i of roof) { const s = shapeOf(i), b = box(i), thick = THICK[i.kind] * Math.min(1, .4 + part(i) * .7); for (let u = 0; u < s.w; u++) { const x = b.x + u; if (x < 0 || x >= W) continue; for (let v = 0; v < s.line; v++) if (s.d[v * s.w + u] > 3) { cover[x] = Math.max(cover[x], thick); break; } } }
-    const sum = new Float32Array(W + 1); for (let x = 0; x < W; x++) sum[x + 1] = sum[x] + cover[x]; const all = sum[W] / W, map = new Uint8Array(W * H);
-    const [local, whole] = lamp ? [3.6, 3.2] : light === 'day' ? [2.5, 2.1] : [1.1, .8], far = H * 1.25, veil_ = whole * Math.max(0, all - .12) ** 1.25 * 1.15;
+    const M = 420, n = W + M * 2, cover = new Float32Array(n); for (const i of roof) { const s = shapeOf(i), b = box(i), thick = THICK[i.kind] * Math.min(1, .4 + part(i) * .7); for (let u = 0; u < s.w; u++) { const x = b.x + u + M; if (x < M || x >= M + W) continue; for (let v = 0; v < s.line; v++) if (s.d[v * s.w + u] > 3) { cover[x] = Math.max(cover[x], thick); break; } } }
+    const one = new Float64Array(n + 1), two = new Float64Array(n + 2); for (let x = 0; x < n; x++) one[x + 1] = one[x] + cover[x]; for (let x = 0; x <= n; x++) two[x + 1] = two[x] + one[x]; // summed twice: that gives a round, soft average in one step
+    const sum = x => { x = Math.max(0, Math.min(n, x)); const k = Math.floor(x); return two[k] + (two[k + 1] - two[k]) * (x - k); }, all = one[n] / W, map = new Uint8Array(W * H);
+    const [local, whole] = lamp ? [24, 21] : light === 'day' ? [14, 13] : [5, 5], far = H * 1.6, veil_ = whole * Math.max(0, all - .1) ** 1.15;
     for (let y = TOP + 2; y < H; y++) {
-      const down = y - TOP, soft = 2 + down * .085, near_ = local * (1 - .32 * down / (H - TOP));
-      for (let x = 0; x < W; x++) {
-        const u = lamp ? W / 2 + (x - W / 2) * far / (far + down) : x + down * .3, a_ = Math.max(0, Math.min(W, u - soft)), b = Math.max(0, Math.min(W, u + soft)), lo = Math.floor(a_), hi = Math.floor(b), at = (p, q) => sum[p] + (q - p) * (sum[Math.min(W, p + 1)] - sum[p]);
-        const n = Math.min(5.99, veil_ + near_ * (b > a_ ? (at(hi, b) - at(lo, a_)) / (b - a_) : 0) * Math.min(1, down / 9)), low = Math.floor(n); map[y * W + x] = low + (tone(x + 1, y + 3, crisp(n - low)) === 1 ? 1 : 0);
-      }
+      const down = y - TOP, soft = 9 + down * .5, near_ = local * (1 - .5 * down / (H - TOP)) * Math.min(1, down / 16), over = veil_ * Math.min(1, down / 24);
+      for (let x = 0; x < W; x++) { const u = M + (lamp ? W / 2 + (x - W / 2) * far / (far + down) : x + down * .3); map[y * W + x] = Math.round(over + near_ * (sum(u + soft) - 2 * sum(u) + sum(u - soft)) / soft ** 2 + (tone(x, y, .5) === 1 ? .25 : -.25)); }
     }
     if (glooms.size > 8) glooms.clear(); glooms.set(key, map); return map;
   }
-  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { let v = veil[k]; if (v & 128) { out[k] = p[sheet[k]]; continue; } if (gloom && gloom[k]) v = DEEPER[(v & 64 ? SOFTER_[gloom[k]] : gloom[k]) * 256 + v]; out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } glow(out); } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
+  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { let v = veil[k]; if (v & 128) { out[k] = p[sheet[k]]; continue; }  out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } if (gloom) { const less = DIM[tank.looks[tank.at].theme === 'black' ? 1 : 0]; for (let k = W * TOP; k < n; k++) { let q = gloom[k]; if (!q || veil[k] & 128) continue; if (veil[k] & 64) q = q * .7 | 0; const [a, b, d] = less[q], v = out[k]; out[k] = (255 << 24 | ((v >> 16 & 255) * d >> 8) << 16 | ((v >> 8 & 255) * b >> 8) << 8 | (v & 255) * a >> 8) >>> 0; } } glow(out); } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.
   let subject = null, lens = [0, 1], full = null; const cam = { z: 1, x: 0, y: 0 };
