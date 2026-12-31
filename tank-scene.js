@@ -43,11 +43,16 @@ const unpack = n => [n & 255, n >> 8 & 255, n >> 16 & 255], shaded = new Map();
 function shades(light, tea) {
   const key = `${light}/${tea}`; if (shaded.has(key)) return shaded.get(key);
   // Row 8 is the warm step, for places that face the light.
-  const p = PALETTES[light], out = new Uint32Array(27 * 256), sun = light === 'night' ? [150, 158, 214] : light === 'moon' ? [170, 190, 240] : [255, 247, 218], far = unpack(p[c[tea ? 't2' : 'w3']]);
+  const p = PALETTES[light], out = new Uint32Array(36 * 256), sun = light === 'night' ? [150, 158, 214] : light === 'moon' ? [170, 190, 240] : [255, 247, 218], far = unpack(p[c[tea ? 't2' : 'w3']]);
   for (let k = 0; k < p.length; k++) { const v = unpack(p[k]); DARK.forEach((n, q) => { out[q * 256 + k] = pack(tea ? blend(v, [54, 30, 22], n) : blend(cool(v, n * .8, 1.05), [44, 68, 116], n * .55)); }); out[4 * 256 + k] = pack(blend(v, far, .2)); out[8 * 256 + k] = pack(blend(v, sun, .19)); }
   QUIET.forEach((n, r) => { if (light === 'night' || light === 'moon') n *= .6; for (let k = 0; k < 9 * 256; k++) { const v = unpack(out[k]); out[(r + 1) * 9 * 256 + k] = pack(quiet(v, n)); } });
+  for (let r = 0; r < 9; r++) for (let k = 0; k < p.length; k++) out[(27 + r) * 256 + k] = pack(fishTone(unpack(out[k]), r));
   shaded.set(key, out); return out;
 }
+// Fish have shade of their own: warm colors turn to dusty rose and gold instead of olive, blues get deeper, and light keeps the color it falls on. Rows 0 to 7 are the steps, 8 is the light.
+const fishTone = (v, step) => { if (step === 8) return Math.max(...v) < 130 ? v.map(q => q + (255 - q) * .07) : v.map(q => Math.min(255, q * 1.07 + (255 - q) * .13)); const n = DARK[step] * 1.6, k = Math.max(0, Math.min(1, (v[2] - v[0] + 10) / 40)); return [1.3 * k + .8 * (1 - k), .85 * k + 1.05 * (1 - k), .3 * k + .6 * (1 - k)].map((q, i) => v[i] * (1 - n * q)); };
+// The colors of a fish for pictures outside the tank.
+export const fishColors = s => { const turn = relief(s); return Uint32Array.from(s.d, (v, k) => v < 8 || !turn[k] ? PALETTES.day[v] : pack(fishTone(unpack(PALETTES.day[v]), turn[k] > 0 ? 8 : ORDER[-turn[k]]))); };
 const lower = name => /^(German|Sulawesi|Sterbai|Julii|Amano|Amazon|Endler|Malaysian|Seiryu|Java|Dalmatian|Monte|African|Siamese)/.test(name) ? name : name[0].toLowerCase() + name.slice(1);
 export const plain = lower;
 
@@ -83,9 +88,9 @@ export function makeScene(view, hooks) {
   // form: round the picture with shade at its lower right. far: let it fade into the water.
   // Every picture also marks its dots as a thing (8), so that what stands in front can throw a shadow on it. 64 marks fish and everything that moves with them: those keep their full color.
   function cast(s, x, y, dx, dy, { flip = false, sway = null } = {}) {
-    x = Math.round(x) + dx; y = Math.round(y) + dy;
-    for (let j = 0; j < s.h; j++) { const push = sway ? Math.round(sway(j)) : 0; for (let i = 0; i < s.w; i++) {
-      const v = s.d[j * s.w + i]; if (!v || v === 3) continue; const at = flip ? s.w - 1 - i : i, col = x + push + at, row = y + j; if (col < 0 || col >= W || row < 0 || row >= H) continue;
+    x = Math.round(x) + dx; y = Math.round(y) + dy; const { w, h, d } = s;
+    for (let j = 0; j < h; j++) { const push = sway ? Math.round(sway(j)) : 0; for (let i = 0; i < w; i++) {
+      const v = d[j * w + i]; if (!v || v === 3) continue; const at = flip ? w - 1 - i : i, col = x + push + at, row = y + j; if (col < 0 || col >= W || row < 0 || row >= H) continue;
       const k = row * W + col, n = veil[k]; if (n & 8) veil[k] = n & 64 | 16 | ((n & 7) === 4 ? 1 : deeper(n, 2));
     } }
   }
@@ -96,17 +101,17 @@ export function makeScene(view, hooks) {
     return 8 | (far ? step < 2 ? turned > 0 && step < 1 ? 0 : 4 : ORDER[Math.min(5, step - 1)] : turned > 0 && step < 2 ? 32 : ORDER[Math.min(6, step)]);
   };
   function stamp(s, x, y, { flip = false, night = false, swap = false, thin = false, lean = 0, sway = null, form = false, far = false } = {}) {
-    x = Math.round(x); y = Math.round(y); const turn = tank.color && !thin ? relief(s, form) : null;
-    for (let j = 0; j < s.h; j++) {
+    x = Math.round(x); y = Math.round(y); const turn = tank.color && !thin ? relief(s, form) : null, { w, h, d } = s;
+    for (let j = 0; j < h; j++) {
       const row = y + j;
       if (row < 0 || row >= H) continue;
-      const push = (lean ? Math.round(lean * ((s.h - j) / 100) ** 1.5) : 0) + (sway ? Math.round(sway(j)) : 0); // the current bends what stands in it
-      for (let i = 0; i < s.w; i++) {
-        let v = s.d[j * s.w + i];
-        const col = x + push + (flip ? s.w - 1 - i : i);
+      const push = (lean ? Math.round(lean * ((h - j) / 100) ** 1.5) : 0) + (sway ? Math.round(sway(j)) : 0); // the current bends what stands in it
+      for (let i = 0; i < w; i++) {
+        let v = d[j * w + i];
+        const col = x + push + (flip ? w - 1 - i : i);
         if (!v || col < 0 || col >= W || thin && (col + row) % 2) continue;
         if (v === 3) { if (night) continue; v = 2; } else if (v < 3 && swap && night) v = 3 - v;
-        sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * s.w + i] ? turn[j * s.w + i] > 0 ? 104 : 72 | ORDER[-turn[j * s.w + i]] : 72;
+        sheet[row * W + col] = v; veil[row * W + col] = form ? round_(s, i, j, far, turn) : turn?.[j * w + i] ? turn[j * w + i] > 0 ? 104 : 72 | ORDER[-turn[j * w + i]] : 72;
       }
     }
   }
@@ -540,13 +545,14 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   function turning(s, k) {
     k = Math.max(.2, Math.ceil(k * 5) / 5); if (k >= 1) return s; if (!thin_.has(s)) thin_.set(s, {}); const all = thin_.get(s); if (all[k]) return all[k];
     const w = Math.max(4, Math.round(s.w * k)), d = new Uint8Array(w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < w; x++) d[y * w + x] = s.d[y * s.w + Math.min(s.w - 1, Math.floor((x + .5) / w * s.w))];
-    return all[k] = { w, h: s.h, d };
+    const f = s.f && new Int8Array(w * s.h); if (f) for (let y = 0; y < s.h; y++) for (let x = 0; x < w; x++) f[y * w + x] = s.f[y * s.w + Math.min(s.w - 1, Math.floor((x + .5) / w * s.w))];
+    return all[k] = { w, h: s.h, d, f };
   }
   // Head up with the belly on the side glass. wall: -1 left, 1 right.
   function climbing(s, wall) {
     if (!stood.has(s)) stood.set(s, {}); const all = stood.get(s); if (all[wall]) return all[wall];
     const w = s.h, h = s.w, d = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + (wall > 0 ? x : w - 1 - x)] = s.d[x * s.w + (s.w - 1 - y)];
-    return all[wall] = { w, h, d };
+    return all[wall] = { w, h, d, f: null };
   }
   function paint() {
     const light = lightNow(), night = light === 'night' || light === 'moon', color = tank.color, q = tank.water[tank.at];
@@ -636,7 +642,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (Math.random() < .5) bubbles.push({ x, y, r: 2 + Math.floor(Math.random() * 3) });
     return all ? gone / all : 1;
   }
-  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { const v = veil[k]; out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 || k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
+  function develop(light, out) { const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { const v = veil[k]; out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.
   let subject = null, lens = [0, 1], full = null; const cam = { z: 1, x: 0, y: 0 };

@@ -1,6 +1,6 @@
 // The larger fish: goldfish, loaches, plecos and cichlids. art-fish.js lists them with the others.
 // They have their own drawing engine, because their fins are too different: every fin is a sheet of rays from a root line to an edge line.
-import { swimSide, E, FREE, N, PI, abs, ceil, clamp, cos, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
+import { plainOver, swimSide, tube, E, FREE, N, PI, abs, ceil, clamp, cos, crisp, curve, darker, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, put, round, sin, tone } from './art-core.js';
 
 const ink = name => E(1, name), pale = name => E(2, name);
 // Soft random blotches from 0 to 1, one lump per unit.
@@ -12,7 +12,7 @@ const cloud = (x, y, seed = 0) => {
 const dots = (x, y, gap, r) => { const row = floor(y / gap), a = (x + (row & 1) * gap / 2) % gap - gap / 2 + .5, b = y - row * gap - gap / 2 + .5; return hypot(a, b) <= r; };
 // Leopard cells: 0 on the lines between them, more toward their middles.
 const cells = (x, y) => { const a = floor(x), b = floor(y); let d1 = 9, d2 = 9; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const n = i * 7919 + j * 104729 + 9e5, d = hypot(i + .15 + mix(n) * .7 - x, j + .15 + mix(n + 5) * .7 - y); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return d2 - d1; };
-const dither = (p, dark, a, b) => tone(p.x, p.y, dark) === 1 ? b : a;
+const dither = (p, dark, a, b) => tone(p.x, p.y, dark === .5 ? .5 : crisp(dark)) === 1 ? b : a;
 
 // The outline of a body from [place, height] points, place 0 at the tail to 1 at the nose, as a quick table.
 const outline = pts => {
@@ -72,7 +72,8 @@ function draw(s, L, frame, color, state) {
   };
   for (const f of sheets) sheet(f);
 
-  // The body, darker along the back and lighter below, with rows of scales.
+  // The body, with rows of scales. tube() lays light on the back and shade below. A dark row marks where fins leave it.
+  g.f = new Int8Array(g.w * g.h); const fins = g.d.slice(), skin = new Uint8Array(g.w * g.h);
   const scale = s.scales && L > 44 ? max(3, round(L * s.scales)) : 0;
   for (let gx = 0; gx < g.w; gx++) {
     const x = gx - cx, u = (x + .5) / body; if (u < 0 || u > 1) continue;
@@ -80,13 +81,13 @@ function draw(s, L, frame, color, state) {
     for (let y = ceil(cy + mid - hu - .5); y <= cy + mid + hd; y++) {
       const dy = y - cy - mid, v = clamp(dy / (dy < 0 ? hu : hd), -1, 1); if (u < .055 * v * v && !s.eel) continue; const yy = round(dy + 200);
       p.u = u; p.v = v; p.x = x; p.y = yy; p.X = x / L; p.Y = dy / L;
-      let c = s.mark(p); const shade = v < -.8 || v < -.5 && tone(gx, y, (-.42 - v) * 1.6) === 1;
-      if (scale && v > -.86 && v < .72 && u < .73) { const row = floor(yy / scale * 1.4), t = ((x + (row & 1) * scale / 2) % scale + scale) % scale; if (floor(t) === 0 && round(row * scale / 1.4) !== yy) c = scaleMark(c); }
-      if (shade) c = darker(c); else if (s.glow !== false && (v > .84 || v > .6 && tone(gx, y, (v - .55) * 1.8) === 1)) c = lighter(c);
-      put(g, gx, y, c);
+      let c = s.mark(p);
+      if (scale && v > -.7 && v < .5 && u < .7) { const row = floor(yy / scale * 1.4), t = ((x + (row & 1) * scale / 2) % scale + scale) % scale; if (floor(t) === 0 && round(row * scale / 1.4) !== yy) c = scaleMark(c); }
+      put(g, gx, y, c); if (y >= 0 && y < g.h) { skin[y * g.w + gx] = 1; g.f[y * g.w + gx] = tube(v, gx, y); }
     }
   }
-  const at = (u, v) => [cx + u * body, cy + bend(u * body) + (v < 0 ? up(u) * v : down(u) * v)];
+  if (color && L > 40) for (let k = g.w; k < skin.length - g.w; k++) if (fins[k] && !skin[k] && (skin[k + g.w] || skin[k - g.w] || skin[k + 1])) g.d[k] = darker(g.d[k]);
+  const bare = g.d.slice(), at = (u, v) => [cx + u * body, cy + bend(u * body) + (v < 0 ? up(u) * v : down(u) * v)];
   // Lumps on the head.
   for (const [u, h, r, name] of s.cap ?? []) {
     const X = cx + u * body, Y = cy - h * L + bend(u * body), R = r * L;
@@ -95,7 +96,9 @@ function draw(s, L, frame, color, state) {
   // The gill cover, a soft curved line behind the eye.
   if (s.gill && L > 40) for (let v = -.5; v <= .62; v += .03) { const [x, y] = at(s.gill - .04 * cos(v * 1.9), v), k = round(y) * g.w + round(x), c = g.d[k]; if (c) g.d[k] = darker(c); }
   if (s.lips) { const [x, y] = at(.97, s.lips); for (let i = 0; i <= L * .06; i++) for (let k = 0; k <= L * .028; k++) if (hypot(i / (L * .06) - .5, k / (L * .028) - .4) < .62) put(g, x - i, y + k, k > L * .028 - 1 ? darker(pale('cream')) - 1 : pale('cream')); }
+  plainOver(g, bare, 0);
   s.eel ? swimSide(g, cx + body * .86, L * .5, phase, .34, 9) : swimSide(g, cx + body * .6, L * .85, phase, s.lips ? .22 : s.wen ? .24 : .34);
+  const was = g.d.slice();
   // Side fin: a small rayed fan that flaps.
   if (s.side && L > 22) {
     const { u, v, len, wide, turn = .5, fin: name = s.fin, paint } = s.side, [X, Y] = at(u, v), T = turn + sin(phase * 2) * (s.side.flap ?? .2), R = len * L;
@@ -107,9 +110,10 @@ function draw(s, L, frame, color, state) {
   // Mouth, then the eye: a pupil in a light ring, with a glint.
   if (s.mouth && L > 26) { const [x, y] = at(.995, s.mouth.v ?? .1), n = L * (s.mouth.len ?? .035); line(g, x, y, x - n, y + n * (s.mouth.drop ?? .4), E(1, s.mouth.color ?? 'edge')); }
   const speck = L * s.eye.r < .42, r = speck ? .5 : max(.75, L * s.eye.r), snap = v => speck ? round(v) : r < 2.2 ? floor(v) + .5 : round(v), [ax, ay] = at(s.eye.u, s.eye.v), ex = snap(ax), ey = snap(ay), ring = r + (r > 2.8 ? 1.3 : .9);
-  for (let x = floor(ex) - 7; x <= ex + 7; x++) for (let y = floor(ey) - 7; y <= ey + 7; y++) { const d = hypot(x - ex, y - ey); if (d <= r) put(g, x, y, E(1, s.eye.pupil ?? 'coal')); else if (d <= ring && !speck && (!color || L > 26 || s.eye.clear)) put(g, x, y, E(2, s.eye.ring ?? 'white')); else if (r > 1.4 && d <= ring + .9 && s.eye.rim) put(g, x, y, E(1, s.eye.rim)); }
+  for (let x = floor(ex) - 7; x <= ex + 7; x++) for (let y = floor(ey) - 7; y <= ey + 7; y++) { const d = hypot(x - ex, y - ey); if (d <= r) put(g, x, y, E(1, s.eye.pupil ?? 'coal')); else if (d <= ring && !speck && (!color || L > 26 || s.eye.clear)) put(g, x, y, E(2, color && y > ey + r * .6 && (s.eye.ring ?? 'white') === 'white' ? 'silver' : s.eye.ring ?? 'white')); else if (r > 1.4 && d <= ring + .9 && s.eye.rim) put(g, x, y, E(1, s.eye.rim)); }
   if (L > 22 && !speck) { const gx = ex + (r < 2.2 ? .5 : r * .45), gy = ey - (r < 2.2 ? .5 : r * .45); put(g, gx, gy, pale('white')); if (r > 2.6) { put(g, gx - 1, gy, pale('white')); put(g, gx, gy + 1, pale('white')); } }
-  return finish(g, color);
+  plainOver(g, was);
+  return finish(g, color, true, true);
 }
 // One soft step down for the marks between scales. They stay paper in black and white.
 const scaleMark = c => hue(c) > N && hue(c) <= 2 * N ? c : darker(c);

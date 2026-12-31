@@ -1,5 +1,5 @@
 // Every fish and shrimp in the aquarium.
-import { swimSide, COLOR, E, FREE, N, PI, abs, atan2, base, both, ceil, clamp, cos, curve, darker, each, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, names, once, path, profile, put, recolor, round, sin, tone } from './art-core.js';
+import { plainOver, swimSide, tube, COLOR, E, FREE, N, PI, abs, atan2, base, both as both_, ceil, clamp, cos, crisp, curve, darker, each, finish, floor, grid, hue, hypot, lerp, lighter, line, max, min, mix, names, once, path, profile, put, recolor, round, sin, tone } from './art-core.js';
 import { babyShape } from './art-babies.js';
 import { BIG_BODIES, BIG_FORMS, BIG_VARIETY } from './art-fish-big.js';
 import { FISH } from './fish-facts.js';
@@ -8,6 +8,8 @@ import { FISH } from './fish-facts.js';
 // The look (owner): long flowing fins and tails that wave, with natural colors: dark on the back, light below, fine darker rays.
 // fat: body height. fin: fin size. trail: how far fins sweep back. wave: how far the tail swings. eye: eye size as a share of the length.
 const LOOK = { fat: .94, fin: 1.4, tail: 1.32, trail: 1.9, wave: 1.7, eye: .036 };
+// Two colors meet in a narrow band of dots, not all over the body.
+const both = (x, y, dark, a, b, mixed = dark) => both_(x, y, dark, a, b, crisp(mixed));
 const wave = (u, v, k) => sin(u * k + sin(v * 4 + u * 5) * 1.6);
 const speck = (x, y, n) => mix(floor(x / 2) * 71 + floor(y / 2) * 131) < n;
 // Heights are shares of the length, from u 0 at the tail to 1 at the nose.
@@ -16,28 +18,33 @@ const dots = (x, y, n, r = 1) => { const row = floor(y / n); return hypot(((x + 
 // Loose spots, one per square of n, each its own size up to r.
 const spots = (x, y, n, r) => { const i = floor(x / n), j = floor(y / n), m = mix(i * 71 + j * 131 + 9), k = mix(i * 37 + j * 91 + 4); return hypot(x - i * n - 1 - k * (n - 2), y - j * n - 1 - m * (n - 2)) < r * (.25 + .75 * mix(i * 13 + j * 57)); };
 const BODIES = {
-  guppy: { up: [[0, .045], [.3, .085], [.62, .115], [.86, .085], [1, 0]], down: [[0, .045], [.35, .105], [.62, .14], [.86, .09], [1, 0]] },
-  tetra: { up: [[0, .04], [.22, .085], [.56, .145], [.82, .1], [1, 0]], down: [[0, .04], [.22, .09], [.55, .15], [.82, .105], [1, 0]] },
+  guppy: { up: [[0, .055], [.3, .08], [.6, .1], [.84, .078], [.95, .045], [1, 0]], down: [[0, .055], [.35, .1], [.64, .145], [.84, .11], [.95, .062], [1, 0]] },
+  tetra: { up: [[0, .044], [.22, .082], [.56, .134], [.8, .108], [.93, .062], [1, 0]], down: [[0, .044], [.2, .08], [.5, .135], [.76, .132], [.92, .076], [1, 0]] },
+  torpedo: { up: [[0, .04], [.22, .07], [.56, .118], [.82, .1], [.94, .06], [1, 0]], down: [[0, .04], [.22, .076], [.55, .13], [.82, .112], [.94, .062], [1, 0]] },
+  ember: { up: [[0, .04], [.16, .075], [.52, .165], [.8, .12], [.93, .062], [1, 0]], down: [[0, .04], [.14, .08], [.42, .16], [.7, .18], [.88, .11], [1, 0]] },
+  galaxy: { up: [[0, .055], [.2, .105], [.55, .16], [.82, .11], [1, 0]], down: [[0, .055], [.2, .11], [.55, .185], [.82, .135], [1, 0]] },
+  zebra: { up: [[0, .045], [.25, .072], [.56, .092], [.84, .062], [1, 0]], down: [[0, .045], [.25, .085], [.58, .128], [.84, .1], [.95, .055], [1, 0]] },
   tall: { up: [[0, .05], [.25, .17], [.55, .25], [.82, .15], [1, 0]], down: [[0, .05], [.25, .2], [.6, .27], [.85, .15], [1, 0]] },
-  cory: { up: [[0, .05], [.3, .1], [.58, .2], [.8, .16], [1, 0]], down: [[0, .045], [.3, .085], [.6, .115], [.86, .1], [1, 0]] },
-  betta: { up: [[0, .055], [.35, .09], [.68, .095], [.88, .065], [1, 0]], down: [[0, .055], [.35, .1], [.66, .11], [.88, .07], [1, 0]] },
-  rasbora: { up: [[0, .042], [.2, .085], [.54, .165], [.82, .11], [1, 0]], down: [[0, .042], [.22, .1], [.56, .17], [.84, .11], [1, 0]] },
+  cory: { up: [[0, .048], [.3, .095], [.62, .205], [.8, .168], [.92, .096], [1, 0]], down: [[0, .042], [.25, .078], [.55, .1], [.82, .1], [.94, .078], [1, 0]] },
+  pygmy: { up: [[0, .045], [.3, .08], [.6, .155], [.82, .125], [.94, .07], [1, 0]], down: [[0, .042], [.3, .075], [.6, .1], [.85, .095], [1, 0]] },
+  betta: { up: [[0, .062], [.35, .095], [.68, .098], [.86, .062], [.95, .032], [1, 0]], down: [[0, .062], [.35, .108], [.66, .122], [.86, .092], [.95, .05], [1, 0]] },
+  rasbora: { up: [[0, .042], [.18, .08], [.52, .182], [.8, .112], [.93, .055], [1, 0]], down: [[0, .042], [.18, .088], [.5, .182], [.8, .132], [.93, .066], [1, 0]] },
   slim: { up: [[0, .038], [.25, .068], [.56, .1], [.84, .075], [1, 0]], down: [[0, .038], [.25, .078], [.58, .115], [.85, .08], [1, 0]] },
-  molly: { up: [[0, .07], [.28, .1], [.6, .14], [.84, .085], [1, 0]], down: [[0, .07], [.3, .115], [.6, .165], [.85, .105], [1, 0]] },
-  platy: { up: [[0, .07], [.28, .115], [.6, .175], [.84, .11], [1, 0]], down: [[0, .07], [.3, .13], [.6, .195], [.85, .125], [1, 0]] },
-  giant: { up: [[0, .045], [.24, .09], [.56, .15], [.83, .105], [1, 0]], down: [[0, .045], [.24, .11], [.58, .175], [.85, .115], [1, 0]] },
-  gourami: { up: [[0, .07], [.18, .14], [.52, .21], [.82, .13], [1, 0]], down: [[0, .07], [.18, .15], [.55, .225], [.83, .14], [1, 0]] },
+  molly: { up: [[0, .085], [.28, .108], [.62, .132], [.82, .082], [.94, .035], [1, 0]], down: [[0, .08], [.3, .115], [.6, .17], [.82, .135], [.94, .07], [1, 0]] },
+  platy: { up: [[0, .082], [.24, .125], [.58, .185], [.82, .115], [.94, .055], [1, 0]], down: [[0, .08], [.24, .135], [.56, .21], [.82, .155], [.94, .08], [1, 0]] },
+  giant: { up: [[0, .05], [.24, .092], [.56, .146], [.82, .096], [.94, .05], [1, 0]], down: [[0, .05], [.22, .11], [.56, .185], [.82, .142], [.94, .076], [1, 0]] },
+  gourami: { up: [[0, .07], [.16, .14], [.5, .215], [.78, .135], [.92, .06], [1, 0]], down: [[0, .07], [.16, .15], [.55, .228], [.8, .16], [.93, .082], [1, 0]] },
   kisser: { up: [[0, .055], [.16, .115], [.5, .18], [.78, .135], [.93, .062], [1, .03]], down: [[0, .055], [.16, .12], [.5, .185], [.78, .13], [.93, .06], [1, .03]] },
-  pearl: { up: [[0, .055], [.2, .115], [.55, .175], [.83, .105], [1, 0]], down: [[0, .055], [.2, .135], [.58, .185], [.84, .115], [1, 0]] },
-  angel: { up: [[0, .06], [.28, .25], [.55, .34], [.82, .2], [1, 0]], down: [[0, .06], [.28, .25], [.55, .34], [.82, .2], [1, 0]] },
+  pearl: { up: [[0, .055], [.2, .11], [.52, .172], [.78, .11], [.91, .056], [1, 0]], down: [[0, .055], [.2, .135], [.58, .188], [.82, .125], [.94, .06], [1, 0]] },
+  angel: { up: [[0, .06], [.28, .25], [.55, .34], [.79, .215], [.92, .105], [1, 0]], down: [[0, .06], [.28, .25], [.55, .34], [.8, .22], [.93, .1], [1, 0]] },
   discus: { up: [[0, .08], [.14, .27], [.48, .42], [.8, .32], [1, 0]], down: [[0, .08], [.14, .27], [.48, .42], [.8, .32], [1, 0]] },
 };
 // Fins are [front, back, height, sweep]. web is the shape of the tail, one of REACH. fan is its half height.
 // Optional: fins paints a fin (n 0 back, 1 small back, 2 belly, 3 pelvic; q 0 at the body to 1 at the edge; u along the body), or returns 0 for plain rays.
 // spikes cuts the skin between the rays, droop hangs the tail, feelers are threads [start, length, color], iris and brow color the ring of the eye.
-const guppy = more => ({ long: 40, body: 'guppy', tail: .42, fan: .27, web: 'fan', top: [.52, .26, .13, .16], low: [.42, .24, .08, .1], ...more });
-const tetra = more => ({ long: 38, body: 'tetra', tail: .24, fan: .17, web: 'fork', top: [.62, .4, .16, .1], low: [.44, .08, .12, .08], fat: [.2, .1, .045, .05], ...more });
-const cory = more => ({ long: 54, body: 'cory', tail: .22, fan: .15, web: 'fork', top: [.74, .46, .17, .09], low: [.3, .14, .09, .06], fat: [.2, .1, .05, .04], side: [.56, .44, .09, .07], whiskers: true, ...more });
+const guppy = more => ({ mouth: 'up', at: [.86, .1], long: 40, body: 'guppy', tail: .42, fan: .27, web: 'fan', top: [.52, .26, .13, .16], low: [.42, .24, .08, .1], ...more });
+const tetra = more => ({ peak: true, trail: 1.25, long: 38, body: 'tetra', tail: .24, fan: .17, web: 'fork', top: [.63, .4, .145, .1], low: [.46, .08, .1, .06], fat: [.2, .1, .045, .05], ...more });
+const cory = more => ({ peak: true, trail: 1.1, mouth: 'low', at: [.83, .4], gill: .7, long: 54, body: 'cory', tail: .22, fan: .15, web: 'fork', top: [.74, .46, .17, .09], low: [.3, .14, .09, .06], fat: [.2, .1, .05, .04], side: [.56, .44, .09, .07], whiskers: true, ...more });
 // mark: the body, with v -1 at the back and 1 at the belly. fan paint: q 0 at the root to 1 at the edge, p -1 to 1 across.
 const FORMS = {
   guppy: guppy({ fin: 'rose', mark: (u, v, x, y) => v > .3 ? E(2, 'white') : both(x, y, .5 - u * .5, 'aqua', 'blue', .75 - u), paint: (q, p, x, y) => hypot((x % 5) - 2, (y % 5) - 2) < 1.3 && q > .3 ? E(1, 'rose-') : E(2, q < .35 ? 'aqua' : q > .82 ? 'rose' : 'pink') }),
@@ -45,32 +52,32 @@ const FORMS = {
   koi: guppy({ fin: 'red', mark: (u, v, x, y, a, b) => u > .74 + v * .05 || abs(u - .4) < .1 && v < .15 ? E(1, tone(x, y, .45) === 1 ? 'red' : 'orange') : E(2, 'white'), paint: (q, p, x, y) => hypot(q - .5, p + .45) < .19 || hypot(q - .8, p - .1) < .17 || hypot(q - .42, p - .5) < .15 ? E(2, 'white') : E(tone(x, y, .6), q > .85 || tone(x, y, .6) === 1 ? 'red' : 'orange') }),
   endler: guppy({ long: 32, tail: .29, fan: .13, fin: 'yellow', mark: (u, v) => hypot((u - .42) * 2.6, v + .1) < .3 ? E(1, 'coal') : u > .55 && u < .8 && v < .25 ? E(1, 'green') : u < .25 ? E(1, 'orange') : E(2, 'peach'), paint: (q, p) => abs(p) > .55 ? E(1, 'orange') : E(2, 'yellow+') }),
   neon: tetra({ fin: 'silver', mark: (u, v) => abs(v + .18) < .27 && u < .95 && u > .12 ? E(1, v < -.2 ? 'blue+' : 'blue') : v > .1 && u < .52 ? E(2, 'red') : E(2, v < 0 ? 'slate+' : 'silver') }),
-  cardinal: tetra({ long: 34, fin: 'pink', mark: (u, v) => abs(v + .2) < .27 && u < .95 ? E(1, v < -.22 ? 'blue+' : 'blue') : v > .08 ? E(1, v > .75 ? 'pink' : 'red') : E(2, 'slate+') }),
-  ember: tetra({ long: 28, fin: 'orange', mark: (u, v, x, y) => both(x, y, v < -.2 ? .4 : .1, 'peach', 'orange', .85 - v * .5) }),
-  rummy: tetra({ long: 46, thin: .86, fin: 'silver', mark: (u, v) => u > .7 + abs(v) * .06 ? E(1, 'red') : E(2, abs(v + .1) < .2 ? 'silver' : v < 0 ? 'mint+' : 'white'), paint: (q, p) => q > .12 && (abs(p) < .13 || abs(abs(p) - .6) < .14) ? E(1, 'coal') : E(2, 'white') }),
+  cardinal: tetra({ long: 34, body: 'torpedo', thin: 1.04, fin: 'pink', mark: (u, v) => abs(v + .2) < .27 && u < .95 ? E(1, v < -.22 ? 'blue+' : 'blue') : v > .08 ? E(1, v > .75 ? 'pink' : 'red') : E(2, 'slate+') }),
+  ember: tetra({ long: 28, body: 'ember', thin: .92, fin: 'orange', mark: (u, v, x, y) => both(x, y, v < -.2 ? .4 : .1, 'peach', 'orange', .85 - v * .5) }),
+  rummy: tetra({ long: 46, body: 'torpedo', fin: 'silver', mark: (u, v) => u > .7 + abs(v) * .06 ? E(1, 'red') : E(2, abs(v + .1) < .2 ? 'silver' : v < 0 ? 'mint+' : 'white'), paint: (q, p) => q > .12 && (abs(p) < .13 || abs(abs(p) - .6) < .14) ? E(1, 'coal') : E(2, 'white') }),
   emperor: tetra({ rays: true, long: 48, body: 'rasbora', thin: .92, tail: .27, fan: .17, web: 'trident', top: [.6, .42, .24, .12], low: [.54, .05, .13, .06], fat: null, fin: 'lilac', iris: 'aqua', mark: (u, v, x, y) => v > .02 && v < .56 && u < .88 ? E(1, v < .14 ? 'deep-' : 'coal') : v > .02 ? E(2, 'cream') : v > -.24 ? E(2, 'blue+') : both(x, y, .3, 'lilac', 'violet', .5), fins: (n, q, u) => n === 2 ? q > .8 ? E(1, 'coal') : q > .5 ? E(2, 'yellow') : E(2, 'lilac+') : 0, paint: (q, p) => abs(p) < .1 ? E(1, 'coal') : E(2, abs(p) > .8 ? 'yellow' : 'lilac+') }),
   bronze: cory({ long: 58, fin: 'peach', mark: (u, v, x, y) => v > .4 ? E(2, 'cream') : both(x, y, .5 - abs(v + .1) * .3, u > .45 && v < .1 ? 'green' : 'tan', u > .45 && v < .1 ? 'leaf' : 'brown', .35) }),
   panda: cory({ long: 48, fin: 'coal', ink: true, pale: 'cream', mark: (u, v) => abs(u - .835 + v * .035) < .115 - max(0, v) * .04 && v < .66 || u < .11 ? E(1, 'coal') : E(2, v > .5 ? 'white' : 'cream'), paint: () => E(2, 'cream') }),
-  pygmy: cory({ long: 30, thin: .82, fin: 'silver', mark: (u, v) => abs(v) < .2 ? E(1, 'coal') : v < 0 ? E(2, 'grey') : E(2, 'white') }),
+  pygmy: cory({ long: 30, body: 'pygmy', thin: .96, at: [.84, .2], fin: 'silver', mark: (u, v) => abs(v) < .2 ? E(1, 'coal') : v < 0 ? E(2, 'grey') : E(2, 'white') }),
   sterbai: cory({ long: 54, fin: 'orange', mark: (u, v, x, y) => v > .5 ? E(2, 'cream') : hypot((x % 5) - 2, ((y + (floor(x / 5) & 1) * 2) % 5) - 2) < (u > .6 ? 1.3 : 1.9) === u > .6 ? E(2, 'cream') : E(1, 'coal') }),
   julii: cory({ long: 52, fin: 'silver', mark: (u, v, x, y, a, b) => v > .55 ? E(2, 'white') : u > .66 ? (dots(a, b, 3, .5) ? E(1, 'coal') : E(2, 'stone')) : abs(v) < .13 && a % 4 < 3 ? E(1, 'coal') : abs(v) < .3 ? E(2, 'white') : dots(a, b, 4, .5) ? E(1, 'coal') : E(2, 'silver'), fins: (n, q) => n === 0 && q > .52 ? E(1, 'coal') : 0, paint: (q, p, x, y) => abs(q * 4.5 % 1 - .5) < .17 && q > .2 ? E(1, 'edge') : E(2, 'silver') }),
-  betta: { long: 62, body: 'betta', tail: .42, fan: .34, web: 'moon', top: [.6, .1, .28, .22], low: [.68, .04, .28, .2], side: [.72, .66, .24, .1], fin: 'violet', mark: (u, v, x, y) => both(x, y, .7, u > .82 ? 'violet' : 'deep', 'violet', .7 - u), paint: (q, p, x, y) => q > .86 ? E(2, 'pink') : both(x, y, q * .35, 'lilac', 'violet', .75 - q) },
+  betta: { mouth: 'up', gill: .76, long: 62, body: 'betta', tail: .42, fan: .34, web: 'moon', top: [.6, .1, .28, .22], low: [.68, .04, .28, .2], side: [.72, .66, .24, .1], fin: 'violet', mark: (u, v, x, y) => both(x, y, .7, u > .82 ? 'violet' : 'deep', 'violet', .7 - u), paint: (q, p, x, y) => q > .86 ? E(2, 'pink') : both(x, y, q * .35, 'lilac', 'violet', .75 - q) },
   angel: { long: 98, body: 'angel', tail: .2, fan: .13, web: 'paddle', top: [.6, .2, .44, .34], low: [.6, .2, .46, .36], side: [.7, .64, .5, .3], fin: 'cream', mark: (u, v) => abs(u - .85 + v * v * .03) < .035 || abs(u - .54) < .055 || abs(u - .12) < .045 ? E(1, 'coal') : E(2, v < -.35 && u > .55 ? 'yellow' : v > .4 ? 'white' : 'silver') },
   discus: { long: 104, body: 'discus', tail: .15, fan: .13, web: 'paddle', top: [.86, .06, .08, .03], low: [.72, .06, .08, .03], side: [.66, .58, .14, .08], fin: 'aqua', mark: (u, v) => abs(u - .86 + v * v * .05) < .028 ? E(1, 'coal') : sin(v * 14 + sin(u * 11) * 1.3) > .4 ? E(1, 'aqua') : E(2, u > .7 ? 'yellow' : 'peach') },
   harlequin: tetra({ rays: true, long: 44, body: 'rasbora', top: [.6, .38, .17, .09], low: [.46, .14, .12, .07], fat: null, fin: 'orange', mark: (u, v, x, y) => u < .56 - max(0, -v) * .12 && v > -.2 - u * .9 && v < .12 + u * 1.25 ? E(1, 'coal') : both(x, y, v < -.3 ? .35 : .08, 'peach', 'orange', v < .25 ? .7 : .2), paint: (q, p) => E(2, abs(p) > .6 ? 'red' : 'peach') }),
   chili: tetra({ long: 26, body: 'slim', fat: null, tail: .22, fan: .13, top: [.58, .4, .15, .08], low: [.44, .2, .11, .06], fin: 'red', iris: 'white', mark: (u, v) => abs(v - .02) < .34 && u > .06 && u < .8 ? E(1, 'coal') : E(2, v < -.3 ? 'red' : v > .6 ? 'peach' : 'red'), fins: (n, q, u) => u > (n ? .36 : .5) ? E(1, 'coal') : 0, paint: (q, p) => E(2, abs(p) < .4 && q > .5 ? 'peach' : 'red') }),
   scissor: tetra({ rays: true, long: 74, body: 'slim', thin: 1.05, tail: .28, fan: .19, web: 'scissor', top: [.58, .42, .15, .09], low: [.4, .22, .09, .06], fat: null, side: [.56, .48, .08, .06], fin: 'silver', mark: (u, v, x, y) => abs(v + .06) < .09 && u < .8 ? E(1, 'slate') : v < -.45 ? both(x, y, .2, 'mint', 'green', .3) : E(2, v < .1 ? 'silver' : 'white'), paint: (q, p) => abs(p) < .3 ? E(2, 'silver') : q > .52 && q < .78 ? E(1, 'coal') : q >= .78 ? E(2, 'white') : E(2, q > .34 ? 'cream' : 'silver') }),
-  molly: { long: 64, body: 'molly', tail: .27, fan: .19, web: 'round', top: [.78, .2, .25, .06], low: [.42, .26, .1, .08], side: [.6, .52, .09, .08], fin: 'silver', mark: (u, v, x, y, a, b) => v > .55 ? E(2, u > .6 ? 'peach' : 'white') : dots(a, b, 4, .5) && u < .78 ? E(1, 'leaf') : E(2, v < -.3 ? 'mint' : u > .74 && v > 0 ? 'peach' : 'silver'), fins: (n, q, u, x, y) => n ? 0 : q > .86 ? E(2, 'orange') : dots(x, y, 4, 1) ? E(1, 'slate') : E(2, q > .5 ? 'aqua+' : 'silver'), paint: (q, p, x, y) => q > .84 ? E(2, 'orange') : dots(x, y, 4, 1) && q > .25 ? E(1, 'slate') : E(2, abs(p) < .45 ? 'aqua' : 'aqua+') },
-  blackmolly: { long: 60, dark: true, body: 'molly', tail: .26, fan: .18, web: 'round', top: [.62, .36, .18, .1], low: [.42, .26, .11, .08], side: [.6, .52, .09, .08], fin: 'coal', ink: true, mark: (u, v, x, y, a, b) => u < .72 && abs(v) < .55 && dots(a, b, 4, 0) ? E(2, 'slate') : abs(u - .75 + v * v * .05) < .012 ? E(2, 'edge') : E(1, 'coal'), fins: (n, q) => n === 0 && q > .84 ? E(2, 'yellow') : 0, paint: q => E(q > .9 ? 2 : 1, q > .9 ? 'edge' : 'coal') },
-  platy: { rays: true, long: 52, body: 'platy', tail: .24, fan: .17, web: 'round', top: [.62, .36, .16, .09], low: [.42, .26, .1, .07], side: [.6, .52, .09, .07], fin: 'orange', mark: (u, v, x, y) => v > .62 ? E(2, 'cream') : both(x, y, u < .3 ? .5 : .06, u < .35 ? 'orange' : 'yellow', u < .35 ? 'red' : 'orange', .8 - u * .9 - v * .2), paint: (q) => E(2, q > .75 ? 'orange' : 'red') },
-  zebra: { long: 46, body: 'slim', tail: .24, fan: .16, web: 'fork', top: [.5, .3, .13, .08], low: [.44, .12, .12, .06], side: [.6, .54, .07, .06], fin: 'yellow', mark: (u, v) => v > .72 ? E(2, 'white') : sin(v * 11.5 + .4) > 0 ? E(1, 'deep') : E(2, v < 0 ? 'yellow' : 'cream'), fins: (n, q) => n === 2 && (q > .2 && q < .42 || q > .68 && q < .9) ? E(1, 'deep') : 0, paint: (q, p) => abs(p) < .16 || abs(abs(p) - .5) < .13 ? E(1, 'deep') : E(2, 'cream') },
-  galaxy: { long: 30, body: 'rasbora', thin: .92, tail: .23, fan: .14, web: 'notch', top: [.56, .36, .15, .07], low: [.48, .24, .13, .06], fin: 'orange', iris: 'yellow', mark: (u, v, x, y, a, b) => v > .6 ? E(2, 'orange') : u < .74 && dots(a, b, 3, .5) ? E(2, 'white') : E(1, u > .78 ? 'slate' : 'deep-'), fins: (n, q) => q > .4 && q < .72 ? E(1, 'coal') : E(2, 'red'), paint: (q, p) => abs(abs(p) - .5) < .17 ? E(1, 'coal') : E(2, abs(p) < .4 ? 'peach' : 'red') },
-  giant: { rays: true, long: 78, body: 'giant', tail: .23, fan: .17, web: 'fork', top: [.52, .26, .13, .08], low: [.48, .1, .13, .07], side: [.6, .54, .08, .06], fin: 'peach', mark: (u, v) => v > .7 ? E(2, 'white') : u > .78 ? E(2, v < -.3 ? 'slate' : u > .84 ? 'silver' : 'yellow') : abs(v + .08) < .14 || abs(v - .38 + u * .1) < .09 || abs(v + .52 - u * .1) < .08 ? E(1, 'deep') : v < -.62 ? E(2, 'green') : abs(v + .08) < .26 || abs(v - .5) < .07 ? E(2, 'yellow') : E(2, 'blue+'), paint: (q, p) => abs(p) < .15 ? E(1, 'deep') : E(2, 'peach') },
+  molly: { mouth: 'up', at: [.86, .05], long: 64, body: 'molly', tail: .27, fan: .19, web: 'round', top: [.78, .2, .25, .06], low: [.42, .26, .1, .08], side: [.6, .52, .09, .08], fin: 'silver', mark: (u, v, x, y, a, b) => v > .55 ? E(2, u > .6 ? 'peach' : 'white') : dots(a, b, 4, .5) && u < .78 ? E(1, 'leaf') : E(2, v < -.3 ? 'mint' : u > .74 && v > 0 ? 'peach' : 'silver'), fins: (n, q, u, x, y) => n ? 0 : q > .86 ? E(2, 'orange') : dots(x, y, 4, 1) ? E(1, 'slate') : E(2, q > .5 ? 'aqua+' : 'silver'), paint: (q, p, x, y) => q > .84 ? E(2, 'orange') : dots(x, y, 4, 1) && q > .25 ? E(1, 'slate') : E(2, abs(p) < .45 ? 'aqua' : 'aqua+') },
+  blackmolly: { mouth: 'up', at: [.86, .05], long: 60, dark: true, body: 'molly', tail: .26, fan: .18, web: 'round', top: [.62, .36, .18, .1], low: [.42, .26, .11, .08], side: [.6, .52, .09, .08], fin: 'coal', ink: true, mark: (u, v, x, y, a, b) => u < .72 && abs(v) < .55 && dots(a, b, 4, 0) ? E(2, 'slate') : abs(u - .75 + v * v * .05) < .012 ? E(2, 'edge') : E(1, 'coal'), fins: (n, q) => n === 0 && q > .84 ? E(2, 'yellow') : 0, paint: q => E(q > .9 ? 2 : 1, q > .9 ? 'edge' : 'coal') },
+  platy: { mouth: 'up', at: [.85, .12], rays: true, long: 52, body: 'platy', tail: .24, fan: .17, web: 'round', top: [.62, .36, .16, .09], low: [.42, .26, .1, .07], side: [.6, .52, .09, .07], fin: 'orange', mark: (u, v, x, y) => v > .62 ? E(2, 'cream') : both(x, y, u < .3 ? .5 : .06, u < .35 ? 'orange' : 'yellow', u < .35 ? 'red' : 'orange', .8 - u * .9 - v * .2), paint: (q) => E(2, q > .75 ? 'orange' : 'red') },
+  zebra: { peak: true, trail: 1.3, mouth: 'up', at: [.87, .05], gill: .76, long: 46, body: 'zebra', tail: .24, fan: .16, web: 'fork', top: [.5, .3, .13, .08], low: [.44, .12, .12, .06], side: [.6, .54, .07, .06], fin: 'yellow', mark: (u, v) => v > .72 ? E(2, 'white') : sin(v * 11.5 + .4) > 0 ? E(1, 'deep') : E(2, v < 0 ? 'yellow' : 'cream'), fins: (n, q) => n === 2 && (q > .2 && q < .42 || q > .68 && q < .9) ? E(1, 'deep') : 0, paint: (q, p) => abs(p) < .16 || abs(abs(p) - .5) < .13 ? E(1, 'deep') : E(2, 'cream') },
+  galaxy: { peak: true, trail: 1, long: 30, body: 'galaxy', thin: .92, tail: .23, fan: .14, web: 'notch', top: [.56, .36, .15, .07], low: [.48, .24, .13, .06], fin: 'orange', iris: 'yellow', mark: (u, v, x, y, a, b) => v > .6 ? E(2, 'orange') : u < .74 && dots(a, b, 3, .5) ? E(2, 'white') : E(1, u > .78 ? 'slate' : 'deep-'), fins: (n, q) => q > .4 && q < .72 ? E(1, 'coal') : E(2, 'red'), paint: (q, p) => abs(abs(p) - .5) < .17 ? E(1, 'coal') : E(2, abs(p) < .4 ? 'peach' : 'red') },
+  giant: { peak: true, trail: 1.3, mouth: 'up', at: [.86, .1], rays: true, long: 78, body: 'giant', tail: .23, fan: .17, web: 'fork', top: [.52, .26, .13, .08], low: [.48, .1, .13, .07], side: [.6, .54, .08, .06], fin: 'peach', mark: (u, v) => v > .7 ? E(2, 'white') : u > .78 ? E(2, v < -.3 ? 'slate' : u > .84 ? 'silver' : 'yellow') : abs(v + .08) < .14 || abs(v - .38 + u * .1) < .09 || abs(v + .52 - u * .1) < .08 ? E(1, 'deep') : v < -.62 ? E(2, 'green') : abs(v + .08) < .26 || abs(v - .5) < .07 ? E(2, 'yellow') : E(2, 'blue+'), paint: (q, p) => abs(p) < .15 ? E(1, 'deep') : E(2, 'peach') },
   // A flat, high body, long low fins that mirror each other, and thick lips.
-  kisser: { rays: true, long: 114, body: 'kisser', tail: .17, fan: .13, web: 'notch', top: [.74, .06, .075, .05], low: [.62, .05, .08, .05], side: [.66, .58, .07, .06], lips: true, fin: 'pink', mark: (u, v, x, y, a, b) => abs(u - .72 + v * v * .05) < .012 ? E(2, 'rose') : v > .5 ? E(2, 'white') : dots(a, b, 4, .5) ? E(2, 'silver') : both(x, y, v < -.4 ? .35 : .08, 'peach+', 'pink', .3 - v * .3) },
-  dwarfg: { long: 60, body: 'gourami', tail: .2, fan: .16, web: 'round', top: [.76, .1, .13, .07], low: [.68, .06, .14, .07], feelers: [.74, .42, 'orange'], fin: 'red', mark: (u, v, x, y) => u > .76 ? (v > .15 ? E(1, 'blue') : both(x, y, .3, 'orange', 'red', .5)) : sin((u - v * .05) * 48 + sin(v * 9) * .5) > .05 ? E(1, 'red') : E(2, v > .5 ? 'blue' : 'aqua'), fins: (n, q, u, x, y) => q > .84 ? E(1, 'red') : dots(x, y, 4, 1) ? E(1, 'red') : E(2, 'aqua'), paint: (q, p, x, y) => q > .85 ? E(1, 'red') : dots(x, y, 4, 1) ? E(2, 'aqua') : E(1, 'red') },
-  honey: { rays: true, long: 48, dark: true, body: 'gourami', thin: .9, tail: .21, fan: .15, web: 'round', top: [.72, .12, .12, .07], low: [.66, .06, .14, .07], feelers: [.74, .4, 'gold'], fin: 'yellow', mark: (u, v, x, y) => v > .28 + (.9 - u) * .55 && u > .3 && u < .97 ? E(1, 'coal') : both(x, y, .08, 'gold', 'orange', u < .5 && v < .2 ? .25 : .06), fins: (n, q, u) => n === 2 ? (u > .42 && q < .55 ? E(1, 'coal') : E(2, 'orange')) : q > .7 ? E(2, 'yellow+') : 0, paint: q => E(2, q > .8 ? 'yellow+' : 'gold') },
-  pearl: { rays: true, long: 82, body: 'pearl', tail: .2, fan: .15, web: 'notch', top: [.5, .24, .2, .14], low: [.7, .05, .16, .1], feelers: [.74, .5, 'orange'], fin: 'tan', mark: (u, v, x, y, a, b) => abs(v + .06) < .085 && u < .93 && (a % 7 < 6) ? E(1, 'coal') : u > .56 && v > .3 && v > 1.5 - u * 1.35 ? both(x, y, .15, 'orange', 'red', u > .8 ? .1 : .3) : dots(a, b, 4, 1) ? E(2, 'white') : E(v < .5 && (x + y) % 2 ? 1 : 2, v < -.2 ? 'brown' : 'tan'), fins: (n, q, u, x, y) => n === 2 && u > .5 ? E(2, 'orange') : dots(x, y, 5, 1) ? E(2, 'white') : 0, paint: (q, p, x, y) => dots(x, y, 5, 1) ? E(2, 'white') : E(2, 'tan') },
+  kisser: { rays: true, long: 114, body: 'kisser', tail: .17, fan: .13, web: 'notch', top: [.74, .06, .075, .05], low: [.62, .05, .08, .05], side: [.66, .58, .07, .06], lips: true, fin: 'pink', mark: (u, v, x, y, a, b) => abs(u - .72 + v * v * .05) < .012 ? E(2, 'rose') : v > .5 ? E(2, 'white') : v < .3 && u < .68 && dots(a, b, 7, .5) ? E(2, 'silver') : both(x, y, v < -.4 ? .35 : .08, 'peach+', 'pink', .3 - v * .5) },
+  dwarfg: { mouth: 'up', at: [.84, .12], long: 60, body: 'gourami', tail: .2, fan: .16, web: 'round', top: [.76, .1, .13, .07], low: [.68, .06, .14, .07], feelers: [.74, .42, 'orange'], fin: 'red', mark: (u, v, x, y) => u > .76 ? (v > .15 ? E(1, 'blue') : both(x, y, .3, 'orange', 'red', .5)) : sin((u - v * .05) * 48 + sin(v * 9) * .5) > .05 ? E(1, 'red') : E(2, v > .5 ? 'blue' : 'aqua'), fins: (n, q, u, x, y) => q > .84 ? E(1, 'red') : dots(x, y, 4, 1) ? E(1, 'red') : E(2, 'aqua'), paint: (q, p, x, y) => q > .85 ? E(1, 'red') : dots(x, y, 4, 1) ? E(2, 'aqua') : E(1, 'red') },
+  honey: { mouth: 'up', at: [.84, .12], rays: true, long: 48, dark: true, body: 'gourami', thin: .9, tail: .21, fan: .15, web: 'round', top: [.72, .12, .12, .07], low: [.66, .06, .14, .07], feelers: [.74, .4, 'gold'], fin: 'yellow', mark: (u, v, x, y) => v > .28 + (.9 - u) * .55 && u > .3 && u < .97 ? E(1, 'coal') : both(x, y, .08, 'gold', 'orange', u < .5 && v < .2 ? .25 : .06), fins: (n, q, u) => n === 2 ? (u > .42 && q < .55 ? E(1, 'coal') : E(2, 'orange')) : q > .7 ? E(2, 'yellow+') : 0, paint: q => E(2, q > .8 ? 'yellow+' : 'gold') },
+  pearl: { mouth: 'up', at: [.85, .1], rays: true, long: 82, body: 'pearl', tail: .2, fan: .15, web: 'notch', top: [.5, .24, .2, .14], low: [.7, .05, .16, .1], feelers: [.74, .5, 'orange'], fin: 'tan', mark: (u, v, x, y, a, b) => abs(v + .06) < .085 && u < .93 && (a % 7 < 6) ? E(1, 'coal') : u > .56 && v > .3 && v > 1.5 - u * 1.35 ? both(x, y, .15, 'orange', 'red', u > .8 ? .1 : .3) : abs(v) < .84 && u < .8 && dots(a, b, 5, 1) ? E(2, 'white') : E(v < .5 && (x + y) % 2 ? 1 : 2, v < -.3 ? 'brown' : 'tan'), fins: (n, q, u, x, y) => n === 2 && u > .5 ? E(2, 'orange') : dots(x, y, 5, 1) ? E(2, 'white') : 0, paint: (q, p, x, y) => dots(x, y, 5, 1) ? E(2, 'white') : E(2, 'tan') },
 };
 // Real varieties, one or more per kind. A variety may replace any part of its form: mark, body, web, tail, top, low, fins, paint and so on.
 // swap changes colors, pale turns dark patterns light, eye is the pupil, long stretches the fins.
@@ -129,7 +136,8 @@ export const VARIETY = {
   pearl: [{ name: 'Leucistic pearl gourami', pale: true, belly: 'white', swap: { coal: 'peach', brown: 'cream', tan: 'cream' } }],
 };
 Object.assign(BODIES, BIG_BODIES); Object.assign(FORMS, BIG_FORMS); Object.assign(VARIETY, BIG_VARIETY);
-const rise = t => sin(PI * t ** .75) ** .85; // the outline of a fin, from front to back
+// The outline of a fin, from front to back: a rounded sail, or the short triangle of tetras, rasboras, danios and corys.
+const rise = t => sin(PI * t ** .75) ** .85, peak = t => t < .3 ? sin(PI / 2 * t / .3) ** .8 : max(0, 1 - ((t - .3) / .7) ** 1.35) * (1 - .12 * (t - .3));
 // How far the tail reaches at p, from 0 in the middle to 1 at the outer edge.
 const REACH = {
   trident: p => p < .16 ? 1 : (.5 + .32 * sin(PI / 2 * min(1, p / .72)) ** 2) * (p > .72 ? 1 - ((p - .72) / .28) ** 2 * .45 : 1),
@@ -148,18 +156,17 @@ function fish(s, L, frame, color, variety, state) {
   // Deep fish are round already, so Storybook does not blow them up as much.
   const deep = s.body === 'discus' || s.body === 'angel', wide = deep ? 1 + (fat - 1) * .25 : fat, up = u => up0(u) * L * wide, down = u => down0(u) * L * wide;
   const tail = L * s.tail * st.tail * (variety?.long ? 1.35 : 1), body = L * (1 - s.tail), fan = L * s.fan * (grow + 1) / 2 * 1.12, reach = f => f ? f[2] * L * grow : 0;
-  const cy = ceil(max(max(...B.up.map(p => p[1])) * L * wide + reach(s.top) * .95, (max(...B.down.map(p => p[1])) + (state === 1 ? .12 : 0)) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = deep ? 1 + (st.trail - 1) * .22 : st.trail, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08) + (s.lips ? L * .06 : 0), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
+  const cy = ceil(max(max(...B.up.map(p => p[1])) * L * wide + reach(s.top) * .95, (max(...B.down.map(p => p[1])) + (state === 1 ? .12 : 0)) * L * wide + max(reach(s.low), reach(s.side) * .8, s.feelers ? s.feelers[1] * L * .85 : 0), fan) + 5 + L * (s.droop ?? 0) * .7), trail = s.trail ?? (deep ? 1 + (st.trail - 1) * .22 : st.trail), rises = s.peak ? peak : rise, over = max(0, ...[s.top, s.low].filter(Boolean).map(f => f[3] * L * trail - f[1] * body - tail)), g = grid(tail + body + over + 8 + ceil(tail * .08) + (s.lips ? L * .06 : 0), cy * 2 + 1), root = tail + over + 3 + ceil(tail * .08), nose = root + body;
   // Discus, angelfish and gouramis hold the body still and row with their side fins.
   const glides = deep || s.body === 'gourami' || s.body === 'pearl' || s.body === 'kisser', phase = frame * PI / 4, bend = x => { const k = max(0, (nose - x) / L); return sin(phase + k * 3.4) * L * .062 * st.wave * k ** 1.8 * .1; }; // almost still from the side: swimSide does the swinging
   const mark = variety?.mark ?? s.mark, swap = variety?.swap;
   const tint = (cell, ray) => { if (!cell) return cell; const to = swap?.[names[base(hue(cell)) - 1]]; if (to) cell = recolor(cell, COLOR[to] + floor((hue(cell) - 1) / N) * N); return variety?.pale && !ray && (cell & 7) === 1 ? cell + 1 : cell; };
-  const shaded = (cell, v, x, y) => v < (deep ? -.9 : -.75) || v < (deep ? -.7 : -.5) && tone(x, y, .45) === 1 ? darker(cell) : v > .78 && !deep && !s.dark ? lighter(cell) : cell;
   // A fin: its outline follows the body and rises by rise(), leaning back. Points run from front to back.
   const fin = (f, dir) => {
     if (!f) return null;
     const [a, b, tall, sweep] = f, edge = dir < 0 ? up : down, pts = [], h = tall * L * grow, lean = sweep * L * trail;
     const steps = s.spikes ? 56 : 20;
-    for (let i = 0; i <= steps; i++) { const t = i / steps, u = lerp(a, b, t), r = rise(t) * (1 - (s.spikes ?? 0) * abs(sin(t * PI * 7))); pts.push([root + u * body - lean * r, dir * (edge(u) * .9 + h * r)]); }
+    for (let i = 0; i <= steps; i++) { const t = i / steps, u = lerp(a, b, t), r = rises(t) * (1 - (s.spikes ?? 0) * abs(sin(t * PI * 7))); pts.push([root + u * body - lean * r, dir * (edge(u) * .9 + h * r)]); }
     for (let i = 10; i >= 0; i--) { const u = lerp(a, b, i / 10); pts.push([root + u * body, dir * edge(u) * .55]); }
     return { a, b, pts, h, lean, dir, x0: min(...pts.map(p => p[0])) - 1, x1: max(...pts.map(p => p[0])) + 1, y0: min(...pts.map(p => p[1])), y1: max(...pts.map(p => p[1])) };
   };
@@ -170,10 +177,11 @@ function fish(s, L, frame, color, variety, state) {
     let u = (x - root) / body, q = 0;
     for (let i = 0; i < 4; i++) { q = clamp((abs(y) - (f.dir < 0 ? up : down)(clamp(u, 0, 1)) * .9) / max(1, f.h), 0, 1); u = (x + f.lean * q - root) / body; } // where this ray starts on the body
     const k = floor(u * body * (L > 60 ? .8 : 1) + 99) % gap, name = pale ?? s.fin;
-    const own = s.fins?.(f.n, clamp(q / max(.2, rise(clamp((f.a - u) / (f.a - f.b), 0, 1))), 0, 1), u, round(x - root) + 200, round(y) + 200);
-    if (own) return k === 0 ? darker(own) : own;
+    const own = s.fins?.(f.n, clamp(q / max(.2, rises(clamp((f.a - u) / (f.a - f.b), 0, 1))), 0, 1), u, round(x - root) + 200, round(y) + 200);
+    const tip = q / max(.2, rises(clamp((f.a - u) / (f.a - f.b), 0, 1)));
+    if (own) return k === 0 && tip > .12 ? darker(own) : own;
     const cell = E(s.ink && !pale ? 1 : k === 0 ? 1 : 2, name);
-    return k === 0 ? darker(cell) : cell;
+    return k === 0 && tip < .86 ? darker(cell) : color && tip > .7 && L > 30 && !s.ink ? lighter(cell) : cell; // thin and pale toward the edge
   };
   // The tail opens from a point inside the body, so it starts as wide as the body ends.
   const half = clamp(atan2(fan, tail * .9), .3, 1.45) + (s.web === 'moon' ? .28 : 0), start = up(0) * .9, far = tail + start;
@@ -187,13 +195,17 @@ function fish(s, L, frame, color, variety, state) {
     return ray < .28 && q > .2 ? darker(s.rays && ray < .2 && (cell & 7) === 2 ? cell - 1 : cell) : cell;
   };
   const column = Array.from({ length: g.w }, (_, x) => { const u = clamp((x - root) / body, 0, 1); return [bend(x), up(u), down(u)]; });
+  const part = new Uint8Array(g.w * g.h); g.f = new Int8Array(g.w * g.h);
   each(g, (x, y) => {
     const [sway, above, below] = column[x], v = y - cy - sway, u = (x - root) / body;
-    if (u >= 0 && u <= 1) { const h = v < 0 ? above : below; if (abs(v) <= h) return state === 1 && hypot((u - .27) * 2.4, v / max(1, h) - .45) < .2 ? E(1, 'edge') : tint(shaded(mark(u, v / max(1, h), x, y, round(x - root) + 200, round(v) + 200), v / max(1, h), x, y)); }
+    if (u >= 0 && u <= 1) { const h = v < 0 ? above : below; if (abs(v) <= h) { part[y * g.w + x] = 1; g.f[y * g.w + x] = tube(v / max(1, h), x, y); return state === 1 && hypot((u - .27) * 2.4, v / max(1, h) - .45) < .2 ? E(1, 'edge') : tint(mark(u, v / max(1, h), x, y, round(x - root) + 200, round(v) + 200)); } }
     // Fins ripple too, more toward their tips.
-    for (const f of fins) if (f && v * f.dir > 0) { const out = clamp((abs(v) - (f.dir < 0 ? above : below)) / f.h, 0, 1), fx = x + sin(phase - out * 3) * L * .035 * out; if (!inside(f, fx, v)) continue; const cell = tint(finPaint(f, fx, v, f.dir > 0 ? s.pale : undefined), true); if (cell) return cell; }
+    for (const f of fins) if (f && v * f.dir > 0) { const out = clamp((abs(v) - (f.dir < 0 ? above : below)) / f.h, 0, 1), fx = x + sin(phase - out * 3) * L * .035 * out; if (!inside(f, fx, v)) continue; const cell = tint(finPaint(f, fx, v, f.dir > 0 ? s.pale : undefined), true); if (cell) { part[y * g.w + x] = 2; return cell; } }
     return x < root + start ? tint(tailAt(x, v)) : 0;
   });
+  // A darker row where a fin leaves the body, and the edge of the gill cover.
+  if (color && L > 30) for (let y = 1; y < g.h - 1; y++) for (let x = 0; x < g.w - 1; x++) { const k = y * g.w + x; if (g.d[k] && part[k] !== 1 && (part[k] === 2 && (part[k - g.w] === 1 || part[k + g.w] === 1) || !part[k] && part[k + 1] === 1)) g.d[k] = darker(g.d[k]); }
+  if (color && L > 38 && s.gill !== 0) for (let v = -.42; v <= .6; v += .6 / L) { const u = (s.gill ?? .72) - .05 * cos(v * 2.4), h = v < 0 ? up(u) : down(u), k = round(cy + bend(root + u * body) + h * v) * g.w + round(root + u * body), c = g.d[k]; if (c && hue(c) <= N && base(hue(c)) !== COLOR.coal) g.d[k] = darker(c); }
   const at = u => root + u * body, mid = u => cy + bend(at(u)), draw = (x, y, name, ink = 1) => put(g, x, y, E(ink, name));
   if (s.whiskers) for (const [dx, dy] of [[.045, .06], [-.01, .1]]) line(g, nose - 1, mid(1) + down(.92) * .7, nose - 1 + L * dx, mid(1) + down(.92) * .7 + L * dy, E(5, 'edge') | FREE);
   // Threads under a gourami, felt forward and back.
@@ -202,19 +214,22 @@ function fish(s, L, frame, color, variety, state) {
     path(g, curve([[x, y], [x - l * .22 - sway * .4, y + l * .4], [x - l * .62 - sway, y + l * .72 + k * 2], [x - l - sway, y + l * .8 + k * 3 + sway]], 6), tint(E(5, name)) | FREE);
   }
   swimSide(g, at(.62), L * .9, phase, glides ? .12 : s.body === 'betta' || s.web === 'fan' ? .3 : .38);
+  const was = g.d.slice();
   // Side fin: a small leaf that flaps.
   if (L > 24) {
-    const n = L * .15, flap = .55 + sin(phase * (glides ? 1 : 2)) * (glides ? .5 : .22), x0 = at(.64), y0 = mid(.64) + down(.64) * .3, base_ = tint(E(2, s.pale ?? (s.ink ? 'silver' : s.fin)));
+    const n = L * .135, flap = .55 + sin(phase * (glides ? 1 : 2)) * (glides ? .5 : .22), x0 = at(.64), y0 = mid(.64) + down(.64) * .3, base_ = tint(E(2, s.pale ?? (s.ink ? 'silver' : s.fin)));
     for (let i = 0; i <= n; i++) { const w = sin(PI * min(1, (i + 1) / (n + 1)) ** .7) * n * .3; for (let k = -w; k <= w; k++) put(g, x0 - i, y0 + i * flap + k, k > w - 1 || i > n - 1 ? darker(base_) - 1 : lighter(base_)); }
   }
   // Eye: a pupil in a light ring, with a glint.
-  const r = max(.7, L * st.eye * (deep ? .7 : 1)), snap = v => r < 2.2 ? floor(v) + .5 : round(v), ex = snap(at(.845)), ey = snap(mid(.845) - up(.845) * .22), ring = r + .9;
-  for (let x = floor(ex) - 6; x <= ex + 6; x++) for (let y = floor(ey) - 6; y <= ey + 6; y++) { const d = hypot(x - ex, y - ey); if (d <= r) draw(x, y, variety?.eye ?? 'coal', 1); else if (d <= ring && (!color || L > 30 || s.iris && L > 18)) draw(x, y, y < ey && s.brow || s.iris || 'white', 2); }
+  const r = max(.7, L * st.eye * (deep ? .7 : 1)), snap = v => r < 2.2 ? floor(v) + .5 : round(v), ex = snap(at(s.at?.[0] ?? .845)), ey = snap(mid(s.at?.[0] ?? .845) - up(s.at?.[0] ?? .845) * (s.at?.[1] ?? .22)), ring = r + .9;
+  for (let x = floor(ex) - 6; x <= ex + 6; x++) for (let y = floor(ey) - 6; y <= ey + 6; y++) { const d = hypot(x - ex, y - ey); if (d <= r) draw(x, y, variety?.eye ?? 'coal', 1); else if (d <= ring && (!color || L > 30 || s.iris && L > 18)) draw(x, y, y < ey && s.brow || s.iris || (color && y > ey + r * .6 ? 'silver' : 'white'), 2); } // the ring is a little darker below, so the eye looks round
   if (L > 24) { const gx = ex + (r < 2.2 ? .5 : r * .45), gy = ey - (r < 2.2 ? .5 : r * .45); draw(gx, gy, 'white', 2); if (r > 2.6) { draw(gx - 1, gy, 'white', 2); draw(gx, gy + 1, 'white', 2); } }
   // Kissing gouramis push out their lips. state 2: a kiss.
   if (s.lips) { const out = state === 2 ? L * .055 : L * .02, y0 = mid(1); for (let x = -L * .02; x <= out; x += .5) { const h = L * (state === 2 ? .02 + .016 * max(0, x / out) : .026); for (let k = -h; k <= h; k++) put(g, nose + x, y0 + k, tint(E(2, abs(k) < .8 && x > out - 2 ? 'rose-' : x > out - 3 ? 'rose' : 'pink'))); } }
-  else if (L > 34) line(g, nose - 1, mid(.98) + 1, nose - 1 - L * .035, mid(.98) + 1 + L * .015, E(1, 'edge'));
-  return finish(g, color);
+  // The mouth: turned up in fish that eat at the surface, under the snout in bottom feeders.
+  else if (L > 34) { const y = mid(.98) + (s.mouth === 'low' ? down(.93) * .62 : s.mouth === 'up' ? -.4 : 1), x = nose - (s.mouth === 'low' ? L * .02 : 1); line(g, x, y, x - L * .035, y + L * (s.mouth === 'up' ? .035 : s.mouth === 'low' ? 0 : .015), E(1, s.inkMouth ?? 'edge')); }
+  plainOver(g, was);
+  return finish(g, color, true, true);
 }
 
 /* ---------- shrimp ---------- */

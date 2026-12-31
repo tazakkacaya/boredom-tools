@@ -52,12 +52,13 @@ export const profile = pts => u => { if (u <= pts[0][0]) return pts[0][1]; for (
 const PLAIN = new Set([COLOR.coal, COLOR.edge, COLOR.white]);
 // Picks one version and adds an outline in a darker step of the color beside it. The result holds 0 empty, 1 ink, 2 paper, 3 halo, or 8 and up for colors.
 // The halo is a paper ring that keeps black and white shapes readable on dotted water.
-export function finish(g, color, solid = true) {
+// fish: dark fish also get a lighter outline and one row of light on top, so they never sink into dark water.
+export function finish(g, color, solid = true, fish = false) {
   const w = g.w + 4, h = g.h + 4, d = new Uint8Array(w * h), at = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h ? g.d[y * g.w + x] : 0;
   const ringed = v => color ? v && !(v & FREE) && (solid ? (v & 7) !== 5 : (v & 7) === 2) : (v & 7) === 2;
   // One row of light along upper edges and one of shade along the underside, where a shape is thick enough to have both. Eyes and markings keep their color.
   const lit = (v, x, y) => {
-    if (v & FREE || (v & 7) === 5 || PLAIN.has(base(hue(v)))) return v; const up = at(x, y - 1), low = at(x, y + 1);
+    if (v & FREE || (v & 7) === 5 || PLAIN.has(base(hue(v))) && !(fish && base(hue(v)) !== COLOR.white)) return v; const up = at(x, y - 1), low = at(x, y + 1);
     if (!up && low && at(x, y + 2) && at(x, y + 3) && hue(v) <= N) return lighter(v);
     return !low && up && at(x, y - 2) && at(x, y - 3) && at(x, y - 5) && hue(v) <= N ? darker(v) : v;
   };
@@ -65,26 +66,28 @@ export function finish(g, color, solid = true) {
     const a = x - 2, b = y - 2, v = at(a, b);
     if (v) d[y * w + x] = color ? 7 + (hue(lit(v, a, b)) || COLOR.coal) : (v & 7) === 5 ? 1 : v & 7;
     // Light comes from above, so the outline on top is lighter than the one at the sides and below.
-    else { const n = [at(a, b + 1), at(a, b - 1), at(a - 1, b), at(a + 1, b)].find(ringed); if (n) d[y * w + x] = color ? 7 + base(hue(n)) + (n === at(a, b + 1) ? 1 : 3) * N : 1; }
+    else { const n = [at(a, b + 1), at(a, b - 1), at(a - 1, b), at(a + 1, b)].find(ringed); if (n) d[y * w + x] = color ? 7 + base(hue(n)) + (n === at(a, b + 1) ? fish && DUSKY.has(base(hue(n))) ? 0 : 1 : 3) * N : 1; }
   }
   if (!color) {
     const was = d.slice(), o = (x, y) => x >= 0 && y >= 0 && x < w && y < h && was[y * w + x];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!was[y * w + x] && (o(x - 1, y) || o(x + 1, y) || o(x, y - 1) || o(x, y + 1))) d[y * w + x] = 3;
   }
-  return { w, h, d };
+  const f = g.f ? new Int8Array(w * h) : null; if (f) for (let y = 0; y < g.h; y++) f.set(g.f.subarray(y * g.w, (y + 1) * g.w), (y + 2) * w + 2);
+  return { w, h, d, f };
 }
 
 // Where light and shade fall on a finished picture in color: 1 light, 0 plain, -1 and -2 shade. It compares how much there is on the side of the light with how much there is on the other side.
 // Dark lines and gaps count as less, so leaves, branches and cracks get an edge of their own. still: things that never turn around are lit from the upper left, fish from straight above.
-const reliefs = new WeakMap(), DEEP = new Set(['deep', 'wine', 'plum', 'bark', 'slate', 'olive', 'brown'].map(n => COLOR[n]));
+const reliefs = new WeakMap(), DUSKY = new Set(['coal', 'edge'].map(n => COLOR[n])), DEEP = new Set(['deep', 'wine', 'plum', 'bark', 'slate', 'olive', 'brown'].map(n => COLOR[n]));
 export function relief(s, still) {
   if (reliefs.has(s)) return reliefs.get(s);
-  const { w, h, d } = s, r = still ? clamp(round(min(w, h) * .03), 1, 3) : clamp(round(h * .09), 1, 6), sum = new Float32Array((w + 1) * (h + 1)), out = new Int8Array(w * h);
+  const { w, h, d, f: own } = s, r = still ? clamp(round(min(w, h) * .03), 1, 3) : clamp(round(h * .09), 1, 6), sum = new Float32Array((w + 1) * (h + 1)), out = new Int8Array(w * h);
   const much = v => v < 8 ? 0 : [1, .5, 1.05, .15][floor((v - 8) / N)];
   for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += much(d[y * w + x]); sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row; } }
   const mean = (x, y) => { const a = clamp(x - r, 0, w), b = clamp(x + r + 1, 0, w), t = clamp(y - r, 0, h), u = clamp(y + r + 1, 0, h); return (sum[u * (w + 1) + b] - sum[t * (w + 1) + b] - sum[u * (w + 1) + a] + sum[t * (w + 1) + a]) / (2 * r + 1) ** 2; };
   const dx = still ? r * .8 : 0, dy = r * 1.15, skip = v => v < 8 || v >= 8 + 3 * N || PLAIN.has(base(v - 7)) && base(v - 7) !== COLOR.white;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (own?.[y * w + x]) { out[y * w + x] = own[y * w + x] - 10; continue; } // fish bodies know their own shape
     if (skip(d[y * w + x])) continue;
     const n = (mean(round(x + dx), round(y + dy)) - mean(round(x - dx), round(y - dy))) * (still ? 1.25 : 1.05), dots = (x + y & 1) * .1; // the edge of each step is a row of single dots
     const dim = floor((d[y * w + x] - 8) / N) === 1 || !still && DEEP.has(base(d[y * w + x] - 7)); // dark markings stay dark
@@ -93,14 +96,18 @@ export function relief(s, still) {
   reliefs.set(s, out); return out;
 }
 
+// The body of a fish is a tube lit from above. v runs from -1 at the back to 1 at the belly. Returns 10 plus the step for relief(): light on the ridge, two steps of cool shade below.
+export const tube = (v, x, y) => { const e = (x + y & 1) * .1; return v < -.58 - e ? 11 : v > .82 + e ? 8 : v > .46 + e ? 9 : 10; };
+// Whatever was drawn over the body since `was` loses that shading.
+export const plainOver = (g, was, to = 10) => { for (let k = 0; k < was.length; k++) if (g.f[k] && g.d[k] !== was[k]) g.f[k] = to; };
+
 // Swimming: fish swing their tail to the left and right, so from the side it does not go up and down but gets shorter and longer.
 // Every column behind the pivot is taken from further back, more toward the tail. swing: how much shorter it gets. waves: how the bend travels, as in an eel.
 export function swimSide(g, pivot, long, phase, swing, waves = 1.6) {
   const from = new Int16Array(g.w).fill(-1);
   let src = pivot;
   for (let x = floor(pivot); x >= 0; x--) { const d = min(1, (pivot - x) / long), k = 1 - swing * (.5 + .5 * sin(phase - d * waves)) * min(1, d * 2.6); from[x] = src >= 0 ? round(src) : -1; src -= 1 / k; }
-  const d = g.d.slice();
-  for (let y = 0; y < g.h; y++) for (let x = 0; x <= pivot; x++) g.d[y * g.w + x] = from[x] < 0 ? 0 : d[y * g.w + from[x]];
+  for (const all of [g.d, g.f]) if (all) { const d = all.slice(); for (let y = 0; y < g.h; y++) for (let x = 0; x <= pivot; x++) all[y * g.w + x] = from[x] < 0 ? 0 : d[y * g.w + from[x]]; }
 }
 
 // Remembers finished pictures, because most frames repeat.

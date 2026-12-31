@@ -7,7 +7,7 @@ import { trophyShape } from './art-trophies.js';
 import * as A from './tank-awards.js';
 import * as F from './tank-family.js';
 import * as R from './tank-rules.js';
-import { crumb, dayColors, makeScene, plain, TOP } from './tank-scene.js';
+import { crumb, dayColors, fishColors, makeScene, plain, TOP } from './tank-scene.js';
 import { makeSound } from './sound.js';
 
 export const TEST = R.TEST;
@@ -35,10 +35,10 @@ const small = text => make('small', text);
 function picture(shape, { unknown = false, w = 96, h = 72 } = {}) {
   w = Math.max(w, shape.w); h = Math.max(h, shape.h); // larger pieces are scaled down by the page
   const el = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = el.getContext('2d'), img = g.createImageData(w, h), dots = new Uint32Array(img.data.buffer);
-  const ox = Math.floor((w - shape.w) / 2), oy = Math.floor((h - shape.h) / 2);
+  const ox = Math.floor((w - shape.w) / 2), oy = Math.floor((h - shape.h) / 2), own = shape.f && !unknown ? fishColors(shape) : null;
   for (let j = 0; j < shape.h; j++) for (let i = 0; i < shape.w; i++) {
     const v = shape.d[j * shape.w + i], x = ox + i, y = oy + j;
-    if (v && v !== 3) dots[y * w + x] = dayColors[unknown ? tone(x, y, .5) : v];
+    if (v && v !== 3) dots[y * w + x] = own ? own[j * shape.w + i] : dayColors[unknown ? tone(x, y, .5) : v];
   }
   g.putImageData(img, 0, 0);
   el.setAttribute('aria-hidden', 'true');
