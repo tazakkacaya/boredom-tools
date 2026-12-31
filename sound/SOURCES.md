@@ -3,13 +3,16 @@
 All files are in the public domain (CC0 1.0). No credit is required; it is given here because it is deserved.
 
 ## Music
-By cynicmusic (The Cynic Project, cynicmusic.com, pixelsphere.org), from OpenGameArt. Made a little quieter, silence at the start removed, saved as MP3 80 kbps.
+Erik Satie, Trois Gymnopédies (1888). The music is in the public domain: Satie died in 1925. These recordings were made for this site from two CC0 sources, and are CC0 too.
 
-| File | Title | Page |
-| --- | --- | --- |
-| music-1.mp3 | Calm Ambient 1 (Synthwave 4k) | https://opengameart.org/node/97098 |
-| music-2.mp3 | Calm Ambient 3 (Lifewave 2k) | https://opengameart.org/content/calm-ambient-3-lifewave-2k |
-| music-3.mp3 | Calm Piano 1 (Vaporware) | https://opengameart.org/content/calm-piano-1-vaporware |
+- Notes: the Mutopia Project scores by Evin Robertson (https://www.mutopiaproject.org, SatieE, gymnopedie_1 to 3, CC0).
+- Piano: Grand Piano, Steinway B, from the Versilian Community Sample Library (https://github.com/sgossner/VCSL, CC0).
+
+| File | Title |
+| --- | --- |
+| music-1.mp3 | Gymnopédie No. 1, Lent et douloureux |
+| music-2.mp3 | Gymnopédie No. 2, Lent et triste |
+| music-3.mp3 | Gymnopédie No. 3, Lent et grave |
 
 ## Sounds
 From the npm package game-sound-effects 0.2.6 (https://github.com/ChrisWu132/game-sfx), which collects CC0 sounds and lists the source of each.
