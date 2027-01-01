@@ -59,8 +59,8 @@ function street(w, h, night) {
   return { f: out.f, spots };
 }
 
-// A fish stall at night, as at Pasar Ikan Hias Jatinegara in Jakarta (photos on kompas.com, beritajakarta.id and antaranews.com, January 2027): a rack of tanks, a blue tarp with a strip of cold light under it, bags of fish on a rail closed with rubber bands, and little red and white flags.
-// All tanks have the same teal water (owner): they differ in how bright they are, not in color. All lamps are cold; warm colors come from fish, flags and rubber bands.
+// A fish stall at night, as at Pasar Ikan Hias Jatinegara in Jakarta (photos on kompas.com, beritajakarta.id and antaranews.com, January 2027): a rack of tanks, a blue tarp with a strip of cold light under it, and bags of fish on a rail, closed with rubber bands.
+// All tanks have the same teal water (owner): they differ in how bright they are, not in color. All lamps are cold; warm colors come from fish and rubber bands.
 function shop(w, h, night) {
   const g = canvas(w, h), R = n => mix(n * 173 + 41), P = round(h * .262), TOP_ = round(h * .035), end = round(w * .6), z = h / 103, box = (x, y, a, b, c, k = 1) => { for (let v = round(y); v < round(y + b); v++) for (let u = round(x); u < round(x + a); u++) g.set(u, v, c, k); };
   const SKIN = [[1.2, .36, .08], [1.2, .36, .08], [1.05, .2, .1], [.95, .86, .66], [1.1, .58, .14]];
@@ -70,9 +70,8 @@ function shop(w, h, night) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = x > end ? exp(-((max(0, abs(x - bx) - w * .11) / (w * .075)) ** 2) - (max(0, y - h * .17) / (h * .58)) ** 2) * lamp * .36 : 0, leaf = cloud(x / 7, y / 6, 61) > .52 ? .8 : 1; g.set(x, y, [.01 + d * .34, .022 + d * .98, .03 + d * .98].map(q => q * leaf)); }
   for (let n = 0; n < 16; n++) { const x = from + R(n + 300) * (w - from), y = h * (.36 + R(n + 320) * .3); g.oval(x, y, 1 + R(n + 340) * 1.3, 1 + R(n + 340) * 1.3, n % 4 === 0 ? [.9, .25, .12] : n % 4 === 1 ? [.8, .62, .3] : cold, (.14 + R(n + 360) * .3) * lamp); }
   for (let x = from; x < w; x++) { const sag = h * .125 + sin((x - from) / (w * .4) * 9.4) * h * .016 + (x - from) * .02; for (let y = 0; y < sag; y++) { const fold = .7 + .3 * sin(x / 3.1 + y / 9), hem = y > sag - 2; g.set(x, y, [.02, .1, .2].map(q => q * fold * (hem ? 2 : .55 + y / sag) * lamp)); } }
-  // The strip of light, and the flags on their string.
+  // The strip of light.
   for (let x = from + round(w * .03); x < w * .965; x++) { const y = round(h * .165); g.set(x, y, cold.map(q => q * 1.7 * (x % 4 ? 1 : .6)), lamp); g.add(x, y + 1, cold, .25 * lamp); }
-  for (let x = end - round(w * .1), n = 0; x < w; x += 7, n++) { const u = (x - end + w * .1) / (w * .5), y = round(h * .115 + sin(min(1, u) * 3.14) * h * .045); for (let q = 0; q < 7; q++) g.set(x + q, round(h * .115 + sin(min(1, (x + q - end + w * .1) / (w * .5)) * 3.14) * h * .045), [.14, .2, .2], .8); for (let v = 0; v < 5; v++) for (let q = (v + 1) >> 1; q < 5 - ((v + 1) >> 1) || v === 4 && q === 2; q++) g.set(x + q, y + 1 + v, n % 2 ? [.95, 1, .92] : [1.15, .1, .08], .62 * lamp + .1); }
   // The rack.
   for (let row = 0; row < 4; row++) {
     let x = -round(w * .03 + R(row + 5) * w * .07); const y = TOP_ + row * P, tall = P - 4;
@@ -94,21 +93,18 @@ function shop(w, h, night) {
   box(from, rail, w, 1, [.16, .26, .26]);
   const bag = (x, y, lit, c, band, n, big = 0) => { [1, 1, 3, 3, 5, 5, 7, 7, 7, 7, 5].forEach((a0, v) => { const a = a0 + (a0 > 3 ? big * 2 : 0); for (let u = 0; u < a; u++) { const rim = u === 0 || u === a - 1; g.set(x + 3 - (a >> 1) + u, y + v, [.2, .78, .74].map(p => p * lit * (v < 4 ? .5 : v === 4 ? 1.35 : rim ? .6 : 1.05 - v * .035)), .92); } }); g.set(x + 3, y + 1, band, .9); g.set(x + 2, y + 6, [.9, 1.15, 1.05], lit * .85); const f = c.map(p => p * (lit * .75 + .2)); box(x + 2 + (n & 1), y + 7, big ? 3 : 2, 1, f); g.set(x + 2 + (n & 1 ? -1 : big ? 3 : 2), y + 7, f, .75); if (big) g.set(x + 3, y + 8, f, .8); };
   for (let n = 0, x = from + 2 * z; x < w; n++) { const k = n * 19 + 900; bag(round(x), rail + 1 + round(R(k) * 2), (.55 + .45 * exp(-(((x - bx) / (w * .13)) ** 2))) * (.8 + .3 * R(k + 2)) * (night ? .45 : 1), SKIN[floor(R(k + 5) * 4)], R(k + 4) < .5 ? [1.1, .75, .1] : [1, .14, .1], n); x += 8.5 + (R(k + 3) < .12 ? 8 : R(k + 3) * 1.2); }
-  // A couple on a date, cut out dark against the light, face to face with one bag of fish between them (owner). They look right in these numbers; dir -1 turns a person around.
-  // limbs: [x, y, x, y, radius, radius]. face: the outline of a head seen from the side.
-  const FACE = [[3, -7.6], [5.2, -5], [5.4, -2.4], [6.9, 0], [5.5, .9], [6, 2], [5.3, 3.2], [5.5, 4.8], [3.6, 6.2], [1.4, 5.8], [1.6, 10], [-3.6, 10], [-4.4, 4], [-5.7, -1], [-5, -5], [-2, -8]], inside = (u, v) => { let on = false; for (let i = 0, j = FACE.length - 1; i < FACE.length; j = i++) { const [a, b] = FACE[i], [c, d] = FACE[j]; if (b > v !== d > v && u < (c - a) * (v - b) / (d - b) + a) on = !on; } return on; };
-  const glow_ = [w * .782, h * .425], person = (x0, y0, k, dir, limbs, tone_ = 1) => {
+  // A couple on a date, cut out dark against the light and seen from behind: she leans on his shoulder, and both look at the fish in the bag that hangs from her hand (owner: a natural pose).
+  // limbs: [x, y, x, y, radius, radius]. FACE: the outline of a head seen from the side, which can bow.
+  const FACE = [[3, -7.6], [5.2, -5], [5.2, -2.6], [8.2, .4], [5.9, 1.2], [6.8, 2.6], [5.6, 3.6], [6.6, 5.6], [4.4, 7], [1.2, 5.6], [1.6, 10], [-3.6, 10], [-4.4, 4], [-5.7, -1], [-5, -5], [-2, -8]], inside = (u, v) => { let on = false; for (let i = 0, j = FACE.length - 1; i < FACE.length; j = i++) { const [a, b] = FACE[i], [c, d] = FACE[j]; if (b > v !== d > v && u < (c - a) * (v - b) / (d - b) + a) on = !on; } return on; };
+  const glow_ = [w * .785 - 18.5 * z, h * .41 + 29 * z], person = (x0, y0, k, dir, limbs, bow = null) => {
     const q = k * z, on = new Uint8Array(w * h), put = (u, v) => { if (u >= 0 && v >= 0 && u < w && v < h) on[v * w + u] = 1; };
-    for (let v = floor(y0 - 9 * q); v < y0 + 11 * q; v++) for (let u = floor(x0 - 8 * q); u <= x0 + 8 * q; u++) if (inside((u + .5 - x0) * dir / q, (v + .5 - y0) / q)) put(u, v);
+    for (let v = floor(y0 - 9 * q); v < y0 + 11 * q; v++) for (let u = floor(x0 - 8 * q); u <= x0 + 8 * q; u++) { if (bow === null) break; const a = (u + .5 - x0) * dir / q, b = (v + .5 - y0) / q; if (inside(a * cos(bow) + b * sin(bow), b * cos(bow) - a * sin(bow))) put(u, v); }
     for (const [ax, ay, cx, cy, r0, r1 = r0] of limbs) { const A = x0 + ax * q * dir, B = y0 + ay * q, C = x0 + cx * q * dir, D = y0 + cy * q, n = ceil(max(abs(C - A), abs(D - B), 1)) * 2; for (let e = 0; e <= n; e++) { const t = e / n, r = lerp(r0, r1, t) * q, a = lerp(A, C, t), b = lerp(B, D, t); for (let v = ceil(b - r); v <= b + r; v++) for (let u = ceil(a - r); u <= a + r; u++) if ((u - a) ** 2 + (v - b) ** 2 <= r * r) put(u, v); } }
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!on[y * w + x]) continue; const front = !on[y * w + x + dir], top = y && !on[(y - 1) * w + x], near_ = exp(-(((x - glow_[0]) / (13 * z)) ** 2) - ((y - glow_[1]) / (15 * z)) ** 2), lit = (front ? .07 + near_ * .6 : top ? .1 + near_ * .2 : near_ * .03) * lamp; g.set(x, y, cold.map((v, n) => v * lit + [.006, .01, .013][n] * tone_)); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!on[y * w + x]) continue; const front = !on[y * w + x + dir], top = y && !on[(y - 1) * w + x], near_ = exp(-(((x - glow_[0]) / (13 * z)) ** 2) - ((y - glow_[1]) / (15 * z)) ** 2), lit = (front ? .07 + near_ * .6 : top ? .1 + near_ * .2 : near_ * .03) * lamp; g.set(x, y, cold.map((v, n) => v * lit + [.006, .01, .013][n])); }
   };
-  // The man who sells them, far behind, on his stool.
-  person(w * .945, h * .52, .62, -1, [[-7, -4, 4, -5, 1.6], [-1, -5, 2, -5, 4.4], [-3, 14, 3, 14, 4], [0, 15, 0, 32, 6.6, 7.4], [3, 15, 9, 26, 2.4, 2], [0, 32, 10, 36, 4.4, 3.6]], 3.2);
-  // She has her hair up and a slim dress; he is a little taller, with a hand in his pocket.
-  person(w * .715, h * .375, 1, 1, [[-5.4, -2.4, -6, -1.6, 2.9], [-3, -5, 1, -6, 3.2], [-2.6, 13.4, 1.8, 13.4, 2.9], [-.6, 14, -.8, 25, 4.9, 3.7], [-.8, 25, -1.6, 35, 3.9, 6.1], [-1.6, 35, -1, 70, 6.1, 5], [1, 14.6, 7, 21, 2, 1.7], [7, 21, 14, 11, 1.6, 1.2]]);
-  person(w * .85, h * .335, 1.06, -1, [[-2, -6, 3.4, -7.4, 2.4, 1.9], [-4, 14, 3, 14, 3.7], [-.4, 15, -.6, 36, 7, 6.2], [-.6, 36, -.6, 74, 6.4, 6], [-4.6, 15.5, -7.8, 26, 2.5, 2.1], [-7.8, 26, -4.6, 35, 2, 1.8], [2, 15.5, 8.4, 23, 2.4, 2], [8.4, 23, 14.4, 14.6, 1.9, 1.4]]);
-  for (let y = 0; y < h; y++) for (let x = end; x < w; x++) g.add(x, y, [.12, .34, .32], exp(-(((x - glow_[0]) / (9 * z)) ** 2) - ((y - glow_[1]) / (9 * z)) ** 2) * .55 * lamp); bag(round(glow_[0]) - 3, round(glow_[1]) - 5, night ? .8 : 1.5, [1.35, .42, .08], [1.1, .2, .1], 1, 1);
+  person(w * .785 + 13 * z, h * .325, 1.08, -1, [[-3, -4.4, .6, -5.6, 4, 3], [-3.6, -2, -3.4, 2, 2.8, 2.2], [0, 8, -.4, 12, 3.2, 4], [-7.4, 15, 7, 15, 3.5], [-.4, 16, -.4, 37, 8.6, 7.2], [-4, 38, -4.6, 80, 4.6], [3, 38, 3.4, 80, 4.6], [-9.6, 16, -12, 27, 2.7, 2.3], [-12, 27, -8.4, 37, 2.2, 2], [8.6, 16, 10, 28, 2.6, 2.3]], .2);
+  person(w * .785, h * .41, 1, -1, [[-2.2, -1.4, -1, 1.2, 5], [0, 1, 2, 10.5, 4.9, 3.9], [-1, 14.6, 8, 14.8, 2.7], [3.6, 16, 3.4, 25, 5.3, 4.1], [3.4, 25, 4, 35, 4.1, 6.5], [4, 35, 4.2, 62, 6.5, 7], [9.6, 15.6, 12.4, 25.4, 2, 1.7], [12.4, 25.4, 18, 21.4, 1.6, 1.2]]);
+  for (let y = 0; y < h; y++) for (let x = end; x < w; x++) g.add(x, y, [.12, .34, .32], exp(-(((x - glow_[0]) / (9 * z)) ** 2) - ((y - glow_[1]) / (9 * z)) ** 2) * .55 * lamp); bag(round(glow_[0]) - 3, round(glow_[1]) - 6, night ? .8 : 1.5, [1.35, .42, .08], [1.1, .2, .1], 1, 1);
   const wide = blur(g.f.slice(), w, h, h * .06); for (let i = 0; i < g.f.length; i++) g.f[i] = g.f[i] * .88 + wide[i] * .34;
   return { f: g.f, spots: [] };
 }
