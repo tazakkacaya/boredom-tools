@@ -10,7 +10,7 @@ Read this before changing the interface. "Owner" marks a decision by the owner. 
 - Tools open in draggable windows, and tools and extras sit as desktop icons: `boredom-pdf`, `boredom-qr`, `boredom-tank`, `colors`.
 - Minimise leaves a small box at the bottom right, so the tool does not feel closed.
 - Close starts fresh and warns first if files are loaded, so work is not lost by accident.
-- Files are private documents: no uploads, no third-party requests, strict CSP. The one exception is a linked tank (below), and it never touches files. Fonts, icons and libraries ship with the site.
+- Files are private documents: no uploads, no third-party requests, strict CSP. Fonts, icons and libraries ship with the site.
 
 ## Color
 | Token or use | Value | Role |
@@ -114,9 +114,6 @@ Every tool has the same order: title, file or input, options, then a footer with
 - Fish sizes follow one rule: length in pixels = 19 x (adult length in cm) ^ 0.65, tail included, long fins a little extra. So a small tetra stays readable and an oscar is clearly huge, and each kind fills its smallest tank about as much as in real life. Shrimp are measured without feelers and kept a bit smaller (owner). A new animal gets its `long` from this rule.
 - Nothing moves more than 12 pixels in one step, and large animals keep more room between them than small ones.
 - Sound (`sound.js`) is off until the player presses the speaker (owner). It starts after a click, stops when the tank is closed or the tab is hidden, and has a button in the row, a slider for music and one for effects. Only free files, listed in sound/SOURCES.md: all CC0 except the Gnossiennes, which need the credit under More. The music is Satie's Gymnopédies 1 to 3 and Gnossiennes 1 to 3 on a grand piano (owner).
-- One tank on several devices (`link.js`, owner): off until the player links. The tank is packed and locked in the browser with a long secret, and goes to `sync/worker.js` on sync.boredoms.id (Cloudflare Worker and D1). That side only sees a hash of the secret and a locked text. A new device gets the secret through a manage code of 6 letters and numbers, no QR (owner). It works once, for ten minutes, and tries are limited. This version has no visit code: that is for the standalone app (owner).
-- One device plays at a time, the one opened last. The others show a cover with "Play here". Each save names the version it builds on, and the storage refuses an old one, so no device covers the work of another. Two tanks that were both played are never merged: the player picks, and the other one is kept on that device.
-- Only saves that follow a tap or a key count as played. Time passing is not a conflict.
 - Minimized, the living tank goes on in a box in the bottom right corner (owner). Full size gives the tank the whole desktop.
 - Fish turn by getting narrow and long again (`turning`). Only small schooling and playing fish point their nose up or down, and larger ones stay level (owner). A tilted picture is really turned, dot by dot (`leaning`), never slid sideways: sliding made fish look deflated (owner). A fish that goes mostly up or down does not turn around on the way. Plecos always hold on to something (owner): the sand, the glass, the back wall, or the top, side or face of wood and stone (`f.hold`). Flat on the back wall or a stone face they are seen from above (`fromAbove` in `art-fish-big.js`, state 10). There they belong to the background (owner): darker, without highlights, shaded underneath, with a soft shadow on the wall, and only slightly blurred, so the pattern stays readable (`hazy`). They only swim in short dashes between two places.
 - Opening another menu, or closing the tray, puts away what is held (owner). Who lives here lists animals only.

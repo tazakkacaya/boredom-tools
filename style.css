@@ -158,24 +158,6 @@ textarea { width:100%; min-height:2.75rem; padding:.5rem .8rem; font:inherit; co
 @container tank (max-width:56rem) { .aqua-bar { flex-wrap:wrap } }
 /* Between a phone and a full window the seven buttons get a row of their own, with the words below the icons. */
 @container tank (max-width:44rem) { .aqua-main { flex:1 0 100%; margin:0 } .aqua-main .flat { flex:1 1 0; min-width:0; flex-direction:column; gap:0; padding:.3rem 0; font-size:.88rem } }
-/* Another device has the tank, or this one is getting it. */
-.aqua-cover { position:absolute; z-index:8; inset:2.6rem 0 0; display:grid; place-items:center; align-content:safe center; padding:1rem; background:var(--paper); overflow:auto }
-.aqua-cover[hidden] { display:none }
-.aqua-cover > div { width:100%; max-width:42rem; display:grid; gap:.7rem; justify-items:center; text-align:center }
-.aqua-cover b { font-size:1.15rem; font-weight:900 }
-.aqua-cover p { margin:0; max-width:34rem }
-.aqua-two { width:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:1rem }
-.aqua-two:empty { display:none }
-.aqua-two article { flex:1 1 14rem; max-width:20rem; display:grid; align-content:space-between; gap:.3rem; padding:1rem; border:var(--line); border-radius:4px; text-align:left }
-.aqua-two article p { margin:0 }
-.aqua-two .button { margin-top:.5rem; padding:.35rem .9rem }
-.link-in { display:grid; gap:.6rem; justify-items:start }
-.link-in p { margin:0; max-width:36rem }
-.link-in .code { font-weight:900; font-size:2rem; line-height:1.3; letter-spacing:.08em; user-select:text; -webkit-user-select:text }
-.link-row { display:flex; flex-wrap:wrap; gap:.7rem 1rem; align-items:end }
-.link-row label { display:grid; gap:.2rem; font-weight:800 }
-.link-row input { min-height:2.75rem; width:min(17rem,100%); padding:.3rem .7rem; font:inherit; text-transform:uppercase; color:inherit; background:var(--paper); border:var(--line); border-radius:3px }
-.link-row input::placeholder { color:var(--soft) }
 .aqua-call { gap:.3rem; padding-left:.5rem }
 .aqua-call p { margin-right:auto }
 .soft, .aqua-tray small, .aqua-page small { color:var(--soft); font-size:.9rem; font-weight:700 }
