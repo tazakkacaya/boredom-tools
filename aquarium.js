@@ -12,8 +12,7 @@ import * as R from './tank-rules.js';
 import { WINGS } from './art-wings.js';
 import { crumb, dayColors, fishColors, makeScene, plain, TOP } from './tank-scene.js';
 import { makeSound } from './sound.js';
-import { makeLink, spaced, tidy } from './link.js';
-import qrcode from './vendor/qrcode.js';
+import { makeLink, tidy } from './link.js';
 
 export const TEST = R.TEST;
 const { BACK, count, FAMILIES, FISH, FLOATS, FOODS, GROUPS, here, HOUR, level, named, part, reward, SCALES, SHAPES, SIZES, size, spec, TRAITS, unlocked } = R;
@@ -939,17 +938,18 @@ export function setupAquarium() {
 
   /* ----- one tank on several devices ----- */
   // link.js talks to the online storage. This part covers the tank while another device has it, and asks when two tanks meet.
-  const cover = $('#aqua-cover'), body_ = win.querySelector('.body'); let ready = Promise.resolve(), linkSay = '', sure = false;
+  const cover = $('#aqua-cover'), body_ = win.querySelector('.body'); let linkSay = '', sure = false, codeNow = null;
   const link = makeLink({
-    onPark() { if (!isOpen) return; cinema(false); show_('Playing on another device', 'Your tank is open there. Nothing is lost: this device picks it up where you left it.', button(() => resume(), 'button', 'Play here')); },
+    onPark() { codeNow = null; if (!isOpen) return; cinema(false); show_('Playing on another device', 'Your tank is open there. Nothing is lost: this device picks it up where you left it.', button(() => resume(), 'button', 'Play here')); },
     onEnd() { linkSay = 'The link was ended on another device. Your tank stays on this one.'; if (isOpen) { uncover(); tell(linkSay); log(linkSay); render(); run(); } },
     onChange() { const el = leaf.querySelector('.link-state'); if (page === 'link' && el) el.textContent = state_line(); },
   });
-  function show_(head, text, ...things) { newsPanel(false); tip.hidden = true; const had = win.contains(document.activeElement); cover.querySelector('b').textContent = head; cover.querySelector('p').textContent = text; cover.querySelector('.aqua-two').replaceChildren(...things); cover.querySelector('.later')?.remove(); cover.hidden = false; body_.inert = true; noise.live(false); if (had) (cover.querySelector('button') ?? win).focus({ preventScroll: true }); }
+  // On a phone the top of the window can be out of sight, and with it what just changed.
+  const toTop = () => { const at = win.getBoundingClientRect().top; if (at < 40) scrollTo({ top: Math.max(0, scrollY + at - 60) }); };
+  function show_(head, text, ...things) { newsPanel(false); tip.hidden = true; const had = win.contains(document.activeElement); cover.querySelector('b').textContent = head; cover.querySelector('p').textContent = text; cover.querySelector('.aqua-two').replaceChildren(...things); cover.querySelector('.later')?.remove(); cover.hidden = false; body_.inert = true; noise.live(false); toTop(); if (had) (cover.querySelector('button') ?? win).focus({ preventScroll: true }); }
   function uncover() { if (cover.hidden) return; const had = cover.contains(document.activeElement); cover.hidden = true; body_.inert = false; if (isOpen) noise.live(true); if (had) win.focus({ preventScroll: true }); }
   function begin() { arrive(); noise.live(true); fit(); render(); run(); babies(T().at); link.live(true); }
-  function resume(first) { return ready = meet(first); }
-  async function meet(first) {
+  async function resume(first) {
     let slow = 0; if (first) show_('Getting your tank', 'One moment.'); else if (cover.hidden) { body_.inert = true; slow = setTimeout(() => show_('Getting your tank', 'One moment.'), 500); } else show_('Getting your tank', 'One moment.');
     const got = await link.enter(); clearTimeout(slow); body_.inert = false; if (!isOpen) return;
     if (got.text) return choose_(got, 'Both devices played apart', 'One of them had no connection. Which tank goes on? The other one is kept on this device.', first);
@@ -970,32 +970,36 @@ export function setupAquarium() {
     if (!back || R.glance(here_)?.played) two.push(tankCard('On this device', here_, pick(true), back ? 'Use this one on both' : 'Play this one'));
     show_(head, text, ...two); if (back) cover.querySelector('.aqua-two').after(back); cover.querySelector('button').focus({ preventScroll: true });
   }
-  // Looks for the tank behind a code or a link, and asks before anything changes here.
+  // Looks for the tank behind a short code, and asks before anything changes here.
   async function search(from) {
-    const code = tidy(from), done = text => { linkSay = text; go('link'); };
-    if (!code) return done('That code is not complete. It has 16 letters and numbers.');
-    if (code === link.code) return done('This device is already linked to that tank.');
+    const code = tidy(from), done = text => { linkSay = text; go('link'); toTop(); };
+    if (!code) return done('That code is not complete. It has 6 letters and numbers.');
     show_('Looking for your tank', 'One moment.'); const got = await link.find(code); if (!isOpen) return; uncover();
-    if (got === 'none') return done('No tank was found for that code. Check it on the other device.');
+    if (got === 'none') return done('That code does not work. It may be used or older than 10 minutes. Generate a new one on the other device.');
+    if (got === 'many') return done('Too many tries. Please wait a minute.');
+    if (got === 'same') return done('This device is already linked to that tank.');
     if (got === 'off' || !R.glance(got.text)) return done('The online storage did not answer. Please try again in a minute.');
     const no = button(() => { uncover(); run(); }, 'flat later', 'Not now'), mine = R.glance(R.text())?.played;
     choose_(got, 'Link this device', mine ? 'Both devices will share one tank. Which one? The other one is kept on this device.' : 'From now on both devices open this tank.', false, no);
   }
   const state_line = () => !link.good ? 'No connection now. It is sent when you are back online.' : link.sentAt ? 'Saved online.' : 'Linked.';
   function linkPage() {
-    const box = [], words = text => make('p', text), act = (name, run_, kind_ = 'button') => button(run_, kind_, name), again = text => { linkSay = text; paper(); };
+    const box = [], words = text => make('p', text), act = (name, run_, kind_ = 'button') => button(run_, kind_, name), again = text => { linkSay = text; paper(); toTop(); };
     const info = linkSay; linkSay = ''; if (info) { const p = make('p', info); p.setAttribute('role', 'status'); box.push(p); }
+    const failed = 'The online storage did not answer. Please try again in a minute.', first = () => leaf.querySelector('button')?.focus({ preventScroll: true });
+    // The first code also puts the tank online.
+    const give = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'One moment'; const made = (link.on || await link.start()) && await link.invite(); if (!isOpen || page !== 'link') return; codeNow = made || null; again(made ? '' : failed); first(); };
     if (link.on) {
-      const qr = qrcode(0, 'M'); qr.addData(link.url); qr.make(); const n = qr.getModuleCount(), el = Object.assign(make('canvas'), { width: n + 8, height: n + 8 }), g = el.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n + 8, n + 8); g.fillStyle = '#2f2f2a'; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(c + 4, r + 4, 1, 1); el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'QR code that opens this tank on another device');
-      const side = make('div'), code = make('p', spaced(link.code), 'code'), rows = make('div', '', 'link-row'), ends = make('div', '', 'link-row'), state = make('p', state_line(), 'soft link-state'), wasSure = sure; sure = false;
-      const copy = act('Copy link', async () => { try { await navigator.clipboard.writeText(link.url); copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 2000); } catch { again('Copying is blocked here. Type the code on the other device.'); } }); rows.append(copy);
-      ends.append(act('Unlink this device', () => { link.stop(); again('This device is no longer linked. Your tank stays here.'); leaf.querySelector('button')?.focus(); }), act(wasSure ? 'Yes, end it for all' : 'End the link for all', async e => { if (!wasSure) { sure = true; paper(); leaf.querySelectorAll('.link-row')[1].children[1].focus(); return; } e.target.disabled = true; again(await link.remove() ? 'The link is ended and the online copy is removed. Every device keeps the tank it has.' : 'The online storage did not answer. Please try again in a minute.'); leaf.querySelector('button')?.focus(); }));
-      side.append(words('Scan this with your other device. Or open Boredom Tools there, go to More and type the code:'), code, rows, state, small('Anyone with this code can open and change your tank, so share it only with your own devices. The device you open last plays, and the others wait.'), ends);
-      const two = make('div', '', 'linked'); two.append(el, side); box.push(two);
+      const a = make('div', '', 'link-in'), ends = make('div', '', 'link-row'), wasSure = sure; sure = false; if (codeNow && Date.now() > codeNow.until) codeNow = null;
+      if (codeNow) { const c = make('p', codeNow.code, 'code'); a.append(words('On your other device, open Boredom Tools, go to More, choose Play on another device and type:'), c, small(`Works once, until ${new Date(codeNow.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Whoever types it can change your tank, so use it only on your own devices.`), act('Generate a new code', give)); }
+      else a.append(words('Generate a code to add another device. It works once, for 10 minutes.'), act('Generate code', give));
+      const end_ = act(wasSure ? 'Yes, end it for all' : 'End the link for all', async () => { if (!wasSure) { sure = true; paper(); leaf.querySelector('.link-end').focus(); return; } end_.disabled = true; const done = await link.remove(); if (done) codeNow = null; again(done ? 'The link is ended and the online copy is removed. Every device keeps the tank it has.' : failed); first(); }); end_.classList.add('link-end');
+      ends.append(act('Unlink this device', () => { link.stop(); codeNow = null; again('This device is no longer linked. Your tank stays here.'); first(); }), end_);
+      const b = make('div', '', 'link-in'); b.append(make('h4', 'This link'), make('p', state_line(), 'soft link-state'), small('The device you open last plays, and the others wait.'), ends); box.push(a, b);
     } else {
-      const a = make('div', '', 'link-in'), b = make('div', '', 'link-in'), row_ = make('form', '', 'link-row'), l = make('label', 'Code from the other device'), i = make('input'), start = act('Link this tank', async () => { start.disabled = true; start.textContent = 'One moment'; const ok = await link.start(); if (!isOpen || page !== 'link') return; again(ok ? '' : 'The online storage did not answer. Please try again in a minute.'); leaf.querySelector('button')?.focus(); });
-      i.autocomplete = 'off'; i.spellcheck = false; i.maxLength = 200; i.placeholder = 'XXXX-XXXX-XXXX-XXXX'; l.append(i); const open_ = act('Open that tank', null); open_.type = 'submit'; open_.onclick = null; row_.append(l, open_); row_.onsubmit = e => { e.preventDefault(); search(i.value); };
-      a.append(words('Link your devices, and they all open this tank. You get a QR code and a code to use on the other device.'), start, small('A copy of this tank goes online, locked with your code. Your PDFs and pictures still never leave this device. A tank that nobody opens for a year is removed from there.')); b.append(make('h4', 'Already linked somewhere else?'), row_); box.push(a, b);
+      const a = make('div', '', 'link-in'), b = make('div', '', 'link-in'), row_ = make('form', '', 'link-row'), l = make('label', 'Code from the other device'), i = make('input');
+      i.autocomplete = 'off'; i.spellcheck = false; i.maxLength = 12; i.placeholder = 'XXX-XXX'; l.append(i); const open_ = act('Open that tank', null); open_.type = 'submit'; open_.onclick = null; row_.append(l, open_); row_.onsubmit = e => { e.preventDefault(); search(i.value); };
+      a.append(words('Play this tank on your other devices too. Generate a code here and type it there.'), act('Generate code', give), small('A locked copy of this tank goes online. Your PDFs and pictures still never leave this device. A tank that nobody opens for a year is removed from there.')); b.append(make('h4', 'I have a code'), row_); box.push(a, b);
     }
     if (link.kept) { const g = R.glance(link.kept); if (g) { const k = make('div', '', 'link-in'); k.append(make('h4', 'A kept tank'), words(`Level ${g.level}, ${plural(g.animals, 'animal')} in ${plural(g.tanks, 'tank')}. It was replaced when you linked.`), act('Swap it with this tank', () => { if (!link.swap()) return again('That tank could not be opened.'); scene.clear(); open = before = null; go(null); arrive(); fit(); render(); run(); tell('Swapped. The other tank is kept under More.'); })); box.push(k); } }
     return [link.on ? 'Linked devices' : 'Play on another device', ...box];
@@ -1032,8 +1036,6 @@ export function setupAquarium() {
 
   return {
     open() { if (isOpen) return; isOpen = true; if (link.on) { R.reload(); fit(); resume(true); } else begin(); },
-    // A link from another device was opened here.
-    async invite(from) { await ready; if (!isOpen) return; await search(from); }, get noise() { return noise.state; },
     // Escape closes the smallest open thing first. False means nothing was open.
     back() { if (filming) cinema(false); else if (!panel.hidden) { newsPanel(false); bell.focus({ preventScroll: true }); } else if (page) $('#aqua-back').click(); else if (tool || item) putAway(); else if (open) shut(); else if (st.pick) { drop(); view.focus({ preventScroll: true }); } else return false; return true; },
     // canvas: where the small box shows the tank. null: back to the window.

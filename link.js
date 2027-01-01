@@ -1,17 +1,18 @@
-// One tank on several devices. The tank is packed and locked here with a secret code, and only then sent to the online storage (sync/worker.js).
+// One tank on several devices. The tank is packed and locked here with a long secret, and only then sent to the online storage (sync/worker.js).
+// A new device gets that secret through a short manage code, which works once and for ten minutes.
 // One device plays at a time: the one opened last. The others stop until they are opened again.
 import * as R from './tank-rules.js';
 
-const HOME = 'https://sync.boredoms.id/tank/', KEY = `${R.KEY}-link`, KEPT = `${R.KEY}-kept`, MODE = R.TEST ? 'playtest' : 'tank';
+const HOME = 'https://sync.boredoms.id/', KEY = `${R.KEY}-link`, KEPT = `${R.KEY}-kept`, MODE = R.TEST ? 'playtest' : 'tank';
 const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // no I, L, O or U, which are easy to mix up
 const EVERY = 20000, SOON = 2500;
 
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
 const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => LETTERS[b % 32]).join('');
-// Accepts a code with or without dashes, in small letters, or a whole link.
-export const tidy = text => { const s = String(text).replace(/^.*#link=/, '').toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0').replace(/[\s-]/g, ''); return s.length === 16 && [...s].every(c => LETTERS.includes(c)) ? s : ''; };
-export const spaced = code => code.match(/.{4}/g).join('-');
+const good = (s, n) => typeof s === 'string' && s.length === n && [...s].every(c => LETTERS.includes(c));
+// Accepts a short code with or without the dash, and in small letters.
+export const tidy = text => { const s = String(text).toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0').replace(/[\s-]/g, ''); return good(s, 6) ? s : ''; };
 
 const sum = async text => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 const keys = new Map();
@@ -28,16 +29,16 @@ async function unpack(body, lock) {
   const all = Uint8Array.from(atob(body), c => c.charCodeAt(0));
   return new TextDecoder().decode(await through(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, lock, all.subarray(12))), new DecompressionStream('gzip')));
 }
-async function call(code, method, { query = '', data, leaving } = {}) {
+async function call(code, method, { query = '', data, leaving, kind = 'tank' } = {}) {
   const { id } = await keyOf(code), body = data && JSON.stringify(data);
-  const r = await fetch(HOME + id + query, { method, body, cache: 'no-store', referrerPolicy: 'no-referrer', ...body && { headers: { 'Content-Type': 'application/json' } }, ...leaving && (body?.length ?? 0) < 60000 && { keepalive: true }, signal: AbortSignal.timeout(8000) });
+  const r = await fetch(`${HOME}${kind}/${id}${query}`, { method, body, cache: 'no-store', referrerPolicy: 'no-referrer', ...body && { headers: { 'Content-Type': 'application/json' } }, ...leaving && (body?.length ?? 0) < 60000 && { keepalive: true }, signal: AbortSignal.timeout(8000) });
   return { status: r.status, ...await r.json().catch(() => ({})) };
 }
 
 // onPark: another device took over. onEnd: the online copy was removed. onChange: the status line changed.
 export function makeLink({ onPark, onEnd, onChange }) {
   let parked = false, asking = false, live = false, fresh = false, edits = 0, sentAt = 0, soon = 0, line = Promise.resolve(), ok = true;
-  const get = () => { try { const s = JSON.parse(read(KEY)); return s && tidy(s.code) && Number.isInteger(s.v) ? s : null; } catch { return null; } };
+  const get = () => { try { const s = JSON.parse(read(KEY)); return s && good(s.code, 16) && Number.isInteger(s.v) ? s : null; } catch { return null; } };
   const set = more => write(KEY, more === null ? null : JSON.stringify({ ...get(), ...more }));
   const status = good => { ok = good; if (good) sentAt = Date.now(); onChange(); };
   const next = act => line = line.then(act, act);
@@ -72,7 +73,6 @@ export function makeLink({ onPark, onEnd, onChange }) {
 
   const link = {
     get on() { return !!get(); }, get code() { return get()?.code ?? ''; }, get good() { return ok; }, get sentAt() { return sentAt; }, get kept() { return read(KEPT); },
-    get url() { return `${location.origin}${location.pathname}${/[?&](playtest|normal)\b/.exec(location.search)?.[1] ? `?${/[?&](playtest|normal)\b/.exec(location.search)[1]}` : ''}#link=${spaced(link.code)}`; },
     live(on) { live = on; },
     // Brings the newest tank to this device. Answers 'same', 'new', 'off' or 'gone', or the other tank if both were played apart.
     enter: () => next(async () => {
@@ -92,8 +92,18 @@ export function makeLink({ onPark, onEnd, onChange }) {
     }),
     save: leaving => { clearTimeout(soon); return next(() => fresh || get()?.dirty ? send(leaving) : true); },
     async start() { set({ code: random(16), v: 0, me: random(12).toLowerCase(), dirty: false }); const done = await next(() => send()); if (!done) set(null); return done; },
-    // Looks a code up without changing anything.
-    async find(code) { try { const r = await call(code, 'GET'); if (r.status !== 200) return r.status === 404 || r.status === 410 ? 'none' : 'off'; return { code, v: r.v, text: await unpack(r.body, (await keyOf(code)).lock) }; } catch { return 'off'; } },
+    // Makes a short code for a new device. Answers the code and when it ends, or null.
+    async invite() {
+      const { code } = link; if (!code) return null;
+      try { for (let go = 0; go < 3; go++) { const short = random(6), r = await call(short, 'PUT', { kind: 'pair', data: { body: await pack(code, (await keyOf(short)).lock) } }); if (r.status === 200) return { code: `${short.slice(0, 3)}-${short.slice(3)}`, until: r.until }; if (r.status !== 409) return null; } } catch { /* no connection */ }
+      return null;
+    },
+    // Uses a short code up, and brings the tank behind it without changing anything here.
+    async find(short) {
+      let code; try { const r = await call(short, 'POST', { kind: 'pair' }); if (r.status !== 200) return r.status === 404 ? 'none' : r.status === 429 ? 'many' : 'off'; code = await unpack(r.body, (await keyOf(short)).lock); } catch { return 'off'; }
+      if (!good(code, 16)) return 'none'; if (code === link.code) return 'same';
+      try { const r = await call(code, 'GET'); if (r.status !== 200) return r.status === 404 || r.status === 410 ? 'none' : 'off'; return { code, v: r.v, text: await unpack(r.body, (await keyOf(code)).lock) }; } catch { return 'off'; }
+    },
     // Settles which of two tanks goes on. The other one is kept on this device.
     async pick(other, mine) {
       const was = R.text(); if (!mine && !R.take(other.text)) return false;
