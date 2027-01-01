@@ -94,22 +94,46 @@ function shop(w, h, night) {
   const bag = (x, y, lit, c, band, n) => { [1, 1, 3, 3, 5, 5, 7, 7, 7, 7, 5].forEach((a0, v) => { const a = a0; for (let u = 0; u < a; u++) { const rim = u === 0 || u === a - 1; g.set(x + 3 - (a >> 1) + u, y + v, [.2, .78, .74].map(p => p * lit * (v < 4 ? .5 : v === 4 ? 1.35 : rim ? .6 : 1.05 - v * .035)), .92); } }); g.set(x + 3, y + 1, band, .9); g.set(x + 2, y + 6, [.9, 1.15, 1.05], lit * .85); const f = c.map(p => p * (lit * .75 + .2)); box(x + 2 + (n & 1), y + 7, 2, 1, f); g.set(x + 2 + (n & 1 ? -1 : 2), y + 7, f, .75); };
   for (let n = 0, x = from + 2 * z; x < w; n++) { const k = n * 19 + 900; bag(round(x), rail + 1 + round(R(k) * 2), (.55 + .45 * exp(-(((x - bx) / (w * .13)) ** 2))) * (.8 + .3 * R(k + 2)) * (night ? .45 : 1), SKIN[floor(R(k + 5) * 4)], R(k + 4) < .5 ? [1.1, .75, .1] : [1, .14, .1], n); x += 8.5 + (R(k + 3) < .12 ? 8 : R(k + 3) * 1.2); }
   // A date, the way it looks at this market: two people squat in front of a low tank with their backs to us, and he points at a fish (owner: natural, no faces, nothing that shines by itself). The tank is the only light on them.
-  // They keep still while everybody else goes by in a blur, like the slow shutter in Chungking Express.
-  const shape = (x0, y0, k, limbs) => { const q = k * z, on = new Float32Array(w * h); for (const [ax, ay, cx, cy, r0, r1 = r0] of limbs) { const A = x0 + ax * q, B = y0 + ay * q, C = x0 + cx * q, D = y0 + cy * q, n = ceil(max(abs(C - A), abs(D - B), 1)) * 2; for (let e = 0; e <= n; e++) { const t = e / n, r = lerp(r0, r1, t) * q, a = lerp(A, C, t), b = lerp(B, D, t); for (let v = max(0, ceil(b - r)); v <= min(h - 1, b + r); v++) for (let u = max(0, ceil(a - r)); u <= min(w - 1, a + r); u++) if ((u - a) ** 2 + (v - b) ** 2 <= r * r) on[v * w + u] = 1; } } return on; };
-  const passing = (x0, y0, k, far, limbs) => { const on = shape(x0, y0, k, limbs); for (let y = 0; y < h; y++) { let sum = 0; for (let x = -far; x < w; x++) { if (x + far < w) sum += on[y * w + x + far]; if (x - far - 1 >= 0) sum -= on[y * w + x - far - 1]; if (x > end + 2 && sum > 0) g.set(x, y, [.008, .02, .026], min(.82, sum / (far * 2 + 1) * 1.05)); } } };
-  passing(w * .648, h * .33, 1.05, round(3.4 * z), [[0, 0, 0, 1, 5], [0, 7, 0, 10, 2.8], [-4, 14, 4, 14, 3.4], [0, 16, 1, 36, 6.6, 6], [1, 36, -6, 74, 5, 3.4], [1, 36, 9, 74, 5, 3.4], [5, 15, 10, 32, 2.4, 2]]);
-  passing(w * .962, h * .29, 1.12, round(5 * z), [[0, 0, 0, 1, 5.2], [0, 7, 0, 10, 3], [-4, 14, 4, 14, 3.6], [0, 16, 0, 38, 7.4, 6.6], [0, 38, -8, 78, 5, 3.6], [0, 38, 7, 78, 5, 3.6]]);
+  // They keep still while everybody else goes by in a blur, like the slow shutter in Chungking Express: see walkers below.
   // The low tank.
   const tx = round(w * .69), ty = round(h * .47), tw = round(w * .235), th = round(h * .36), on = night ? .5 : 1;
   for (let v = 0; v < th; v++) for (let u = 0; u < tw; u++) { const d = v / th, edge = u < 1 || u > tw - 2; g.set(tx + u, ty + v, edge ? [.05, .12, .12] : v < 1 ? cold.map(q => q * 1.25 * on) : v < 2 ? [.03, .07, .07] : [.05, .66, .62].map(q => q * (.34 + .9 * exp(-d * 1.8)) * (.82 + .36 * cloud(u / 7, v / 5, 71)) * on)); }
   for (let n = 0; n < 15; n++) swim(tx + 3 + R(n * 3 + 51) * (tw - 10), ty + 4 + R(n * 5 + 57) * th * .62, SKIN[n % 5 === 4 ? 3 : n % 3 === 2 ? 2 : 0].map(q => q * (.75 + R(n + 61) * .35) * on), R(n * 7 + 3) < .5 ? 1 : -1, n % 3 < 2);
   // The two of them. Seen from behind a person who squats is a round back, with a knee on each side.
   const SQUAT = [[0, 6, 0, 9, 2.5], [-5, 10.5, 5, 10.5, 3.1], [0, 12, 0, 23, 7.2, 8.6], [-3.4, 25, 3.4, 25, 6.6], [-7, 20, -10.4, 16.5, 3, 2.7], [7, 20, 10.4, 16.5, 3, 2.7], [-6, 12, -8.4, 18, 2.8], [6, 12, 8.4, 18, 2.8], [-4, 30, -4.4, 34, 2.8], [4, 30, 4.4, 34, 2.8]];
-  const cut = (x0, y0, k, limbs) => { const on_ = shape(x0, y0, k, limbs); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!on_[y * w + x]) continue; const rim = x && !on_[y * w + x - 1] || x < w - 1 && !on_[y * w + x + 1] || y && !on_[(y - 1) * w + x]; g.set(x, y, rim ? [.012, .075, .075] : [.006, .012, .017]); } };
+  const cut = (x0, y0, k, limbs) => { const on_ = shape(w, h, x0, y0, k * z, limbs); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!on_[y * w + x]) continue; const rim = x && !on_[y * w + x - 1] || x < w - 1 && !on_[y * w + x + 1] || y && !on_[(y - 1) * w + x]; g.set(x, y, rim ? [.012, .075, .075] : [.006, .012, .017]); } };
   cut(w * .822, h * .5, 1, [[-.5, -1, -.2, 1.6, 5.1, 4.3], ...SQUAT, [6.4, 11, 11.4, 14.2, 2.6, 2.1], [11.4, 14.2, 13.4, 9.4, 1.9, 1.5], [13.4, 8.6, 13.5, 8, 1.9], [13.6, 7, 14.2, 4.6, .75, .7]]);
   cut(w * .757, h * .54, .92, [[2.6, -.4, 2.8, 1.6, 5, 4.3], [1.4, -4.9, 1.8, -4.7, 2.6], [1.8, 4, .6, 8, 2.3], ...SQUAT.slice(1)]);
   const wide = blur(g.f.slice(), w, h, h * .06); for (let i = 0; i < g.f.length; i++) g.f[i] = g.f[i] * .88 + wide[i] * .34;
   return { f: g.f, spots: [] };
+}
+
+// A pile of round limbs: [x, y, x, y, radius, radius], around the middle of the head.
+function shape(w, h, x0, y0, q, limbs) { const on = new Float32Array(w * h); for (const [ax, ay, cx, cy, r0, r1 = r0] of limbs) { const A = x0 + ax * q, B = y0 + ay * q, C = x0 + cx * q, D = y0 + cy * q, n = ceil(max(abs(C - A), abs(D - B), 1)) * 2; for (let e = 0; e <= n; e++) { const t = e / n, r = lerp(r0, r1, t) * q, a = lerp(A, C, t), b = lerp(B, D, t); for (let v = max(0, ceil(b - r)); v <= min(h - 1, b + r); v++) for (let u = max(0, ceil(a - r)); u <= min(w - 1, a + r); u++) if ((u - a) ** 2 + (v - b) ** 2 <= r * r) on[v * w + u] = 1; } } return on; }
+// Strangers who walk past the fish stall. Each is a dark smear as wide as the way they went while the shutter was open.
+const LEGS = [[[0, 36, -8, 76, 5, 3.2], [0, 36, 8, 76, 5, 3.2]], [[0, 36, -2, 78, 5, 3.4], [0, 36, 3, 78, 5, 3.4]]];
+const WALKERS = [
+  { high: .25, k: 1.14, limbs: [[0, 0, 0, 1, 5.2], [0, 7, 0, 10, 3], [-4, 14, 4, 14, 3.6], [0, 16, 0, 38, 7.2, 6.4], [5, 16, 8, 34, 2.5, 2]] }, // a man
+  { high: .33, k: 1, limbs: [[0, 0, 0, 1, 4.9], [-2, 1, -3, 12, 4, 2.6], [0, 7, 0, 10, 2.5], [-3, 13.6, 3, 13.6, 2.8], [0, 15, 0, 26, 5, 4.2], [0, 27, 0, 46, 5.4, 8.4], [5, 15, 8, 32, 2, 1.6], [9, 34, 9, 43, 3.4, 4]] }, // a woman with long hair, a skirt and a bag
+  { high: .28, k: 1.08, limbs: [[0, 0, 0, 1, 5.2], [2, -2.6, 7, -2, 1.3, 1], [0, 7, 0, 10, 2.9], [-4, 14, 4, 14, 3.5], [0, 16, 0, 38, 6.8, 6.2], [-8, 17, -8, 30, 4.6, 5]] }, // someone with a cap and a backpack
+];
+const EVERY = 560, LONG = 330; // one comes along every so many steps of the tank, and needs so many to cross
+const smears = new Map();
+function smear(who, legs, H, big) {
+  const key = `${who}/${legs}/${H}/${big}`; if (smears.has(key)) return smears.get(key);
+  const h = ceil(H / big), z = h / 103, s = WALKERS[who], w = ceil(56 * z), on = shape(w, h, w / 2, h * s.high, s.k * z, [...s.limbs, ...LEGS[legs]]), far = round(4.5 * z), soft = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0; for (let u = -far; u <= far; u++) for (let v = -1; v <= 1; v++) n += on[clamp(y + v, 0, h - 1) * w + clamp(x + u, 0, w - 1)] * (v ? .25 : .5); soft[y * w + x] = min(1, n / (far * 2 + 1) * 1.1); }
+  const W = w * big, out = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = clamp(x / big - .5, 0, w - 1.01), v = clamp(y / big - .5, 0, h - 1.01), a = floor(u), b = floor(v), i = b * w + a; out[y * W + x] = round(lerp(lerp(soft[i], soft[i + 1], u - a), lerp(soft[i + w], soft[i + w + 1], u - a), v - b) * 148); }
+  if (smears.size > 13) smears.clear(); const all = { W, out }; smears.set(key, all); return all;
+}
+// The room with whoever passes at step t. Only the strip that changed is drawn again, and without a walker it is the plain room.
+export function walkers(room, W, H, t) {
+  const turn = floor(t / EVERY), p = (t - turn * EVERY - mix(turn * 7 + 5) * 90) / LONG; if (!room.walk || p < 0 || p > 1) return room.back;
+  const big = W > 700 ? 4 : 3, { W: wide, out } = smear(floor(mix(turn * 13 + 2) * 3), floor(t / 9) % 2, H, big), left = mix(turn * 17 + 1) < .5, x0 = round(lerp(-wide, W, left ? p : 1 - p)), { back } = room;
+  room.live ??= back.slice(); if (room.was) { const [a, b] = room.was; for (let y = 0; y < H; y++) room.live.set(back.subarray(y * W + a, y * W + b), y * W + a); }
+  const a = max(0, x0), b = min(W, x0 + wide); room.was = [a, b];
+  for (let y = 0; y < H; y++) for (let x = a; x < b; x++) { const k = y * W + x, v = back[k], n = out[y * wide + (left ? x - x0 : wide - 1 - x + x0)]; if (!n || !v) continue; const m = 256 - n; room.live[k] = (255 << 24 | ((v >> 16 & 255) * m >> 8) << 16 | ((v >> 8 & 255) * m >> 8) << 8 | (v & 255) * m >> 8) >>> 0; }
+  return room.live;
 }
 
 const kept = new Map();
@@ -148,7 +172,7 @@ export function neonRoom({ W, H, TOP, rim, scene, night, moon, far }) {
   const finish = (k, x, y, dim) => { const a = (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16, grain = (mix(k * 7 + 3) - .5) * 5, r = one(px[k * 3] * dim, a, grain), g = one(px[k * 3 + 1] * dim, a, grain), b = one(px[k * 3 + 2] * dim, a, grain); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; if (y >= rim[x]) continue; const v = back[k] = finish(k, x, y, 1); gray[k] = round((v & 255) * .3 + (v >> 8 & 255) * .59 + (v >> 16 & 255) * .11); }
   let alt = null; if (room?.spots.length) { alt = back.slice(); for (const [cx, cy, rw, rh] of room.spots) for (let y = max(TOP, round(cy * big - rh * big * 1.7)); y < min(H, cy * big + rh * big * 1.7); y++) for (let x = max(0, round(cx * big - rw * big * 3.5)); x < min(W, cx * big + rw * big * 3.5); x++) { const k = y * W + x; if (!back[k]) continue; const g = exp(-((max(0, abs(x - cx * big) - rw * big) / (rw * big * .9)) ** 2) - (max(0, abs(y - cy * big) - rh * big) / (rh * big * .25)) ** 2); alt[k] = finish(k, x, y, 1 - g * .45); } }
-  const out = { back, alt, level, gray }; if (kept.size > 7) kept.clear(); kept.set(key, out); return out;
+  const out = { back, alt, level, gray, walk: scene === 'shop' }; if (kept.size > 7) kept.clear(); kept.set(key, out); return out;
 }
 // Every color of the tank under this light, for each of the 32 steps. Ground turns to deep teal, plants stay green but dark, and animals keep their own colors, a little stronger, so any kind fits in.
 const tables = new Map();
