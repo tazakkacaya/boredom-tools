@@ -293,6 +293,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       f.doing = q.sleep ? `asleep in ${it}` : q.scared ? `hiding in ${it}` : peek ? `looking out of ${it}` : `resting in the dark of ${it}`; if (t > q.until) { q.at = 'out'; q.side = -dir; look(-dir); }
     } else { look(-dir); go(f.x - dir * 12, gy, pace_); f.doing = `coming out of ${it}`; if ((near_ - f.x) * dir > half + 3 || f.x < half + 3 || f.x > W - half - 3) { f.cave = null; f.gx = 0; f.wait = 0; f.nap = t + 900; } }
     f.x = Math.max(half + 2, Math.min(W - half - 2, f.x)); f.beat += (q.at === 'stay' ? .12 : .3) + Math.hypot(f.vx, f.vy) * .4;
+    if (way === 'walk') { const v = Math.hypot(f.vx, f.vy); f.tilt = (f.tilt ?? 0) / .7; f.tilt += ((v > .6 ? Math.max(-.95, Math.min(.95, Math.atan2(f.vy, Math.abs(f.vx)))) : 0) - f.tilt) * .3; }
   }
   // Which kinds look for a cave of their own accord. Kribs, convicts and rams live by caves, loaches and small plecos sleep in them, and gobies and licorice gouramis breed in them (sources: see the notes in fish-facts.js).
   const HOMEBODY = new Set(['kuhli', 'clown', 'yoyo', 'bristle', 'l46', 'krib', 'convict', 'ram', 'yellowlab', 'bumble', 'paro', 'dwarfg']);
@@ -359,6 +360,16 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (col < 0 || col >= s.w) return null;
     for (let y = 0; y < s.h; y++) if (s.d[y * s.w + col] && s.d[y * s.w + col] !== 3) return b.y + y + 3;
     return null;
+  }
+  // A shrimp off the ground swims along its own body (owner: it goes where its nose points). Only the body turns, and the body decides the way, so it can never slide up or down level.
+  // Something too steep above or below is reached by passing it and turning around, as real ones do.
+  function paddle(f, art, x, y, v) {
+    const side = Math.min(W / 2, art.w * .4 + 4); x = Math.max(side, Math.min(W - side, x)); const dx = x - f.x, dy = y - f.y, far = Math.hypot(dx, dy);
+    if (dx * f.dir < -art.w * .45 && t - (f.spun ?? -99) > 10) { f.dir = Math.sign(dx); f.spun = t; }
+    const want = Math.max(-.95, Math.min(.95, Math.atan2(dy, Math.max(Math.abs(dx), 3)))); f.tilt = (f.tilt ?? 0) + (want - (f.tilt ?? 0)) * .3;
+    f.pace = (f.pace ?? 0) + (Math.min(v, .6 + far * .12) - (f.pace ?? 0)) * .25;
+    f.x = Math.max(side, Math.min(W - side, f.x + Math.cos(f.tilt) * f.pace * f.side)); f.y += Math.sin(f.tilt) * f.pace * Math.abs(f.side); f.beat += .5 + f.pace * .35;
+    return Math.abs(dx) < art.w * .5 && Math.abs(dy) < 4;
   }
   // The outline of a piece at one height, seen from the left (-1) or the right.
   function flank(o, w, y) { const b = box(o), s = shapeOf(o), v = Math.round(y - b.y); if (v < 0 || v >= s.h) return null; for (let k = 0; k < s.w; k++) { const u = w < 0 ? k : s.w - 1 - k; if (s.d[v * s.w + u] > 3) return b.x + u; } return null; }
@@ -737,35 +748,56 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
       if (way === 'walk') {
         if (f.court) { // males swim through the whole tank, looking for a female that is ready
           const c_ = f.court, e = fishAt(c_.o), k = t - c_.t0, last = c_.until - t < 70;
-          if (c_.her) { f.doing = last ? 'carrying a male on her back' : 'waiting on a leaf'; f.y += Math.max(-1.6, Math.min(1.8, foot(f.x, stand_(i) / 3) - art.h / 2 - f.y)); }
-          else { f.on = null; f.doing = last ? 'mating with a female' : 'swimming around in search of a female'; const gx = last ? e.x - e.dir * 2 : e.x + Math.cos(k / 13) * 95, gy = last ? e.y - art.h * .3 : e.y - 34 - Math.abs(Math.sin(k / 9)) * 46, d = Math.hypot(gx - f.x, gy - f.y) || 1, v = Math.min(4.5, d * .3); f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v; f.dir = last ? e.dir : Math.sign(gx - f.x) || f.dir; if (k % 34 === 17) heart(f); }
-          f.x = Math.min(W - side, Math.max(side, f.x)); f.beat += .8; continue;
+          if (c_.her) { f.doing = last ? 'carrying a male on her back' : 'waiting on a leaf'; const y = foot(f.x, stand_(i) / 3) - art.h / 2; if (Math.abs(y - f.y) > 6) paddle(f, art, f.x + f.dir * 30, y, 1.8); else { f.tilt = (f.tilt ?? 0) * .7; f.y += (y - f.y) * .2; } }
+          else {
+            f.on = null; f.doing = last ? 'mating with a female' : 'swimming around in search of a female'; if (k % 34 === 17) heart(f);
+            const gx = last ? e.x - e.dir * 2 : e.x + Math.cos(k / 26) * 95, gy = last ? e.y - art.h * .3 : e.y - 34 - Math.abs(Math.sin(k / 18)) * 46;
+            if (last && Math.hypot(gx - f.x, gy - f.y) < 7) { f.dir = e.dir; f.tilt = (f.tilt ?? 0) * .7; f.x += (gx - f.x) * .1; f.y += (gy - f.y) * .1; } else paddle(f, art, gx, gy, 4);
+          }
+          f.x = Math.min(W - side, Math.max(side, f.x)); f.beat += .4; continue;
         }
         const scare = near(f, large, 115), stand = stand_(i), fan = i.kind === 'bamboo' || i.kind === 'vampire';
         // Shrimp like to pick at the shell of a snail that passes by.
         if (f.ride && (t > f.ride.until || scare || food || !all.includes(f.ride.o) || fishAt(f.ride.o).at !== 'floor')) f.ride = f.on = null;
         else if (!f.ride && !scare && !food && !fan && !f.hop && Math.random() < .0012) { const o = near(f, all.filter(o => isSnail(o.kind) && fishAt(o).at === 'floor' && !fishAt(o).up), 90); if (o && !all.some(q => fishAt(q).ride?.o === o)) f.ride = { o, until: t + 260 }; }
-        if (f.ride) { const e = fishAt(f.ride.o), gy = e.y - shapeOf(f.ride.o).h * .32 - art.h * .34, dx = e.x - e.dir * 3 - f.x; f.doing = Math.abs(dx) > 10 ? `walking over to ${a(f.ride.o)}` : `picking at the shell of ${a(f.ride.o)}`; f.x += Math.max(-1.6, Math.min(1.6, dx)); if (Math.abs(dx) < 12) f.y += Math.max(-1.6, Math.min(1.6, gy - f.y)); if (Math.abs(dx) > 4) f.dir = Math.sign(dx); f.on = f.ride.o; f.beat += .3; continue; }
-        if (food && food.y > foot(food.x, 0) - 40 && !scare) { f.doing = eating; tx = Math.sign(food.x - f.x) * 1.5; if (Math.abs(food.x - f.x) < 9 + art.w * .3) { tx *= .1; bite(food); } f.on = null; }
+        if (f.ride) { const e = fishAt(f.ride.o), gy = e.y - shapeOf(f.ride.o).h * .32 - art.h * .34, dx = e.x - e.dir * 3 - f.x; f.doing = Math.abs(dx) > 10 ? `walking over to ${a(f.ride.o)}` : `picking at the shell of ${a(f.ride.o)}`; f.on = f.ride.o; if (Math.abs(dx) > art.w * .5 || Math.abs(gy - f.y) > 6) paddle(f, art, f.x + dx, gy, 1.8); else { f.tilt = (f.tilt ?? 0) * .7; f.x += Math.max(-.5, Math.min(.5, dx)); f.y += (gy - f.y) * .2; f.beat += .3; } continue; }
+        let aim = null; // where it is going, in case it has to swim there
+        if (food && food.y > foot(food.x, 0) - 40 && !scare) { f.doing = eating; aim = food.x; tx = Math.sign(food.x - f.x) * 1.5; if (Math.abs(food.x - f.x) < 9 + art.w * .3) { tx *= .1; if (Math.abs(food.y - f.y) < art.h + 6) bite(food); } f.on = null; }
         else if (scare && rocks.length && !fan) {
           const cover = rocks.reduce((p, q) => Math.abs(p.x * W - f.x) < Math.abs(q.x * W - f.x) ? p : q);
-          f.doing = `hiding from ${a(scare)}`; f.on = null; f.wait = 30; if (Math.abs(cover.x * W - f.x) > 6) tx = Math.sign(cover.x * W - f.x) * 1.7;
+          f.doing = `hiding from ${a(scare)}`; f.on = null; f.wait = 30; aim = cover.x * W; if (Math.abs(cover.x * W - f.x) > 6) tx = Math.sign(cover.x * W - f.x) * 1.7;
         } else if (f.wait > 0) { f.wait--; if (!f.on) f.doing ||= 'resting'; else if (Math.random() < .03) f.nudge = Math.random() < .5 ? -1 : 1; if (f.nudge && Math.random() < .3) { tx = f.nudge * .5; if (Math.random() < .1) f.nudge = 0; } if (f.fond && Math.random() < .006) heart(f); }
         else {
           // Pick something to graze on, favorites first, and climb it.
           if (!f.goal || !rocks.includes(f.goal) || Math.random() < .002) { const best = favorites(i).filter(o => rocks.includes(o)), from = best.length && Math.random() < .6 ? best : rocks; f.goal = from[Math.floor(Math.random() * from.length)] ?? null; f.gx = Math.random() * 24 - 12; }
           const gx = f.goal ? f.goal.x * W + f.gx : f.x + f.dir * 40;
-          tx = Math.sign(gx - f.x) * go * .7; f.doing = f.goal ? `on its way to the ${lower(spec(f.goal).name)}` : 'looking for food'; f.fond = false;
-          if (f.goal && Math.abs(gx - f.x) < 4) { f.wait = 120 + Math.random() * 260; f.on = f.goal.group === 'rock' ? f.goal : null; f.fond = s.loves.includes(plantOf(f.goal.kind)); f.doing = fan ? `fanning the water for food by the ${lower(spec(f.goal).name)}` : `grazing on the ${lower(spec(f.goal).name)}`; f.goal = null; }
+          aim = gx; tx = Math.sign(gx - f.x) * go * .7; f.doing = f.goal ? `on its way to the ${lower(spec(f.goal).name)}` : 'looking for food'; f.fond = false;
+          // A stone or a piece of wood: it swims up to the top from a little way off, instead of rising through it.
+          const roof_ = f.goal?.group === 'rock' ? ground(gx, f.goal) : null, lift = roof_ === null ? 0 : f.y - (roof_ - art.h / 2);
+          if (lift > 8 && Math.abs(gx - f.x) < Math.max(30, lift * 1.3)) f.climb = { o: f.goal, x: gx, y: roof_ - art.h / 2, until: t + 240 };
+          if (f.goal && (Math.abs(gx - f.x) < 4 || f.climb && paddle(f, art, f.climb.x, f.climb.y, fan ? 1.6 : 2.4) || t > f.climb?.until)) { f.wait = 120 + Math.random() * 260; f.on = f.goal.group === 'rock' ? f.goal : null; f.fond = s.loves.includes(plantOf(f.goal.kind)); f.doing = fan ? `fanning the water for food by the ${lower(spec(f.goal).name)}` : `grazing on the ${lower(spec(f.goal).name)}`; f.goal = null; }
         }
         if (scare && !f.hop && !fan && !(f.flick > t - 90)) { f.flick = t; f.dir = Math.sign(fishAt(scare).x - f.x) || 1; } // a flick of the tail shoots it backward (petmd.com)
-        if (t - (f.flick ?? -99) < 9) { f.doing = `flicking its tail to shoot away from ${a(scare ?? i)}`; f.x -= f.dir * 5; f.y -= t - f.flick < 5 ? 3 : -1; f.x = Math.min(W - side, Math.max(side, f.x)); f.beat += 1.5; continue; }
+        if (f.climb && (f.goal !== f.climb.o || scare || food)) f.climb = null;
+        if (t - (f.flick ?? -99) < 9) { // tail first and up, nose down, straight along its body
+          f.doing = `flicking its tail to shoot away from ${a(scare ?? i)}`; f.tilt = (f.tilt ?? 0) + ((t - f.flick < 6 ? .55 : 0) - (f.tilt ?? 0)) * .5; const v = (t - f.flick < 6 ? 5.8 : 3.5) * Math.max(0, f.side * f.dir); // it turns first
+          f.x = Math.min(W - side, Math.max(side, f.x - Math.cos(f.tilt) * v * f.dir)); f.y = Math.max(top, f.y - Math.sin(f.tilt) * v); f.pace = 0; f.beat += 1.5; continue;
+        }
+        if (f.climb) { f.y = Math.max(top, f.y); continue; }
         if (!rest && !scare && Math.random() < .00005) { bits.push({ is: 'shell', s: fishShape(i.kind, art.w * .8, 0, tank.color, 0, 3), x: f.x, y: f.y + 2, flip: f.dir < 0, until: t + 900 }); f.wait = 60; f.on = null; f.doing = 'slipping out of its old shell'; f.x += f.dir * 10; }
-        if (!f.on && !f.hop && !fan && Math.random() < .002) f.hop = 26;
-        f.x += tx * slow; if (tx) f.dir = Math.sign(tx);
-        const up = f.on && rocks.includes(f.on) ? ground(f.x, f.on) : null, floor = (up ?? foot(f.x, stand / 3)) - art.h / 2;
-        if (f.hop) { f.hop--; f.y -= f.hop > 13 ? 3 : -1; f.x += f.dir * 1.8; } else f.y += Math.max(-1.6, Math.min(1.8, floor - f.y));
-        f.x = Math.min(W - side, Math.max(side, f.x)); f.y = Math.max(top, f.y); f.beat += Math.abs(tx) * 1.1 + (f.hop ? 1 : fan ? .18 : .08);
+        if (!f.on && !f.hop && !fan && !food && !scare && Math.random() < .002) f.hop = { x: f.x + f.dir * (60 + Math.random() * 60), y: f.y - 24 - Math.random() * 30, until: t + 60 };
+        const at = x => { const up = f.on && rocks.includes(f.on) ? ground(x, f.on) : null; return (up ?? foot(x, stand / 3)) - art.h / 2; };
+        if (f.hop && (food || scare || t > f.hop.until || paddle(f, art, f.hop.x, Math.max(top, f.hop.y), 2.6))) f.hop = null;
+        else if (!f.hop) {
+          const gap = at(f.x) - f.y; if (Math.abs(gap) > 7) f.land ??= f.x + f.dir * Math.max(24, Math.abs(gap) * 1.2); else if (Math.abs(gap) < 3) f.land = null;
+          if (f.land != null) { const x = f.on ? f.x : aim !== null && Math.abs(aim - f.x) > Math.abs(gap) * 1.2 ? aim : f.land; if (!f.on && Math.abs(f.land - f.x) < 10) f.land += f.dir * 30; f.land = Math.max(side, Math.min(W - side, f.land)); paddle(f, art, x, at(f.on ? f.x : x), scare ? 3 : fan ? 1.6 : 2.2); }
+          else { // on its feet: it lies along the slope it walks on, and swims off an edge instead of sliding down it
+            if (f.on && tx && Math.abs(at(f.x + Math.sign(tx) * 3) - f.y) > 6) { if (f.wait > 0) { tx = 0; f.nudge = -f.nudge; } else f.on = null; }
+            if (tx) f.dir = Math.sign(tx); f.x += tx * slow * Math.max(0, f.side * f.dir); const r = Math.max(4, art.w * .22), rise = at(f.x + r * f.dir) - at(f.x - r * f.dir), want = Math.abs(rise) > r * 3 ? 0 : Math.max(-.6, Math.min(.6, Math.atan2(rise, r * 2)));
+            f.tilt = (f.tilt ?? 0) + (want - (f.tilt ?? 0)) * .2; f.y += Math.max(-.35, Math.min(.35, (at(f.x) - f.y) * .4)); f.pace = Math.abs(tx); f.beat += Math.abs(tx) * 1.1 + (fan ? .18 : .08);
+          }
+        }
+        f.x = Math.min(W - side, Math.max(side, f.x)); f.y = Math.max(top, f.y);
         continue;
       }
       // Someone holding a finger to the glass: the ones that know you come closer, shy ones watch from a distance.
