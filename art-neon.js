@@ -182,7 +182,10 @@ export function neonTable(p, name, bright) { // bright: the colors of air bubble
   for (let s = 0; s < STEPS; s++) { const L = s / (STEPS - 1) * 1.2; for (let k = 0; k < ROWS; k++) {
     const q = p[k], v = [q & 255, q >> 8 & 255, q >> 16 & 255], m = v[0] * .3 + v[1] * .59 + v[2] * .11, row = k >> 8; let c;
     if (row >= 27) { // Under this lamp white turns to mint and blue sinks into the water, while red and orange stay, deeper and hotter, as on film (owner).
-      const a = .2 + .9 * L, hot = clamp((v[0] - v[2] - 14) / 70, 0, 1) * clamp((v[0] - v[1] + 22) / 50, 0, 1), deep = (m / 255) ** .45, cold = v.map((e, n) => (m + (e - m) * .8) * [.56, 1, .93][n]), yellow = clamp(1 - (v[0] - v[1]) / 70, 0, 1), warm = [v[0] * 1.2 + 14, m + (v[1] - m) * 1.5 - 30 + yellow * 34, m * .34 + (v[2] - m) * .9], own = (.5 + .72 * L) * (m / 255) ** .28; // bright colors keep their strength far from the lamp too, so they stand out (owner)
+      // Bright colors stand out, but a part of the teal stays in them, and yellow and tan get less: or a patch on a striped fish looks glued on (owner).
+      const a = .2 + .9 * L, deep = (m / 255) ** .45, full = (max(...v) - min(...v)) / max(1, ...v), yellow = clamp(1 - (v[0] - v[1]) / 70, 0, 1);
+      const hot = clamp((v[0] - v[2] - 14) / 80, 0, 1) * clamp((v[0] - v[1] + 22) / 60, 0, 1) * clamp((full - .16) / .34, 0, 1) * (.8 - yellow * .25);
+      const cold = v.map((e, n) => (m + (e - m) * .8) * [.56, 1, .93][n]), warm = [v[0] * 1.13 + 6, m + (v[1] - m) * 1.5 - 28 + yellow * 26, m * .42 + (v[2] - m) * .9], own = (.36 + .8 * L) * (m / 255) ** .34;
       c = cold.map((e, n) => lerp(e * a * deep, max(0, warm[n]) * own, hot) + [1, 8, 9][n] * (1 - hot)); }
     else if (row >= 18 || row < 9) { const a = bright.includes(k & 255) ? max(.62, .16 + 1.05 * L) : .16 + 1.05 * L, e = (m / 255) ** .55; c = v.map((u, n) => (m + (u - m) * 1.15) * [.5, .88, .76][n] * a * e + [1, 5, 6][n]); }
     else { const a = .13 + 1.2 * L, e = (m / 255) ** .5; c = v.map((u, n) => (m + (u - m) * .55) * [.36, .84, .82][n] * a * e + [1, 4, 5][n]); }
