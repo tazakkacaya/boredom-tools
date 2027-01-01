@@ -376,13 +376,13 @@ export function rockShape(kind, { shape = 0, size = 2, moss = 0, color = false }
 
 /* ---------- the far background ---------- */
 // Soft shapes behind everything else: high at the sides, open in the middle, and almost the color of the water.
-export const BACKDROPS = { none: 'Open water', haze: 'Distant plants', cliff: 'Stone wall', roots: 'Root forest', bamboo: 'Bamboo grove', valley: 'Mountain valley', film: 'Dark film' };
+export const BACKDROPS = { none: 'Open water', haze: 'Distant plants', cliff: 'Stone wall', roots: 'Root forest', bamboo: 'Bamboo grove', valley: 'Mountain valley', film: 'Dark film', street: 'Neon street', shop: 'Fish shop' };
 const RAMP = { plants: ['haze', 'mist', 'dusk'], valley: ['w5', 'mist', 'w5-'], cliff: ['w4w5', 'w5', 'w5-'], film: ['w4w5', 'w5', 'w5-'] };
 // The result covers w x h pixels. 0 leaves the water visible; the other values match finish().
 export function backdropShape(kind, w, h, color = false) {
   w = max(1, round(w)); h = max(1, round(h));
   return once(`backdrop/${kind}/${w}/${h}/${color}`, () => {
-    const d = new Uint8Array(w * h); if (kind === 'none' || !(kind in BACKDROPS)) return { w, h, d };
+    const d = new Uint8Array(w * h); if (kind === 'none' || kind === 'street' || kind === 'shop' || !(kind in BACKDROPS)) return { w, h, d };
     // Everything is first drawn as depth, from 0 for water to 1 for the nearest layer, and turned into dots at the end.
     const f = new Float32Array(w * h), R = n => mix(n * 101 + kind.length * 977 + 5), set = (x, y, v) => { x = round(x); y = round(y); if (x >= 0 && x < w && y >= 0 && y < h) f[y * w + x] = v; };
     // How high a layer may reach at x: the valley is off center and the two sides differ.

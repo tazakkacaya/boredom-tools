@@ -25,8 +25,8 @@ export const DECOR = list({
 });
 // Tall or wide things for the back of the tank.
 export const BACK = new Set(['ambulia', 'hygro', 'bacopa', 'hornwort', 'rotala', 'giantval', 'mosswall', 'bamboo', 'bolbitis', 'ludwigia', 'crinum', 'jungle', 'ridge', 'stump', 'poles', 'petrified', 'span', 'cliff', 'roots', 'bonsai', 'tangle', 'fall', 'hollow']);
-const SCENE_AT = { none: 1, haze: 1, cliff: 5, roots: 8, bamboo: 13, valley: 16, film: 19 };
-export const SCENES = Object.fromEntries(Object.entries(BACKDROPS).map(([k, name]) => [k, { name, price: 0, level: SCENE_AT[k] ?? 1 }]));
+const SCENE_AT = { none: 1, haze: 1, cliff: 5, roots: 8, bamboo: 13, valley: 16, film: 19, street: 17, shop: 17 };
+export const SCENES = Object.fromEntries(Object.entries(BACKDROPS).map(([k, name]) => [k, { name, price: 0, level: SCENE_AT[k] ?? 1, ...['street', 'shop'].includes(k) && { theme: 'neon' } }]));
 // Themes, floors and lights are paid for once and are then free in every tank. A theme brings its own floor and light, and sets all of them in one tap.
 const STREAM = ['zebra', 'giant', 'yoyo', 'bristle', 'l46', 'amano', 'bamboo', 'neongoby', 'nerite'], DARK = ['paro', 'pencil', 'clownkilli', 'ghost', 'neon', 'cardinal', 'ember', 'rummy', 'chili', 'angel', 'discus'], DIGS = ['ram', 'krib', 'convict'];
 const family = (...all) => k => all.includes(FISH[k].family);
@@ -34,6 +34,8 @@ export const THEMES = {
   planted: { name: 'Planted', price: 0, level: 1, floor: 'pale', light: 'sun', scene: 'haze', about: 'Clear blue-green water', home: k => family('guppy', 'molly', 'gourami', 'rasbora', 'killi', 'snail')(k) && !DARK.includes(k), decor: [] },
   stream: { name: 'Hill stream', price: 150, level: 7, floor: 'pebbles', light: 'sun', scene: 'cliff', about: 'Very clear, with a current', home: k => STREAM.includes(k), decor: ['boulder', 'flat', 'mosslog', 'fall'] },
   black: { name: 'Blackwater', price: 500, level: 12, floor: 'litter', light: 'amber', scene: 'roots', about: 'Tea-colored and shady', home: k => DARK.includes(k) || FISH[k].family === 'cory', decor: ['almond', 'pods', 'tangle', 'hollow'] },
+  // Only a look: no animal comes from a shop window, so nobody earns more here.
+  neon: { name: 'Neon Night', price: 800, level: 17, floor: 'dark', light: 'tube', scene: 'street', about: 'One cold tube in a dark room', home: () => false, decor: [] },
 };
 const soft = k => family('cory', 'loach')(k) || DIGS.includes(k) || k === 'assassin' || k === 'bumble';
 export const FLOORS = {
@@ -44,6 +46,7 @@ export const FLOORS = {
 export const LIGHTS = {
   sun: { name: 'Daylight', price: 0, level: 1, about: 'Neutral white' }, warm: { name: 'Warm', price: 30, level: 5, about: 'Reds and yellows glow' }, grow: { name: 'Plant light', price: 150, level: 11, about: 'Plants and algae grow faster' },
   amber: { name: 'Dim amber', theme: 'black', level: 12, about: 'Shy animals come out, glass stays clean longer' }, moon: { name: 'Moonlight', price: 400, level: 16, about: 'A dim blue night instead of a dark one' },
+  tube: { name: 'Cold tube', theme: 'neon', level: 17, about: 'Blue-green, like a shop at night' },
 };
 // The shape of the ground. rise: how high the back of the floor stands at u, from 0 left to 1 right, as a share of the water height. step: the part that ends in a stone wall.
 const ease = v => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
@@ -93,7 +96,7 @@ export const POINTS = { goal: 10, kind: 5, color: 10, life: 10, stage: 5 }, LEVE
 // Everything that opens at one level, by name.
 export const opensAt = n => [
   ...Object.values(FISH).filter(f => f.level === n).map(f => f.name), ...[...Object.values(PLANTS), ...Object.values(DECOR)].filter(s => s.level === n).map(s => s.name),
-  ...Object.values(THEMES).filter(s => s.level === n && n > 1).map(s => `${s.name} theme`), ...Object.values(FLOORS).filter(s => s.level === n && n > 1 && !s.theme).map(s => `${s.name} floor`), ...Object.values(GROUNDS).filter(s => s.level === n && n > 1).map(s => `${s.name.toLowerCase()} ground`), ...Object.values(LIGHTS).filter(s => s.level === n && n > 1 && !s.theme).map(s => s.name === 'Warm' ? 'Warm light' : s.name), ...Object.values(SCENES).filter(s => s.level === n).map(s => `${s.name} backdrop`),
+  ...Object.values(THEMES).filter(s => s.level === n && n > 1).map(s => `${s.name} theme`), ...Object.values(FLOORS).filter(s => s.level === n && n > 1 && !s.theme).map(s => `${s.name} floor`), ...Object.values(GROUNDS).filter(s => s.level === n && n > 1).map(s => `${s.name.toLowerCase()} ground`), ...Object.values(LIGHTS).filter(s => s.level === n && n > 1 && !s.theme).map(s => s.name === 'Warm' ? 'Warm light' : s.name), ...Object.values(SCENES).filter(s => s.level === n && !s.theme).map(s => `${s.name} backdrop`),
   ...SIZES.filter(s => s.level === n && n > 1).map(s => `${s.litres} litre tanks`), ...TANKS.includes(n) && n > 1 ? [`tank ${TANKS.indexOf(n) + 1}`] : [],
 ];
 // Adds points and returns the new level, or 0 if it stayed the same.
@@ -148,6 +151,8 @@ const SHOW = [
   // Version 14: a dark swamp and a sunny tank for the new ones.
   { size: 3, theme: 'black', ground: 'valley', young: { pencil: 2 }, fish: { paro: 4, pencil: 9, clownkilli: 6, ghost: 1, ramshorn: 4, assassin: 3 }, items: [['hollow', .62, 4, 4, 1], ['almond', .2, 10, 3, 1], ['almond', .34, 12, 2, 2], ['log', .86, 9, 3, 2], ['tangle', .1, 4, 2, 1], ['lace', .3, 3, 4, 1], ['anucoffee', .28, 9, 3, 2], ['anubarteri', .8, 3, 3, 1], ['crypt', .5, 11, 3, 3], ['fern', .72, 10, 2, 2], ['frogbit', .25, 5, 3, 1], ['salvinia', .55, 5, 3, 2], ['frogbit', .84, 5, 2, 4], ['banana', .94, 10, 2, 3], ['cabomba', .03, 2, 3, 1]] },
   { size: 2, theme: 'planted', ground: 'mound', floor: 'pale', scene: 'haze', young: { killi: 1, ramshorn: 2 }, fish: { killi: 5, bumble: 6, neongoby: 4, nerite: 4, ramshorn: 5, assassin: 3, galaxy: 6 }, items: [['boulder', .3, 5, 3, 1], ['flat', .46, 9, 2, 2], ['coco', .7, 9, 2, 1], ['pebble', .84, 12, 3, 2], ['stone', .12, 10, 2, 3], ['penny', .06, 3, 3, 1], ['moneywort', .56, 3, 3, 2], ['lace', .78, 3, 3, 4], ['banana', .4, 12, 2, 1], ['anugold', .22, 11, 3, 1], ['anupetite', .32, 13, 3, 2], ['anupinto', .6, 12, 2, 4], ['anubias', .9, 9, 2, 1], ['moss', .5, 13, 2, 1], ['mosswall', .95, 1, 2, 2], ['salvinia', .7, 5, 2, 1]] },
+  // Neon Night: a bare tank with a bit of everything, since any fish looks good in it.
+  { size: 3, theme: 'neon', fish: { angel: 3, cardinal: 10, fantail: 2, discus: 2, pearl: 3, blackmolly: 3, koi: 3, rummy: 6, sterbai: 4, cherry: 4, bristle: 1 }, items: [['giantval', .05, 1, 3, 1], ['hornwort', .13, 2, 2, 2], ['fern', .22, 9, 2, 1], ['wood', .36, 6, 3, 2], ['anubias', .31, 9, 2, 3], ['stone', .6, 7, 2, 1], ['crypt', .67, 10, 2, 2], ['ambulia', .94, 1, 2, 3], ['anubias', .88, 9, 2, 1], ['pebble', .76, 12, 2, 2]] },
 ];
 function showroom(at, first) {
   const { size, theme, ground = 'slope', young = {}, scene = THEMES[theme].scene, floor = THEMES[theme].floor, light = THEMES[theme].light, fish, looks, items } = SHOW[at], out = [], now = Date.now();

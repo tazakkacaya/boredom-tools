@@ -5,6 +5,7 @@ import { ageOf } from './art-young.js';
 import { isBetta, stock, STRAINS } from './fish-facts.js';
 import { fishLong, fishShape, glassOf, isSnail } from './art-fish.js';
 import { WINGS, wingShape } from './art-wings.js';
+import { neonRoom, neonTable } from './art-neon.js';
 import { backdropShape, plantOf, plantShape, rockShape } from './art-plants.js';
 import { foam, guards, nests, ready, WAY_WORDS, wayOf as breedsBy } from './tank-family.js';
 import { bugDue, favorites, FISH, FLOATS, FOODS, GROUNDS, here, lightNow, loves, named, nightTime, old, pace, part, size, spec, tank, TRAITS, visitor, BOTH } from './tank-rules.js';
@@ -19,7 +20,7 @@ const c = Object.fromEntries(Object.entries(COLOR).map(([name, i]) => [name, i +
 const pack = v => new Uint32Array(new Uint8ClampedArray([...v, 255]).buffer)[0];
 // Every lamp has its own color. By moonlight everything stays blue but clear enough to see who is awake.
 const gray = v => (v[0] * .3 + v[1] * .59 + v[2] * .11), rich = (v, k) => v.map(q => Math.min(255, Math.max(0, gray(v) + (q - gray(v)) * k)));
-const TINTS = { sun: v => blend(v, [255, 246, 226], .08), warm: v => { const w = blend(v, [255, 206, 128], .2); return v[0] > v[2] + 20 ? rich(w, 1.35) : w; }, grow: v => blend(rich(v, 1.45), [255, 176, 226], .09), amber: v => blend(v, [196, 128, 64], .3), moon: v => blend(v, [66, 88, 176], .42) };
+const TINTS = { sun: v => blend(v, [255, 246, 226], .08), warm: v => { const w = blend(v, [255, 206, 128], .2); return v[0] > v[2] + 20 ? rich(w, 1.35) : w; }, grow: v => blend(rich(v, 1.45), [255, 176, 226], .09), amber: v => blend(v, [196, 128, 64], .3), moon: v => blend(v, [66, 88, 176], .42), tube: v => blend(v, [150, 236, 226], .16) };
 function palette(light) {
   const p = new Uint32Array(8 + Object.keys(COLOR).length);
   p[1] = pack(INK); p[2] = pack(PAPER);
@@ -31,7 +32,7 @@ function palette(light) {
   }
   return p;
 }
-const PALETTES = Object.fromEntries(['day', 'night', 'sun', 'warm', 'grow', 'amber', 'moon'].map(k => [k, palette(k)]));
+const PALETTES = Object.fromEntries(['day', 'night', 'sun', 'warm', 'grow', 'amber', 'moon', 'tube'].map(k => [k, palette(k)]));
 export const dayColors = PALETTES.day;
 // Shade for the color look: every color again in six darker steps that lean to teal and slate blue, or to brown in tea-colored water, and one step (4) that fades into the water.
 // The numbers 5, 6 and 7 are the half steps, so from light to dark the order is 0 5 1 6 2 7 3.
@@ -160,7 +161,7 @@ export function makeScene(view, hooks) {
   }
   // Each theme has its own water, from the surface down, and each floor its own grains.
   const TEA = { [c.w4w5]: c.t3t4, [c.w5]: c.t4, [c['w5-']]: c.t5, [c.haze]: c.t4, [c.mist]: c.t5, [c.dusk]: c.bark, [c['mist-']]: c.bark, [c.hazemist]: c.t4t5, [c.mistdusk]: c['brown-'] };
-  const BANDS = { planted: ['w1', 'w1w2', 'w2', 'w2w3', 'w3', 'w3w4', 'w4', 'w4w5', 'w5'], stream: ['w1', 'w1', 'w1', 'w1w2', 'w1w2', 'w2', 'w2w3', 'w3', 'w3w4'], black: ['t1', 't1t2', 't2', 't2t3', 't3', 't3t4', 't4', 't4t5', 't5'] };
+  const BANDS = { neon: ['w3', 'w3w4', 'w4', 'w4', 'w4w5', 'w4w5', 'w5', 'w5', 'w5-'], planted: ['w1', 'w1w2', 'w2', 'w2w3', 'w3', 'w3w4', 'w4', 'w4w5', 'w5'], stream: ['w1', 'w1', 'w1', 'w1w2', 'w1w2', 'w2', 'w2w3', 'w3', 'w3w4'], black: ['t1', 't1t2', 't2', 't2t3', 't3', 't3t4', 't4', 't4t5', 't5'] };
   const near2 = (x, y, w, h, n) => { let best = 9, second = 9, id = 0; const a = Math.floor(x / w), b = Math.floor(y / h); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const k = i * 71 + j * 977 + n, d = Math.hypot(x / w - i - .2 - mix(k) * .6, y / h - j - .2 - mix(k + 5) * .6); if (d < best) { second = best; best = d; id = k; } else if (d < second) second = d; } return [best, second, id]; };
   // Ovals thrown on each other, at their own angle. Returns how far from the middle, which one, and where in it.
   const pile = (x, y, w, h, n, rx, ry, turn, skip) => { let best = null, on = -1; const a = Math.floor(x / w), b = Math.floor(y / h); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const k = i * 71 + j * 977 + n, top = mix(k + 3); if (top < on || skip?.(k)) continue; const dx = x - (i + .1 + mix(k) * .8) * w, dy = y - (j + .1 + mix(k + 5) * .8) * h, r = (mix(k + 7) - .5) * 2 * turn, big = .75 + mix(k + 11) * .5, u = (dx * Math.cos(r) + dy * Math.sin(r)) / (w * rx * big), v = (dy * Math.cos(r) - dx * Math.sin(r)) / (w * ry * big), d = rx > ry * 3 ? Math.abs(v) / Math.max(.05, (1 - Math.abs(u) ** 1.8)) * .5 + (Math.abs(u) > 1 ? 9 : .5 * Math.abs(v) / Math.max(.05, (1 - Math.abs(u) ** 1.8))) : Math.hypot(u, v); // long ones are pointed, like leaves
@@ -178,10 +179,11 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   };
   // The wall of a terrace: flat stones with dark gaps.
   const brick = (x, y) => { const [d, e, k] = near2(x, y, 19, 10, 21); return e - d < .09 ? ['edge', 1] : [d > .42 ? 'shade-' : mix(k) > .6 ? 'stone' : mix(k) > .3 ? 'shade' : 'grey', .2 + mix(k) * .3]; };
+  const roomOf = (light, scene) => neonRoom({ W, H, TOP, rim: land().rim, scene, night: light === 'night' || light === 'moon', moon: light === 'moon', far: scene === 'none' ? null : backdropShape(scene, W, SAND + 8 - TOP, true) });
   function water(light, color, scene, look) {
     const { theme, floor, ground: lie } = look, key = `${W}/${H}/${light}/${color}/${scene}/${theme}/${floor}/${lie}`;
     if (waters.has(key)) return waters.get(key);
-    const s = new Uint8Array(W * H), veiled = new Uint8Array(W * H), { rise, step, rim: rims } = land(), night = light === 'night' || light === 'moon', lamp = light !== 'day' && !night, bands = BANDS[theme].map(n => c[n]), far = scene === 'none' ? null : backdropShape(scene, W, SAND + 8 - TOP, color), tea = theme === 'black';
+    const s = new Uint8Array(W * H), veiled = new Uint8Array(W * H), { rise, step, rim: rims } = land(), night = light === 'night' || light === 'moon', lamp = light !== 'day' && !night, bands = BANDS[theme].map(n => c[n]), far = scene === 'none' ? null : backdropShape(scene, W, SAND + 8 - TOP, color), tea = theme === 'black', room = theme === 'neon' && !color ? roomOf(light, scene) : null;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const deep = Math.max(0, (y - TOP) / (SAND - TOP)), slant = (x + y * .45) % 177, ray = slant > 45 && slant < 72 || slant > 105 && slant < 117, soft = Math.min(1, Math.max(0, slant < 90 ? 14.5 - Math.abs(slant - 58.5) : 7 - Math.abs(slant - 111)) / 2.5); // the middle of a beam is brighter than its rim
       // The lamp lights a cone; outside it the water stays dim.
@@ -199,6 +201,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
           if (y > rim) dark = Math.min(1, ground[1] + (ground[1] > .9 ? 0 : (night ? .3 : 0) + (y > H - 10 ? .16 : 0) + dim * .4));
           else if (y === rim) dark = night ? 0 : 1;
           else dark = night ? .84 + deep * .2 - (ray ? .09 * (1 - deep) : 0) : .01 + deep * .2 + (tea ? .12 : 0) + dim * .6 - (ray && !lamp ? .09 * (1 - deep * .6) : 0);
+          if (room && y < rim) dark = night ? .97 - room.gray[y * W + x] / 255 * .8 : .42 - room.gray[y * W + x] / 255 * .5;
           v = b ? night ? 3 - b : b : tone(x, y, dark);
         }
       }
@@ -1203,11 +1206,13 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     for (let x = 0; x < W; x++) { const y = surface + Math.round(Math.sin(x / 16 + t / 7) * 1.1 + Math.sin(x / 40 - t / 13) * 1.4); dot(x, y, line); dot(x, y + 1, color ? back : night ? 2 : x % 5 < 2 ? 1 : 2); }
     // Faint streaks show which way the water runs.
     if (look.theme === 'stream') for (let k = 0; k < W / 34; k++) { const long = 9 + mix(k * 7) * 16, y = TOP + 14 + mix(k * 13) * (SAND - TOP - 30), x = W + 30 - (t * (2.2 + mix(k * 3) * 1.6) + mix(k * 17) * (W + 60)) % (W + 60); for (let q = 0; q < long; q++) if (color || q % 3) dot(Math.round(x + q), Math.round(y + Math.sin((x + q) / 23) * 1.5), color ? c.white : ink); }
-    if (!night && light !== 'day') {
+    // A thin column of air from a stone behind the plants.
+    if (look.theme === 'neon') { sign = 8; for (let k = 0; k < 44; k++) { const up = (t * (.011 + mix(k * 5) * .007) + mix(k * 11)) % 1, y = Math.round(SAND - 6 - up * (SAND - TOP - 12)), x = Math.round(W * .8 + Math.sin(up * 9 + k) * (1 + up * 5) + (mix(k * 3) - .5) * (2 + up * 9)); dot(x, y, line); if (up > .5 && k % 3 === 0) dot(x + 1, y, line); } sign = 0; }
+    if (!night && light !== 'day' && !(color && look.theme === 'neon')) {
       const half = Math.round(W * .2), mid = W >> 1;
       for (let x = mid - half; x <= mid + half; x++) for (let y = 5; y < 17; y++) {
         const rim = x === mid - half || x === mid + half || y === 5 || y === 16;
-        dot(x, y, color ? y > 12 ? c[{ sun: 'white', warm: 'yellow', grow: 'pink', amber: 'gold' }[light]] : rim ? c.edge : c.lilac : y > 12 ? 2 : rim ? 2 : 1);
+        dot(x, y, color ? y > 12 ? c[{ sun: 'white', warm: 'yellow', grow: 'pink', amber: 'gold', tube: 'aqua' }[light]] : rim ? c.edge : c.lilac : y > 12 ? 2 : rim ? 2 : 1);
       }
     }
     const put = i => {
@@ -1321,7 +1326,7 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
   // 128 without 64 marks such a dot, and behind holds what was there before. Whatever is drawn over it later clears the mark.
   const behind = new Map();
   // A shell of glass (glassOf in art-fish.js) mixes with what lies behind it. through: the dot, what was there before, and how solid it is.
-  const through = new Map(), lit = (p, k, s, v) => (v & 192) === 192 ? p[s] : p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + s];
+  const through = new Map(), neon = { on: false }, lit = (p, k, s, v) => (v & 192) === 192 ? p[s] : neon.on && neon.back[k] && s === bare[0][k] && v === bare[1][k] ? neon.back[k] : (neon.on ? neon.table : p)[(neon.on ? neon.level[k] * 9216 : 0) + ((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + s];
   function clear_(out, p) {
     for (const [k, [own, s, v, solid]] of through) { if (sheet[k] !== own || !(veil[k] & 64)) continue; const a = out[k], b = lit(p, k, s, v), m = n => Math.round((b >> n & 255) + ((a >> n & 255) - (b >> n & 255)) * solid); out[k] = (255 << 24 | m(16) << 16 | m(8) << 8 | m(0)) >>> 0; }
   }
@@ -1329,12 +1334,12 @@ litter: (x, y, low) => { const b = pile(x, y, 27, 9, 77, .6, .15, .75, k => mix(
     if (!behind.size) return; const far_ = k => (veil[k] & 192) === 128, done = []; const wide = 1; // only a touch of blur: the pattern must stay readable (owner)
     for (const [k, was] of behind) {
       if (!far_(k)) continue; let r_ = 0, g_ = 0, b = 0, n = 0, all = 0; for (let y = -wide; y <= wide; y++) for (let x = -wide; x <= wide; x++) { const q = k + y * W + x; if (q < 0 || q >= out.length) continue; all++; if (!far_(q)) continue; const v = out[q]; r_ += v & 255; g_ += v >> 8 & 255; b += v >> 16 & 255; n++; }
-      const old = was >> 8, water_ = p[((old & 32 ? 8 : old & 7) + (old & 8 ? 18 : 9)) * 256 + (was & 255)], part_ = n / all, mist = .2 + (1 - part_) * .3, own = out[k], to = [water_ & 255, water_ >> 8 & 255, water_ >> 16 & 255];
+      const old = was >> 8, water_ = lit(p, k, was & 255, old), part_ = n / all, mist = .2 + (1 - part_) * .3, own = out[k], to = [water_ & 255, water_ >> 8 & 255, water_ >> 16 & 255];
       done.push(k, ...[r_, g_, b].map((v, i) => { const q = v / n * .45 + (own >> i * 8 & 255) * .55; return Math.round(q + (to[i] - q) * mist); }));
     }
     for (let i = 0; i < done.length; i += 4) out[done[i]] = (255 << 24 | Math.min(255, done[i + 3]) << 16 | Math.min(255, done[i + 2]) << 8 | Math.min(255, done[i + 1])) >>> 0;
   }
-  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); for (let k = 0; k < n; k++) { let v = veil[k]; if ((v & 192) === 192) { out[k] = p[sheet[k]]; continue; }  out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } clear_(out, p); hazy(out, p); glow(out); if (gloom) { const less = DIM[tank.looks[tank.at].theme === 'black' ? 1 : 0]; for (let k = W * TOP; k < n; k++) { let q = gloom[k]; if (!q || (veil[k] & 192) === 192) continue; if (veil[k] & 64) q = Math.min(100, q * 1.2 | 0); // fish swim through the shade and get as dark as all the rest, their shine too (owner)
+  function develop(light, out) { gloom = tank.color ? shading(light) : null; const n = W * H; if (tank.color) { const p = shades(light, tank.looks[tank.at].theme === 'black'); neon.on = tank.looks[tank.at].theme === 'neon'; if (neon.on) { const r = roomOf(light, tank.scenes[tank.at]); Object.assign(neon, { back: r.alt && !still && t % 420 < 26 && mix(Math.floor(t / 3)) < .45 ? r.alt : r.back, level: r.level, table: neonTable(p, light, [c.white, c.w1]) }); const { back, level, table } = neon, [b0, b1] = bare, roof = W * TOP; for (let k = 0; k < n; k++) { const s = sheet[k], v = veil[k]; out[k] = s === b0[k] && v === b1[k] && back[k] ? back[k] : (v & 192) === 192 ? p[s] : table[level[k] * 9216 + ((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < roof ? 0 : v & 8 ? 18 : 9)) * 256 + s]; } } else for (let k = 0; k < n; k++) { let v = veil[k]; if ((v & 192) === 192) { out[k] = p[sheet[k]]; continue; }  out[k] = p[((v & 32 ? 8 : v & 7) + (v & 64 ? 27 : k < W * TOP ? 0 : v & 8 ? 18 : 9)) * 256 + sheet[k]]; } clear_(out, p); hazy(out, p); glow(out); if (gloom) { const less = DIM[tank.looks[tank.at].theme === 'black' ? 1 : 0]; for (let k = W * TOP; k < n; k++) { let q = gloom[k]; if (!q || (veil[k] & 192) === 192) continue; if (veil[k] & 64) q = Math.min(100, q * 1.2 | 0); // fish swim through the shade and get as dark as all the rest, their shine too (owner)
       const [a, b, d] = less[q], v = out[k]; out[k] = (255 << 24 | ((v >> 16 & 255) * d >> 8) << 16 | ((v >> 8 & 255) * b >> 8) << 8 | (v & 255) * a >> 8) >>> 0; } } } else { const p = PALETTES[light]; for (let k = 0; k < n; k++) out[k] = p[sheet[k]]; } }
   /* ----- the camera ----- */
   // It moves in on one animal, or on its school, and follows. lens: the part of the picture that is on the screen, from 0 to 1.

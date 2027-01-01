@@ -443,7 +443,7 @@ export function setupAquarium() {
   // A theme, floor, ground, light or backdrop: one tap uses it.
   function lookTile(group, k) {
     const s = kindsOf(group)[k];
-    const on = group === 'scene' ? T().scenes[T().at] === k : R.lookOf()[group] === k, mine = group === 'scene' || R.owns(group, k), b = button(() => { dress(group, k); refocus(`[data-kind=${k}]`); }, '', lookPicture(group, k), make('span', s.name), small(on ? 'In this tank' : mine ? s.about ?? '' : s.theme ? `Comes with ${R.THEMES[s.theme].name}` : cost(s.price)));
+    const on = group === 'scene' ? T().scenes[T().at] === k : R.lookOf()[group] === k, mine = group === 'scene' ? !s.theme || R.owns('theme', s.theme) : R.owns(group, k), b = button(() => { dress(group, k); refocus(`[data-kind=${k}]`); }, '', lookPicture(group, k), make('span', s.name), small(on ? 'In this tank' : mine ? s.about ?? (s.theme ? `For ${R.THEMES[s.theme].name}` : '') : s.theme ? `Comes with ${R.THEMES[s.theme].name}` : cost(s.price)));
     b.dataset.kind = k; b.setAttribute('aria-pressed', on); return b;
   }
   function shopTray() {
@@ -461,14 +461,17 @@ export function setupAquarium() {
   // Themes, floors and lights are paid once. A theme sets the water, floor, light and backdrop together.
   function dress(group, k) {
     const t = T(), look = R.lookOf(), s = kindsOf(group)[k];
-    if (group === 'scene') t.scenes[t.at] = k;
+    if (group === 'scene') {
+      if (s.theme && look.theme !== s.theme) return tell(`${s.name} goes with the ${R.THEMES[s.theme].name} theme.`);
+      t.scenes[t.at] = k;
+    }
     else {
       if (!R.owns(group, k)) {
         if (s.theme) return tell(`${s.name} comes with the ${R.THEMES[s.theme].name.toLowerCase()} theme.`);
         const short = Math.ceil(s.price - t.bubbles); if (short > 0) return tell(`${s.name} costs ${s.price}. You need ${plural(short, 'more bubble', 'more bubbles')}.`);
         t.bubbles -= s.price; t.owned.push(`${group}/${k}`);
       }
-      if (group === 'theme') { Object.assign(look, { theme: k, floor: s.floor, light: s.light }); if (unlocked(R.SCENES[s.scene])) t.scenes[t.at] = s.scene; } else look[group] = k;
+      if (group === 'theme') { Object.assign(look, { theme: k, floor: s.floor, light: s.light }); if (unlocked(R.SCENES[s.scene])) t.scenes[t.at] = s.scene; else if (R.SCENES[t.scenes[t.at]].theme) t.scenes[t.at] = 'none'; } else look[group] = k;
       if (group === 'light') R.switchLamp(true); // what you choose is what you see
       const fits = [...new Set(here().filter(i => i.group === 'fish' && (group === 'theme' ? R.atHome(i) : group === 'floor' && R.likesFloor(i))).map(i => FAMILIES[FISH[i.kind].family]))].slice(0, 3).map(plain);
       tell(group === 'light' ? `${s.name}. ${s.about}. The lamp is on, and its button switches it off.` : `${s.name}. ${s.about}.${fits.length ? ` Your ${listed(fits)} feel at home and make 10% more bubbles.` : ''}`);
@@ -483,7 +486,7 @@ export function setupAquarium() {
     if (!looked.has(key)) {
       const el = make('canvas'), kept = [t.eggs, t.items, t.scenes[at], t.looks[at], t.sizes[at], t.hour, t.lamp], th = R.THEMES[k];
       t.eggs = []; t.items = []; t.sizes[at] = 0; t.lamp = null; t.hour = group === 'light' ? 20 : 12;
-      if (group === 'scene') t.scenes[at] = k; else if (group === 'theme') { t.looks[at] = { ...t.looks[at], theme: k, floor: th.floor, light: 'sun' }; t.scenes[at] = th.scene; } else t.looks[at] = { ...t.looks[at], [group]: k };
+      if (group === 'scene') { t.scenes[at] = k; if (R.SCENES[k].theme) t.looks[at] = { ...t.looks[at], theme: R.SCENES[k].theme, floor: 'dark' }; } else if (group === 'theme') { t.looks[at] = { ...t.looks[at], theme: k, floor: th.floor, light: 'sun' }; t.scenes[at] = th.scene; } else t.looks[at] = { ...t.looks[at], [group]: k };
       try { scene.mini(at, el); } finally { [t.eggs, t.items, t.scenes[at], t.looks[at], t.sizes[at], t.hour, t.lamp] = kept; }
       if (looked.size > 60) looked.clear();
       looked.set(key, el);
@@ -943,7 +946,7 @@ export function setupAquarium() {
     const { away, earned, gift, happened, gone: dead } = R.advance(true);
     gain('visit'); R.save(); looked.clear();
     if (dead.length) return farewell(dead);
-    if (isNew && TEST) tell('Playtest: nine tanks to look at, and everything is free. Press Tanks to see them all.');
+    if (isNew && TEST) tell('Playtest: ten tanks to look at, and everything is free. Press Tanks to see them all.');
     else if (isNew) tell('Welcome to your tank. Fish make bubbles, and bubbles buy more. Press Feed, take the flakes and tap the water.');
     else {
       const news = [], v = R.visitor(), w = R.mood();
