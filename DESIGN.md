@@ -159,6 +159,7 @@ Every tool has the same order: title, file or input, options, then a footer with
 - The bamboo and vampire shrimp have their own drawing (`fanShrimp`), after photographs named in the code.
 - Snails crawl (`slither` in `tank-scene.js`): over the floor, up the glass and under the surface, always with the foot on something. Assassin snails follow other snails and give up; they eat ramshorn eggs but never kill a snail.
 - Fish swim nose first (owner). They turn around for anything more than half a body behind them, and back up only for the last bit, slowly. Only the black ghost swims backward, and shrimp shoot backward when they flick their tail.
+- Shrimp off the ground also go where their nose points (owner): `paddle` in `tank-scene.js` turns the body first and moves along it. They swim up to the top of a stone and glide down from it. On their feet they lie along the slope.
 - Gobies sit and hop (`perch`). The black ghost knifefish hides by day and swims forward and backward at night (`ghost`).
 - Nerites, blue neon gobies and the black ghost do not breed, and `WHY_NOT` in `tank-family.js` tells the player why. Killifish eggs take longer than others.
 - Every anubias is a kind of its own, but `plantOf(kind)` makes them all count as `anubias` for eggs, homes and favorites.
