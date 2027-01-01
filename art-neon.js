@@ -28,7 +28,7 @@ const RED = [1.5, .1, .08], AMBER = [1.35, .62, .14], TEAL = [.08, .95, .82], RO
 
 // A narrow street after rain. Buildings run away to one point, signs hang over the road, and the wet ground mirrors them.
 function street(w, h, night) {
-  const g = canvas(w, h), vx = w * .46, vy = h * .62, R = n => mix(n * 131 + 77);
+  const z = h / 205, g = canvas(w, h), vx = w * .46, vy = h * .62, R = n => mix(n * 131 + 77);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const side = x < vx ? -1 : 1, s = abs(x - vx) / (w * .5) + .02, up = (vy - y) / h, high = .1 + s * (side < 0 ? 1.25 : 1.05) * (.86 + .3 * R(floor(1.6 / s) * 2 + side)), fog = exp(-(((x - vx) / (w * .16)) ** 2) - ((y - vy) / (h * .3)) ** 2);
     let c = [.012 + fog * .07, .035 + fog * .15, .045 + fog * .15];
@@ -49,51 +49,67 @@ function street(w, h, night) {
     if (n === 10) spots.push([x, y, rw, rh]);
   });
   // Lamps along the road, and a car far away.
-  for (let n = 0; n < 9; n++) { const d = .05 + n * .03 + R(n + 400) * .02; for (const s of [-1, 1]) if (R(n * 2 + s + 500) < .7) g.oval(vx + s * d * w * .5, vy - h * (.02 + d * .32), 1.2 + d * 5, 1.2 + d * 5, R(n + 90) < .6 ? GOLD : MILK, 1.3); }
-  g.oval(vx - w * .012, vy + 2, 2.6, 2.2, [1.5, 1.35, 1], 1.5); g.oval(vx + w * .012, vy + 2, 2.6, 2.2, [1.5, 1.35, 1], 1.5); g.oval(vx + w * .06, vy + 2, 1.8, 1.5, RED, 1.2); g.oval(vx + w * .078, vy + 2, 1.8, 1.5, RED, 1.2);
+  for (let n = 0; n < 9; n++) { const d = .05 + n * .03 + R(n + 400) * .02; for (const s of [-1, 1]) if (R(n * 2 + s + 500) < .7) g.oval(vx + s * d * w * .5, vy - h * (.02 + d * .32), 1 + d * 3, 1 + d * 3, R(n + 90) < .6 ? GOLD : MILK, 1.3); }
+  g.oval(vx - w * .012, vy + 1, 1.5, 1.3, [1.5, 1.35, 1], 1.5); g.oval(vx + w * .012, vy + 1, 1.5, 1.3, [1.5, 1.35, 1], 1.5); g.oval(vx + w * .06, vy + 1, 1.1, 1.1, RED, 1.2); g.oval(vx + w * .078, vy + 1, 1.1, 1.1, RED, 1.2);
   // The wet road: what is above, upside down, long and broken.
-  for (let y = ceil(vy) + 1; y < h; y++) for (let x = 0; x < w; x++) { const d = y - vy, from = round(vy - d * 1.25 - cloud(x / 9, y / 2.2, 5) * 7), u = clamp(round(x + (cloud(x / 14, y / 2.5, 9) - .5) * (3 + d * .3)), 0, w - 1), i = (max(0, from) * w + u) * 3, k = .5 * (.45 + .75 * cloud(x / 30, y / 4, 11)); g.set(x, y, [g.f[i] * k + .008, g.f[i + 1] * k + .018, g.f[i + 2] * k + .02]); }
-  const near = blur(g.f, w, h, h * .016), wide = blur(near.slice(), w, h, h * .075), out = canvas(w, h); for (let i = 0; i < near.length; i++) out.f[i] = near[i] * .78 + wide[i] * .75;
+  for (let y = ceil(vy) + 1; y < h; y++) for (let x = 0; x < w; x++) { const d = y - vy, from = round(vy - d * 1.25 - cloud(x / 9 / z, y / 2.2 / z, 5) * 7 * z), u = clamp(round(x + (cloud(x / 14 / z, y / 2.5 / z, 9) - .5) * (3 * z + d * .3)), 0, w - 1), i = (max(0, from) * w + u) * 3, k = .5 * (.45 + .75 * cloud(x / 30 / z, y / 4 / z, 11)); g.set(x, y, [g.f[i] * k + .008, g.f[i + 1] * k + .018, g.f[i + 2] * k + .02]); }
+  const near = g.f, wide = blur(near.slice(), w, h, h * .075), out = canvas(w, h); for (let i = 0; i < near.length; i++) out.f[i] = near[i] * .74 + wide[i] * .8;
   // Lights that are far out of focus turn into round spots.
   for (let n = 0; n < 15; n++) { const x = R(n + 700) * w, y = vy - h * (.02 + R(n + 720) * .34), r = h * (.012 + R(n + 740) * .022), c = [AMBER, GOLD, TEAL, RED, MILK][floor(R(n + 760) * 5)]; out.oval(x, y, r, r, c, .09 + R(n + 780) * .13, .5); }
   return { f: out.f, spots };
 }
 
-// A wall of shop tanks that runs away to the left. Every tank has its own tube, its own water and its own fish, and some are switched off.
+// A fish shop as on Goldfish Street in Hong Kong, seen from the aisle: a metal rack of crowded tanks, each with its own tube and water, and beside it a wall of plastic bags with a fish in each (photos on gohk.gov.hk, discoverhongkong.com and slate.com, January 2027).
 function shop(w, h, night) {
-  const g = canvas(w, h), vx = -w * .04, vy = h * .5, wide = w - vx, R = n => mix(n * 173 + 41), C = 3.1, ROW = .33;
-  const cell = (i, j) => { const k = i * 61 + j * 977, r = R(k), c = r < .5 ? [.03, .5, .5] : r < .74 ? [.03, .34, .58] : r < .92 ? [.07, .5, .32] : [.34, .38, .16]; return { k, c, on: R(k + 1) < (night ? .22 : .86) ? .45 + .65 * R(k + 2) : .07, hang: R(k + 3) }; };
-  const wall = (x, y) => { const s = (x - vx) / wide; return [C / s, (y - vy) / h / s, s]; };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const [a, b, s] = wall(x, y), j = floor(b / ROW + .5), i = floor(a), u = 1 - a % 1, v = b / ROW + .5 - j, far = .5 + .5 * s;
-    if (j < -1 || j > 1) { const top = b < 0, glow = exp(-abs(abs(b) - ROW * 1.5) * 5) * .07, box = top && abs(b) < ROW * 1.5 + .05 + .11 * R(floor(a * 1.7) + 900); g.set(x, y, box ? [.012, .014, .014] : [.008 + glow * .25, .018 + glow, .02 + glow * 1.05]); continue; }
-    const t = cell(i, j); let c;
-    if (v > .88 || u < .035 || u > .965) c = [.035, .02, .016];
-    else if (v < .085 && u > .1 && u < .9 && t.on > .1) c = [1.25, 1.9, 1.8].map(q => q * (.5 + t.on * .6));
-    else if (v < .14) c = [.012, .03, .032].map(q => q + t.on * .05);
-    else { const d = (v - .14) / .74, m = .7 + .6 * cloud(a * 5, b * 16, 21), pale = d < .05 ? .25 : 0; c = t.c.map(q => (q * (.16 + 1.15 * exp(-d * 2.1)) * m + pale * .5) * t.on * (1 - .35 * abs(u - .5) * 2)); if (d > .9) c = c.map((q, n) => q * .6 + [.07, .06, .03][n] * t.on); }
-    g.set(x, y, c.map(q => q * far));
+  const g = canvas(w, h), R = n => mix(n * 173 + 41), P = round(h * .262), TOP_ = round(h * .035), end = round(w * .61), box = (x, y, a, b, c, k = 1) => { for (let v = round(y); v < round(y + b); v++) for (let u = round(x); u < round(x + a); u++) g.set(u, v, c, k); };
+  const swim = (x, y, c, dir, big) => { x = round(x); y = round(y); box(x, y, big ? 4 : 3, big ? 2 : 1, c); if (big) { g.set(x + (dir > 0 ? 3 : 0), y, c.map(q => q * 1.35)); } const t = dir > 0 ? x - 1 : x + (big ? 4 : 3); g.set(t, y, c, .8); if (big) { g.set(t - dir, y - 1, c, .6); g.set(t - dir, y + 1, c, .6); } };
+  const SKIN = [[1.25, .36, .07], [1.25, .36, .07], [1.1, .2, .1], [1, .92, .74], [1.05, .72, .16], [.07, .08, .1]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g.set(x, y, [.01, .02, .022]);
+  // The rack.
+  for (let row = 0; row < 4; row++) {
+    let x = -round(w * .03 + R(row + 5) * w * .07); const y = TOP_ + row * P, tall = P - 4;
+    for (let n = 0; x < end; n++) {
+      const k = row * 61 + n * 7 + 3, wide = min(round(w * (.105 + R(k) * .075)), end - x), r = R(k + 1), c = r < .56 ? [.03, .5, .5] : r < .78 ? [.03, .3, .58] : r < .92 ? [.06, .48, .3] : [.34, .14, .62], on = R(k + 2) < (night ? .25 : .88) ? .55 + .5 * R(k + 3) : .09; if (wide < 9) break;
+      for (let v = 0; v < tall; v++) for (let u = 1; u < wide - 1; u++) { const d = v / tall, side = abs(u / wide - .5) * 2; g.set(x + u, y + v, v < 2 ? [.02, .03, .032] : v === 2 ? c.map(q => (q * .6 + .35) * on) : c.map(q => q * (.2 + 1.05 * exp(-d * 1.9)) * (1 - side ** 3 * .4) * (.86 + .3 * cloud(u / 5 + n * 9, v / 4, 21)) * on)); }
+      if (on > .1) box(x + 2, y, wide - 4, 1, [1.15, 1.75, 1.65].map(q => q * (.45 + on * .6)));
+      const pipe = x + (R(k + 4) < .5 ? 3 : wide - 5); box(pipe, y + 2, 1, tall * .62, [.4, .5, .48], on * .7); // the filter
+      box(x + 1, y + tall - 2, wide - 2, 2, [.16, .13, .08].map(q => q * (on + .1)));
+      const kind = floor(R(k + 6) * 6), many = floor(7 + R(k + 7) * 11), big = R(k + 8) < .6; for (let q = 0; q < many; q++) swim(x + 3 + R(k * 3 + q) * (wide - 11), y + 5 + (1 - R(k * 5 + q) ** 1.5) * (tall - 10), SKIN[R(k * 9 + q) < .8 ? kind : floor(R(k * 11 + q) * 6)].map(p => p * (on * .85 + .03)), R(k * 7 + q) < .5 ? 1 : -1, big);
+      if (R(k + 10) < .36) box(x + wide - 7, y + tall - 5, 4, 3, [1, .82, .22].map(q => q * (.25 + on * .5))); // a price on the glass
+      x += wide;
+    }
+    box(0, y + tall, end, 1, [.13, .19, .19]); box(0, y + tall + 1, end, 3, [.03, .032, .034]);
   }
-  for (let i = floor(C); i < C / .07; i++) for (let j = -1; j <= 1; j++) {
-    const t = cell(i, j), kind = R(t.k + 20), n = floor(3 + R(t.k + 21) * 16), c = kind < .34 ? [1.15, .36, .08] : kind < .52 ? [.95, .9, .74] : kind < .7 ? [.1, .1, .12] : kind < .86 ? [.9, .7, .2] : [.9, .16, .12];
-    for (let q = 0; q < n; q++) { const a = i + .1 + R(t.k * 3 + q) * .8, s = C / a, x = vx + s * wide, y = vy + ((j - .5 + .28 + R(t.k * 5 + q) * .52) * ROW) * s * h, r = h * .0115 * s * (.6 + R(t.k * 7 + q) * .8); if (x > w + 9) continue; for (let v = floor(y - r); v <= y + r; v++) for (let u = floor(x - r * 2); u <= x + r * 2; u++) if (((u - x) / r / 2) ** 2 + ((v - y) / r) ** 2 < 1) g.set(u, v, c.map(p => p * (t.on * .7 + .02)), .85); }
+  for (const x of [end, end + round(w * .035)]) box(x, 0, 2, h, [.1, .14, .14]);
+  // The bags: tied at the top, half full, in rows on a wire grid.
+  const from = end + round(w * .045), step = 10, high = 15;
+  for (let y = 0; y < h; y++) for (let x = from; x < w; x++) { const d = exp(-(((x - w * .86) / (w * .16)) ** 2) - ((y - h * .2) / (h * .5)) ** 2) * (night ? .25 : 1); g.set(x, y, [.01 + d * .015, .025 + d * .05, .028 + d * .055]); if (x % step === 0 || y % high === 0) g.add(x, y, [.02, .035, .035], 1); }
+  for (let row = -1; row * high < h; row++) for (let n = 0; from + n * step < w + 4; n++) {
+    const k = row * 83 + n * 19 + 900; if (R(k) < .07) continue; const x = from + n * step + 1 + round(R(k + 1) * 1.4), y = TOP_ + row * high + round(R(k + 2) * 2), lit = (night ? .3 : .62 + .45 * R(k + 3)) * (.55 + .6 * exp(-(((x - w * .86) / (w * .2)) ** 2))) * (1.05 - y / h * .45), W_ = [1, 3, 5, 5, 7, 7, 7, 7, 7, 7, 5];
+    g.set(x + 3, y - 1, [.5, .6, .56], lit); g.set(x + 2, y - 1, [.3, .4, .38], lit * .7); W_.forEach((a, v) => { for (let u = 0; u < a; u++) { const q = x + 3 - (a >> 1) + u, full = v > 4, rim = u === 0 || u === a - 1; g.set(q, y + v, (v === 5 ? [.34, .68, .66] : full ? rim ? [.14, .46, .46] : [.1, .62 - v * .03, .62 - v * .028] : rim ? [.3, .46, .45] : [.13, .22, .22]).map(p => p * lit), full ? .95 : .7); } });
+    g.set(x + 1, y + 2, [.7, .85, .8], lit * .8); 
+    const c = SKIN[floor(R(k + 5) ** 1.5 * 6)].map(p => p * (lit + .25)), a = x + 2 + (R(k + 6) < .5 ? 1 : 0), b = y + 7 + floor(R(k + 7) * 2); box(a, b, 3, 1, c); g.set(a + 1, b + 1, c, .8); g.set(R(k + 8) < .5 ? a - 1 : a + 3, b + (R(k + 9) < .5 ? 0 : 1), c, .7);
   }
-  // Two lamps under the ceiling of the shop.
-  for (const [x0, x1, y0, y1] of [[.03, .17, .2, .1], [.2, .3, .02, .0]]) for (let n = 0; n < 60; n++) g.oval(lerp(x0, x1, n / 60) * w, lerp(y0, y1, n / 60) * h + 3, 1.6, 1.3, [.9, 1.5, 1.4], night ? .12 : .6);
-  const near = blur(g.f, w, h, h * .01), glow = blur(near.slice(), w, h, h * .07), f = near; for (let i = 0; i < f.length; i++) f[i] = near[i] * .8 + glow[i] * .5;
-  return { f, spots: [] };
+  const wide = blur(g.f.slice(), w, h, h * .06); for (let i = 0; i < g.f.length; i++) g.f[i] = g.f[i] * .84 + wide[i] * .42;
+  return { f: g.f, spots: [] };
 }
 
 const kept = new Map();
 // back: the finished colors of everything behind the animals, 0 where the ground is. alt: the same with one tired sign. level: how much light falls on each dot, from 0 to 31. gray: how bright it is, for the look in black and white.
 export function neonRoom({ W, H, TOP, rim, scene, night, moon, far }) {
   const key = `${W}/${H}/${scene}/${night}/${moon}/${rim[W >> 2]}/${rim[W >> 1]}/${rim[W - 9]}`; if (kept.has(key)) return kept.get(key);
-  const w = ceil(W / 2), h = ceil(H / 2), room = scene === 'street' ? street(w, h, night) : scene === 'shop' ? shop(w, h, night) : null, back = new Uint32Array(W * H), level = new Uint8Array(W * H), gray = new Uint8Array(W * H), px = new Float32Array(W * H * 3);
+  // Backdrops are drawn in large pixels with few steps of color, and only then blurred a little, so the pixels can still be seen (owner).
+  const big = W > 700 ? 4 : 3, w = ceil(W / big), h = ceil(H / big), room = scene === 'street' ? street(w, h, night) : scene === 'shop' ? shop(w, h, night) : null, back = new Uint32Array(W * H), level = new Uint8Array(W * H), gray = new Uint8Array(W * H), px = new Float32Array(W * H * 3);
+  let soft = null; if (room) {
+    const few = v => (1 - exp(-v * 1.3)) * 26, full = new Float32Array(W * H * 3), f = room.f; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let n = 0; n < 3; n++) { const k = (y * w + x) * 3 + n; f[k] = -Math.log(1 - min(25.9, max(.1, round(few(max(0, f[k]))))) / 26) / 1.3; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = (floor(y / big) * w + floor(x / big)) * 3, i = (y * W + x) * 3; full[i] = f[k]; full[i + 1] = f[k + 1]; full[i + 2] = f[k + 2]; }
+    soft = blur(full, W, H, big - 2);
+  }
   const mid = (TUBE.from + TUBE.to) / 2 * W, half = (TUBE.to - TUBE.from) / 2 * W, deep = H - TOP, on = night ? moon ? .2 : .05 : 1;
   const light = (x, d) => exp(-((max(0, abs(x - mid) - half * .55) / (half * .62 + d * .55 * deep)) ** 2)) * exp(-d * 1.75), dark = (x, d) => clamp((abs(x / W - .48) * 2) ** 2.6 * .62 + d ** 3 * .25, 0, .9);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 3, d = max(0, (y - TOP) / deep), b = light(x, d), v = dark(x, d), c = [.006, .014, .016];
-    if (room) { const u = min(w - 1.01, x / 2), q = min(h - 1.01, y / 2), a = floor(u), e = floor(q), fx = u - a, fy = q - e, k = (e * w + a) * 3; for (let n = 0; n < 3; n++) c[n] = lerp(lerp(room.f[k + n], room.f[k + 3 + n], fx), lerp(room.f[k + w * 3 + n], room.f[k + w * 3 + 3 + n], fx), fy); }
+    if (soft) for (let n = 0; n < 3; n++) c[n] = soft[i + n];
     if (y < TOP) { const near = exp(-((max(0, abs(x - mid) - half) / 26) ** 2) - ((y - TUBE.y - 2) / 9) ** 2) * on; for (let n = 0; n < 3; n++) px[i + n] = c[n] * .34 + [.1, .24, .23][n] * near; }
     else {
       const m = .72 + .56 * cloud(x / 120 + d, y / 62, 3) * (.8 + .4 * cloud(x / 34, y / 27, 8)), beam = b * m * (.9 + .2 * cloud((x - mid) / (11 + d * 16), 1, 31)), shape = far && y - TOP < far.h ? far.d[(y - TOP) * W + x] : 0;
@@ -113,7 +129,7 @@ export function neonRoom({ W, H, TOP, rim, scene, night, moon, far }) {
   const one = (v, a, grain) => { const q = (255 * (1 - exp(v * -1.55)) + grain) / 9, n = floor(q); return clamp((q - n > a ? n + 1 : n) * 9, 0, 255); }; // in steps, with dots between them like the rest of the tank
   const finish = (k, x, y, dim) => { const a = (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16, grain = (mix(k * 7 + 3) - .5) * 5, r = one(px[k * 3] * dim, a, grain), g = one(px[k * 3 + 1] * dim, a, grain), b = one(px[k * 3 + 2] * dim, a, grain); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; if (y >= rim[x]) continue; const v = back[k] = finish(k, x, y, 1); gray[k] = round((v & 255) * .3 + (v >> 8 & 255) * .59 + (v >> 16 & 255) * .11); }
-  let alt = null; if (room?.spots.length) { alt = back.slice(); for (const [cx, cy, rw, rh] of room.spots) for (let y = max(TOP, round(cy * 2 - rh * 3.4)); y < min(H, cy * 2 + rh * 3.4); y++) for (let x = max(0, round(cx * 2 - rw * 7)); x < min(W, cx * 2 + rw * 7); x++) { const k = y * W + x; if (!back[k]) continue; const g = exp(-((max(0, abs(x - cx * 2) - rw * 2) / (rw * 1.8)) ** 2) - (max(0, abs(y - cy * 2) - rh * 2) / (rh * .5)) ** 2); alt[k] = finish(k, x, y, 1 - g * .45); } }
+  let alt = null; if (room?.spots.length) { alt = back.slice(); for (const [cx, cy, rw, rh] of room.spots) for (let y = max(TOP, round(cy * big - rh * big * 1.7)); y < min(H, cy * big + rh * big * 1.7); y++) for (let x = max(0, round(cx * big - rw * big * 3.5)); x < min(W, cx * big + rw * big * 3.5); x++) { const k = y * W + x; if (!back[k]) continue; const g = exp(-((max(0, abs(x - cx * big) - rw * big) / (rw * big * .9)) ** 2) - (max(0, abs(y - cy * big) - rh * big) / (rh * big * .25)) ** 2); alt[k] = finish(k, x, y, 1 - g * .45); } }
   const out = { back, alt, level, gray }; if (kept.size > 7) kept.clear(); kept.set(key, out); return out;
 }
 // Every color of the tank under this light, for each of the 32 steps. Ground turns to deep teal, plants stay green but dark, and animals keep their own colors, a little stronger, so any kind fits in.
