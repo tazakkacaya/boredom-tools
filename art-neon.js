@@ -174,14 +174,15 @@ export function neonRoom({ W, H, TOP, rim, scene, night, moon, far }) {
   let alt = null; if (room?.spots.length) { alt = back.slice(); for (const [cx, cy, rw, rh] of room.spots) for (let y = max(TOP, round(cy * big - rh * big * 1.7)); y < min(H, cy * big + rh * big * 1.7); y++) for (let x = max(0, round(cx * big - rw * big * 3.5)); x < min(W, cx * big + rw * big * 3.5); x++) { const k = y * W + x; if (!back[k]) continue; const g = exp(-((max(0, abs(x - cx * big) - rw * big) / (rw * big * .9)) ** 2) - (max(0, abs(y - cy * big) - rh * big) / (rh * big * .25)) ** 2); alt[k] = finish(k, x, y, 1 - g * .45); } }
   const out = { back, alt, level, gray, walk: scene === 'shop' }; if (kept.size > 7) kept.clear(); kept.set(key, out); return out;
 }
-// Every color of the tank under this light, for each of the 32 steps. Ground turns to deep teal, plants stay green but dark, and animals keep their own colors, a little stronger, so any kind fits in.
+// Every color of the tank under this light, for each of the 32 steps. Ground turns to deep teal, plants stay green but dark, and animals take on the light.
 const tables = new Map();
 export function neonTable(p, name, bright) { // bright: the colors of air bubbles, which catch the light wherever they are
   if (tables.has(name)) return tables.get(name);
   const out = new Uint32Array(STEPS * ROWS);
   for (let s = 0; s < STEPS; s++) { const L = s / (STEPS - 1) * 1.2; for (let k = 0; k < ROWS; k++) {
     const q = p[k], v = [q & 255, q >> 8 & 255, q >> 16 & 255], m = v[0] * .3 + v[1] * .59 + v[2] * .11, row = k >> 8; let c;
-    if (row >= 27) { const a = .27 + .8 * L, warm = [1, .97, .95]; c = v.map((e, n) => clamp(m + (e - m) * 1.32, 0, 255) * warm[n] * a * (.62 + .38 * (m / 255)) + [1, 7, 8][n]); }
+    if (row >= 27) { // Under this lamp white turns to mint and blue sinks into the water, while red and orange stay, deeper and hotter, as on film (owner).
+      const a = .2 + .9 * L, hot = clamp((v[0] - v[2] - 14) / 70, 0, 1) * clamp((v[0] - v[1] + 22) / 50, 0, 1), deep = (m / 255) ** .45, cold = v.map((e, n) => (m + (e - m) * .8) * [.56, 1, .93][n]), warm = [v[0] * 1.06, m + (v[1] - m) * 1.5 - 34, m * .5 + (v[2] - m) * .9]; c = cold.map((e, n) => max(0, lerp(e, warm[n], hot)) * a * deep + [1, 8, 9][n]); }
     else if (row >= 18 || row < 9) { const a = bright.includes(k & 255) ? max(.62, .16 + 1.05 * L) : .16 + 1.05 * L, e = (m / 255) ** .55; c = v.map((u, n) => (m + (u - m) * 1.15) * [.5, .88, .76][n] * a * e + [1, 5, 6][n]); }
     else { const a = .13 + 1.2 * L, e = (m / 255) ** .5; c = v.map((u, n) => (m + (u - m) * .55) * [.36, .84, .82][n] * a * e + [1, 4, 5][n]); }
     out[s * ROWS + k] = (255 << 24 | clamp(round(c[2]), 0, 255) << 16 | clamp(round(c[1]), 0, 255) << 8 | clamp(round(c[0]), 0, 255)) >>> 0;
