@@ -12,6 +12,8 @@ import * as R from './tank-rules.js';
 import { WINGS } from './art-wings.js';
 import { crumb, dayColors, fishColors, makeScene, plain, TOP } from './tank-scene.js';
 import { makeSound } from './sound.js';
+import { makeLink, spaced, tidy } from './link.js';
+import qrcode from './vendor/qrcode.js';
 
 export const TEST = R.TEST;
 const { BACK, count, FAMILIES, FISH, FLOATS, FOODS, GROUPS, here, HOUR, level, named, part, reward, SCALES, SHAPES, SIZES, size, spec, TRAITS, unlocked } = R;
@@ -199,7 +201,7 @@ export function setupAquarium() {
   // Twelve pictures a second suits the pixel look and leaves the computer alone.
   function loop(now) {
     ticking = 0;
-    if (!isOpen || paused || page) return;
+    if (!isOpen || paused || page || !cover.hidden) return;
     if (now - drawnAt > 80) { drawnAt = now; scene.step(); scene.draw(); pip(); if (++beat % 5 === 0) { watch(); if (filming) credits(); } if (st.pick && !near.hidden) beside(); if (beat % 40 === 0 && (open === 'tools' && toolTab === 'care' || open === 'goals') && !tray.contains(document.activeElement)) render(); }
     ticking = requestAnimationFrame(loop);
   }
@@ -731,10 +733,11 @@ export function setupAquarium() {
     box.append(check('Keyboard shortcuts', 'Single keys, while this window is in use', T().keys, on => { T().keys = on; R.save(); render(); }));
     const help = make('dl', '', 'keys'); if (T().keys) for (const [k, what] of KEYS) { const d = make('div'), dt = make('dt'); dt.append(...k.split(' ').map(n => make('kbd', n))); d.append(dt, make('dd', what)); help.append(d); }
     const volume = make('div', '', 'checks'); volume.append(slide('Music', 'music'), slide('Sound effects', 'fx', () => noise.play('drop')), small('Music: Gymnopédies 1 to 3 and Gnossiennes 1 to 3 by Erik Satie. The Gnossiennes are played from scores by Knute Snortum and Frédéric Duperray (Mutopia Project, CC BY-SA 4.0). Off until you press the speaker. The sound stops when you close the tank or look at another tab.'));
-    if (!TEST) return [make('b', 'More'), box, volume, help];
+    const others_ = make('div', '', 'checks'); others_.append(button(() => go('link'), 'button', icon('link'), link.on ? 'Linked devices' : 'Play on another device'), small(link.on ? 'This tank is linked. The device you open last plays.' : 'Link your phone and computer, so both open this tank.'));
+    if (!TEST) return [make('b', 'More'), box, others_, volume, help];
     const tests = make('div', '', 'checks'), later = (days, text) => button(() => { const { gone: dead, happened } = R.skip(days); st.pick = null; scene.clear(false); R.save(); render(); run(); farewell(dead, `${upper(text)} went by.`); families(happened); check(); }, 'button', `Skip ${text}`);
     tests.append(check('Everything open', 'Off shows the shop at your level', T().free, on => { T().free = on; R.save(); render(); }), button(() => { const n = level(); if (n < R.MAX) { T().xp = R.LEVELS[n]; levelUp(); R.save(); render(); } }, 'button', 'Next level'), button(() => { const at = [null, 12, 20, 2], t = T(); t.hour = at[(at.indexOf(t.hour) + 1) % 4]; t.lamp = null; R.save(); render(); run(); }, 'button', `Time: ${{ 12: 'day', 20: 'evening', 2: 'night' }[T().hour] ?? 'real'}`), button(() => { const e = F.startOne(T().at); if (!e) return tell('Nobody here can breed. It takes a grown pair and the right plant or cave.'); R.save(); families([e]); render(); run(); }, 'button', 'Start a family'), later(1, 'a day'), later(7, 'a week'), later(365, 'a year'), button(() => { if (T().at >= R.showrooms) return tell('This tank has no playtest setup.'); R.fill(T().at); scene.clear(); fit(); R.save(); render(); run(); tell('This tank is back to its playtest setup.'); }, 'button', 'Reset this tank'));
-    return [make('b', 'More, with playtest tools'), box, volume, help, tests];
+    return [make('b', 'More, with playtest tools'), box, others_, volume, help, tests];
   }
   // An animal that reached old age gets a quiet goodbye, and a place in the book.
   function farewell(dead, first = '') {
@@ -754,7 +757,7 @@ export function setupAquarium() {
   $('#aqua-back').onclick = () => { if (page === 'book' && kind) { const was = kind; kind = null; paper(); leaf.querySelector(`[data-kind=${was}]`)?.focus(); } else { go(null); main.children[0].focus({ preventScroll: true }); } };
   $('#aqua-level').onclick = () => { chapter = 'levels'; kind = null; go('book'); };
   function read(k) { kind = k; go('book'); }
-  function paper() { minis = []; turnBox = []; const [name, ...body] = page === 'shelf' ? shelfPage() : bookPage(); title.textContent = name; leaf.replaceChildren(...body); leaf.scrollTop = 0; sheet.querySelector('header .turn')?.remove(); sheet.querySelector('header').append(...turnBox); }
+  function paper() { minis = []; turnBox = []; const [name, ...body] = page === 'shelf' ? shelfPage() : page === 'link' ? linkPage() : bookPage(); title.textContent = name; leaf.replaceChildren(...body); leaf.scrollTop = 0; sheet.querySelector('header .turn')?.remove(); sheet.querySelector('header').append(...turnBox); }
   // Pages of the book hold as much as fits: cols by rows, for tiles of this size. used: the height of what stands above them.
   let turnBox = [];
   function sheets(key, list, wide, high, used, phone) {
@@ -919,7 +922,7 @@ export function setupAquarium() {
     Delete: () => { const i = chosen(); if (i && i.group !== 'fish') stash(i, { detail: 0 }); }, Backspace: () => ACTS.Delete(),
   };
   document.addEventListener('keydown', e => {
-    if (!isOpen || win.hidden || !T().keys || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(':popover-open')) return;
+    if (!isOpen || win.hidden || !cover.hidden || !T().keys || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(':popover-open')) return;
     const on = document.activeElement; if (on && on !== document.body && !win.contains(on) || on?.matches('input:not([type=checkbox]), textarea, select, [contenteditable]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (filming) return;
     const tiles = /^[1-9]$/.test(k) && [...(page ? leaf : inner).querySelectorAll('.paged > button, .tiles > button, .strip.all > button, .board > button')][k - 1];
@@ -934,6 +937,70 @@ export function setupAquarium() {
   for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin', 'wheel']) addEventListener(type, wake, { passive: true, capture: true });
   setInterval(() => { if (isOpen && !open && !page && !tool && !item && !st.pick && !say.textContent && !paused && !R.visitor() && Date.now() - lastMove > 30000) for (const el of [bar, note]) el.classList.add('quiet'); }, 1000);
 
+  /* ----- one tank on several devices ----- */
+  // link.js talks to the online storage. This part covers the tank while another device has it, and asks when two tanks meet.
+  const cover = $('#aqua-cover'), body_ = win.querySelector('.body'); let ready = Promise.resolve(), linkSay = '', sure = false;
+  const link = makeLink({
+    onPark() { if (!isOpen) return; cinema(false); show_('Playing on another device', 'Your tank is open there. Nothing is lost: this device picks it up where you left it.', button(() => resume(), 'button', 'Play here')); },
+    onEnd() { linkSay = 'The link was ended on another device. Your tank stays on this one.'; if (isOpen) { uncover(); tell(linkSay); log(linkSay); render(); run(); } },
+    onChange() { const el = leaf.querySelector('.link-state'); if (page === 'link' && el) el.textContent = state_line(); },
+  });
+  function show_(head, text, ...things) { newsPanel(false); tip.hidden = true; const had = win.contains(document.activeElement); cover.querySelector('b').textContent = head; cover.querySelector('p').textContent = text; cover.querySelector('.aqua-two').replaceChildren(...things); cover.querySelector('.later')?.remove(); cover.hidden = false; body_.inert = true; noise.live(false); if (had) (cover.querySelector('button') ?? win).focus({ preventScroll: true }); }
+  function uncover() { if (cover.hidden) return; const had = cover.contains(document.activeElement); cover.hidden = true; body_.inert = false; if (isOpen) noise.live(true); if (had) win.focus({ preventScroll: true }); }
+  function begin() { arrive(); noise.live(true); fit(); render(); run(); babies(T().at); link.live(true); }
+  function resume(first) { return ready = meet(first); }
+  async function meet(first) {
+    let slow = 0; if (first) show_('Getting your tank', 'One moment.'); else if (cover.hidden) { body_.inert = true; slow = setTimeout(() => show_('Getting your tank', 'One moment.'), 500); } else show_('Getting your tank', 'One moment.');
+    const got = await link.enter(); clearTimeout(slow); body_.inert = false; if (!isOpen) return;
+    if (got.text) return choose_(got, 'Both devices played apart', 'One of them had no connection. Which tank goes on? The other one is kept on this device.', first);
+    settle_(got, first);
+  }
+  // got: what came in. A new tank is drawn from scratch.
+  function settle_(got, first) {
+    uncover();
+    if (got === 'new') { st.pick = null; putAway(false); if (open === 'pick') open = before = null; scene.clear(); }
+    if (first) begin(); else if (got === 'new' || Date.now() - T().last >= HOUR / 4) { arrive(); fit(); render(); if (page) paper(); run(); } else run();
+    link.live(true); link.save(); if (got === 'off') tell('No connection to your other devices now. You can play on, and it is sent later.');
+  }
+  const tankCard = (name, text, act, word) => { const g = R.glance(text), a = make('article'); a.append(make('b', name), make('p', `Level ${g.level}, ${plural(g.animals, 'animal')} in ${plural(g.tanks, 'tank')}`), small(`Last played ${Date.now() - g.last < 6e4 ? 'just now' : `${wait((Date.now() - g.last) / HOUR, Math.floor)} ago`}`), button(act, 'button', word)); return a; };
+  function choose_(other, head, text, first, back) {
+    if (!R.glance(other.text)) return back ? (uncover(), false) : settle_('off', first);
+    const pick = mine => async () => { for (const b of cover.querySelectorAll('button')) b.disabled = true; const ok = await link.pick(other, mine); if (!isOpen) return; open = before = null; if (page) go(null); render(); settle_(ok && !mine ? 'new' : 'same', first); tell(!ok ? 'That tank could not be opened.' : 'Linked. The device you open last plays.'); };
+    const here_ = R.text(), two = [tankCard('From the other device', other.text, pick(false), 'Play this one')];
+    if (!back || R.glance(here_)?.played) two.push(tankCard('On this device', here_, pick(true), back ? 'Use this one on both' : 'Play this one'));
+    show_(head, text, ...two); if (back) cover.querySelector('.aqua-two').after(back); cover.querySelector('button').focus({ preventScroll: true });
+  }
+  // Looks for the tank behind a code or a link, and asks before anything changes here.
+  async function search(from) {
+    const code = tidy(from), done = text => { linkSay = text; go('link'); };
+    if (!code) return done('That code is not complete. It has 16 letters and numbers.');
+    if (code === link.code) return done('This device is already linked to that tank.');
+    show_('Looking for your tank', 'One moment.'); const got = await link.find(code); if (!isOpen) return; uncover();
+    if (got === 'none') return done('No tank was found for that code. Check it on the other device.');
+    if (got === 'off' || !R.glance(got.text)) return done('The online storage did not answer. Please try again in a minute.');
+    const no = button(() => { uncover(); run(); }, 'flat later', 'Not now'), mine = R.glance(R.text())?.played;
+    choose_(got, 'Link this device', mine ? 'Both devices will share one tank. Which one? The other one is kept on this device.' : 'From now on both devices open this tank.', false, no);
+  }
+  const state_line = () => !link.good ? 'No connection now. It is sent when you are back online.' : link.sentAt ? 'Saved online.' : 'Linked.';
+  function linkPage() {
+    const box = [], words = text => make('p', text), act = (name, run_, kind_ = 'button') => button(run_, kind_, name), again = text => { linkSay = text; paper(); };
+    const info = linkSay; linkSay = ''; if (info) { const p = make('p', info); p.setAttribute('role', 'status'); box.push(p); }
+    if (link.on) {
+      const qr = qrcode(0, 'M'); qr.addData(link.url); qr.make(); const n = qr.getModuleCount(), el = Object.assign(make('canvas'), { width: n + 8, height: n + 8 }), g = el.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n + 8, n + 8); g.fillStyle = '#2f2f2a'; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(c + 4, r + 4, 1, 1); el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'QR code that opens this tank on another device');
+      const side = make('div'), code = make('p', spaced(link.code), 'code'), rows = make('div', '', 'link-row'), ends = make('div', '', 'link-row'), state = make('p', state_line(), 'soft link-state'), wasSure = sure; sure = false;
+      const copy = act('Copy link', async () => { try { await navigator.clipboard.writeText(link.url); copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 2000); } catch { again('Copying is blocked here. Type the code on the other device.'); } }); rows.append(copy);
+      ends.append(act('Unlink this device', () => { link.stop(); again('This device is no longer linked. Your tank stays here.'); leaf.querySelector('button')?.focus(); }), act(wasSure ? 'Yes, end it for all' : 'End the link for all', async e => { if (!wasSure) { sure = true; paper(); leaf.querySelectorAll('.link-row')[1].children[1].focus(); return; } e.target.disabled = true; again(await link.remove() ? 'The link is ended and the online copy is removed. Every device keeps the tank it has.' : 'The online storage did not answer. Please try again in a minute.'); leaf.querySelector('button')?.focus(); }));
+      side.append(words('Scan this with your other device. Or open Boredom Tools there, go to More and type the code:'), code, rows, state, small('Anyone with this code can open and change your tank, so share it only with your own devices. The device you open last plays, and the others wait.'), ends);
+      const two = make('div', '', 'linked'); two.append(el, side); box.push(two);
+    } else {
+      const a = make('div', '', 'link-in'), b = make('div', '', 'link-in'), row_ = make('form', '', 'link-row'), l = make('label', 'Code from the other device'), i = make('input'), start = act('Link this tank', async () => { start.disabled = true; start.textContent = 'One moment'; const ok = await link.start(); if (!isOpen || page !== 'link') return; again(ok ? '' : 'The online storage did not answer. Please try again in a minute.'); leaf.querySelector('button')?.focus(); });
+      i.autocomplete = 'off'; i.spellcheck = false; i.maxLength = 200; i.placeholder = 'XXXX-XXXX-XXXX-XXXX'; l.append(i); const open_ = act('Open that tank', null); open_.type = 'submit'; open_.onclick = null; row_.append(l, open_); row_.onsubmit = e => { e.preventDefault(); search(i.value); };
+      a.append(words('Link your devices, and they all open this tank. You get a QR code and a code to use on the other device.'), start, small('A copy of this tank goes online, locked with your code. Your PDFs and pictures still never leave this device. A tank that nobody opens for a year is removed from there.')); b.append(make('h4', 'Already linked somewhere else?'), row_); box.push(a, b);
+    }
+    if (link.kept) { const g = R.glance(link.kept); if (g) { const k = make('div', '', 'link-in'); k.append(make('h4', 'A kept tank'), words(`Level ${g.level}, ${plural(g.animals, 'animal')} in ${plural(g.tanks, 'tank')}. It was replaced when you linked.`), act('Swap it with this tank', () => { if (!link.swap()) return again('That tank could not be opened.'); scene.clear(); open = before = null; go(null); arrive(); fit(); render(); run(); tell('Swapped. The other tank is kept under More.'); })); box.push(k); } }
+    return [link.on ? 'Linked devices' : 'Play on another device', ...box];
+  }
+
   /* ----- time ----- */
   function arrive() {
     const isNew = R.reload(), t = T();
@@ -941,7 +1008,7 @@ export function setupAquarium() {
     seen = level(); A.refresh(); if (isNew && TEST) { for (let at = 0; at < R.showrooms; at++) for (let n = 0; n < 2; n++) F.startOne(at); A.award(); } // the finished tanks bring families and trophies along
     seen = level();
     const { away, earned, gift, happened, gone: dead } = R.advance(true);
-    gain('visit'); R.save(); looked.clear();
+    gain('visit'); R.save(true); looked.clear();
     if (dead.length) return farewell(dead);
     if (isNew && TEST) tell('Playtest: nine tanks to look at, and everything is free. Press Tanks to see them all.');
     else if (isNew) tell('Welcome to your tank. Fish make bubbles, and bubbles buy more. Press Feed, take the flakes and tap the water.');
@@ -957,18 +1024,20 @@ export function setupAquarium() {
     families(happened);
     if (!R.canSave) tell('This browser blocks saving, so your tanks will be gone when you close the page.');
   }
-  setInterval(() => { if (!isOpen || document.hidden) return; const { gone: dead, happened } = R.advance(false); A.refresh(); families(happened); check(); R.save(); if (dead.length) farewell(dead); if (open === 'pick' && !chosen() || open === 'feed' && !tray.contains(document.activeElement)) render(); else row(); if (paused && !st.held && !page) scene.draw(); }, 10000);
-  document.addEventListener('visibilitychange', () => { if (!isOpen || document.hidden || Date.now() - T().last < HOUR / 4) return; arrive(); render(); run(); });
+  setInterval(() => { if (!isOpen || document.hidden || !cover.hidden) return; const { gone: dead, happened } = R.advance(false); A.refresh(); families(happened); check(); R.save(true); if (dead.length) farewell(dead); if (open === 'pick' && !chosen() || open === 'feed' && !tray.contains(document.activeElement)) render(); else row(); if (paused && !st.held && !page) scene.draw(); }, 10000);
+  document.addEventListener('visibilitychange', () => { if (!isOpen) return; if (link.on) { if (document.hidden) { if (cover.hidden) { R.save(true); link.save(true); } } else resume(); return; } if (document.hidden || Date.now() - T().last < HOUR / 4) return; arrive(); render(); run(); });
   // Another tab changed the same tanks: follow it instead of overwriting it.
   addEventListener('storage', e => { if (e.key !== R.KEY || !isOpen || st.held) return; R.reload(); tell(''); render(); if (page) paper(); run(); });
   calm.addEventListener('change', () => { paused = calm.matches; if (isOpen) { render(); run(); } });
 
   return {
-    open() { if (isOpen) return; isOpen = true; arrive(); noise.live(true); fit(); render(); run(); babies(T().at); }, get noise() { return noise.state; },
+    open() { if (isOpen) return; isOpen = true; if (link.on) { R.reload(); fit(); resume(true); } else begin(); },
+    // A link from another device was opened here.
+    async invite(from) { await ready; if (!isOpen) return; await search(from); }, get noise() { return noise.state; },
     // Escape closes the smallest open thing first. False means nothing was open.
     back() { if (filming) cinema(false); else if (!panel.hidden) { newsPanel(false); bell.focus({ preventScroll: true }); } else if (page) $('#aqua-back').click(); else if (tool || item) putAway(); else if (open) shut(); else if (st.pick) { drop(); view.focus({ preventScroll: true }); } else return false; return true; },
     // canvas: where the small box shows the tank. null: back to the window.
     shrink(canvas) { newsPanel(false); if (page) go(null); putAway(false); st.pick = null; open = before = null; render(); box_ = canvas; if (canvas) { scene.draw(true); pip(); } run(); }, fit,
-    close() { if (!isOpen) return; cinema(false); newsPanel(false); box_ = null; if (page) go(null); putAway(false); isOpen = false; noise.live(false); line.length = 0; tip.hidden = true; R.advance(false); R.save(); },
+    close() { if (!isOpen) return; const away = !cover.hidden; uncover(); cinema(false); newsPanel(false); box_ = null; if (page) go(null); putAway(false); isOpen = false; noise.live(false); line.length = 0; tip.hidden = true; if (away) return link.live(false); R.advance(false); R.save(true); link.save(true); link.live(false); },
   };
 }

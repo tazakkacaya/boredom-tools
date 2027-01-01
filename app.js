@@ -281,7 +281,7 @@ function toggleFull() {
 }
 $('#win-max').onclick = toggleFull;
 app.querySelector('.titlebar').ondblclick = e => { if (!e.target.closest('button')) toggleFull(); };
-if (TEST || /^#(desktop|tank)$/.test(location.hash)) show(app, appIcon, false);
+if (TEST || /^#(desktop|tank|link=.*)$/.test(location.hash)) show(app, appIcon, false);
 document.documentElement.classList.remove('closed');
 
 const qrWin = $('#qr'), qrMini = $('#qr-mini'), qrIcon = $('#open-qr');
@@ -338,7 +338,10 @@ tankWin.tabIndex = -1;
 tankWin.onkeydown = e => { if (e.key === 'Escape' && !e.repeat && !aquarium.back()) closeTank(); };
 let hadTank = false;
 try { hadTank = sessionStorage.getItem('tank') === '1'; } catch { /* storage blocked */ }
-if (hadTank || TEST || location.hash === '#tank') openTank();
+// #link= carries the code of a tank from another device. It leaves the address at once, so it does not stay in the history.
+function invited() { const code = location.hash.startsWith('#link=') && location.hash; if (!code) return false; history.replaceState(null, '', `${location.pathname}${location.search}#tank`); openTank(); aquarium.invite(code); return true; }
+addEventListener('hashchange', invited);
+if (!invited() && (hadTank || TEST || location.hash === '#tank')) openTank();
 
 colorsIcon.onclick = () => {
   show(colors, colorsIcon, true);

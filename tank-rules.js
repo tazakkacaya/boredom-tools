@@ -225,7 +225,14 @@ function read(text) {
 }
 export let tank;
 export let canSave = true;
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tank)); canSave = true; } catch { canSave = false; } };
+// quiet: only time went by. link.js listens, to send the tank to the other devices.
+export const onSave = { call: null };
+export const save = quiet => { try { localStorage.setItem(KEY, JSON.stringify(tank)); canSave = true; } catch { canSave = false; } onSave.call?.(quiet === true); };
+export const text = () => JSON.stringify(tank);
+// A tank from another device goes through the same checks as a saved one. Sound, color, zoom and shortcuts stay as they are on this device.
+export function take(from) { let t; try { t = read(from); } catch { return false; } if (!t) return false; if (tank) for (const k of ['sound', 'color', 'zoom', 'keys']) t[k] = tank[k]; tank = t; try { localStorage.setItem(KEY, JSON.stringify(tank)); } catch { canSave = false; } return true; }
+// What a tank is like, in short, so that people can tell two of them apart.
+export function glance(from) { let t; try { t = read(from); } catch { return null; } return t && { level: LEVELS.filter(n => t.xp >= n).length, animals: t.items.filter(i => i.group === 'fish').length, tanks: new Set(t.items.map(i => i.tank)).size, last: t.last, played: t.items.length > 4 || t.xp >= LEVELS[1] }; }
 const load = () => { try { const text = localStorage.getItem(KEY); return text ? read(text) : null; } catch { return null; } };
 // Reads the saved tanks again. Returns true if there were none and new ones were made.
 // An older playtest gets the tanks that were added since, on shelf places that are still empty.
